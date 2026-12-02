@@ -27,7 +27,9 @@
 import {
     mountWallAiChat, maStlWallAiNormalize, maStlWallAiWordMatch, maStlWallAiDetectLanguage, maStlWallAiUiLang,
     maStlWallAiParseNumberWords, maStlWallAiParseMeasure, maStlWallAiYesNo, maStlWallAiCompactArea, maStlWallAiCompactRect,
-} from './wall-ai-assistant.js?v=20261120g';
+    maStlWallAiSwapCombos, maStlWallAiPartitionCombos, maStlWallAiParseSwapChoice, maStlWallAiPanelPairs,
+    maStlWallAiMergeReplace, maStlWallAiSwapRule,
+} from './wall-ai-assistant.js?v=20261130q';
 import {
     maStlAiCatalogLoad, maStlAiCatalogOnChange, maStlAiCatalogReplies, maStlAiCatalogPhrases, maStlAiCatalogLongest,
     maStlAiCatalogEnv, maStlAiCatalogEnvLabel, maStlAiCatalogSaveEnv, maStlAiCatalogEnvTarget, maStlAiCatalogGet, maStlAiCatalogUserRules,
@@ -80,9 +82,13 @@ export const MA_STL_DESIGN_AI_TEXT = {
         moveFail: 'No he podido mover el {0}.',
         copyFail: 'No he podido copiar el {0}.',
         confirmDelete: '¿Borro el {0} ({1})?',
+        confirmDeleteAll: '¿Borro los {0} muros del diseño?',
         deleted: 'He borrado el {0}. Si te has equivocado, dime «deshaz».',
+        deletedAll: 'He borrado {0} muros. Si te has equivocado, dime «deshaz».',
         deleteCancel: 'Vale, no lo borro.',
         deleteFail: 'No he podido borrar el {0}.',
+        deleteAllFail: 'No he podido borrar los muros.',
+        deleteAllNone: 'No hay muros que borrar.',
         extended: 'He alargado el {0} {1} hasta el siguiente muro: ahora mide {2}.',
         extendEnd: { p1: 'por el inicio', p2: 'por el final' },
         extendFail: 'No hay ningún muro en la prolongación del {0} (o ya está unido por ese lado).',
@@ -92,13 +98,21 @@ export const MA_STL_DESIGN_AI_TEXT = {
         nothingUndo: 'No hay nada que deshacer.',
         nothingRedo: 'No hay nada que rehacer.',
         listTitle: 'Muros del diseño: {0}.',
+        matOpened: 'Aquí tienes el recuento de materiales del diseño (panel de la barra).',
+        matNoFormwork: 'No hay encofrado en el visor. Di «encofra» o pulsa Encofrar y luego vuelve a pedir el recuento.',
+        matFail: 'No he podido abrir el recuento de materiales.',
+        saveOk: 'Diseño guardado.',
+        saveOkPhoto: 'Diseño guardado (con foto).',
+        saveNeedDesign: 'Abre un diseño para poder guardarlo.',
+        saveFail: 'No he podido guardar el diseño.',
+        saveBusy: 'Guardando el diseño…',
         shown: 'Te marco el {0}: {1}.',
         wallDims: 'largo {0}, espesor {1}, alto {2}',
         notAvailable: '«{0}» todavía no existe en el visor, así que no lo puedo hacer. Lo dejo apuntado como propuesta. Escribe «ayuda» para ver lo que sí sé hacer.',
         didYouMean: '¿Querías decir «{0}»?',
         notUnderstood: 'No te he entendido.',
         helpHead: 'Puedo trabajar sobre el plano 2D y cambiar de modo:',
-        helpTail: 'Cada orden se deshace de una en una («atras» / «deshaz»). Cada muro tiene su número; «lista los muros» te los enseña.',
+        helpTail: 'Cada orden se deshace de una en una («atras» / «deshaz»). Cada muro tiene su número; «lista los muros» te los enseña. Con encofrado: «recuento» o «lista de materiales».',
         helpSpeech: 'Te dejo los ejemplos en pantalla.',
         thanks: 'De nada.',
         done: 'Hecho.',
@@ -177,6 +191,57 @@ export const MA_STL_DESIGN_AI_TEXT = {
         articleIdsHidden: 'He quitado los ID de los paneles.',
         articleIdsNotShown: 'Los ID de los paneles no estaban puestos.',
         articleIdsNoFormwork: 'Los ID de artículo van en las cotas de los paneles y aún no hay encofrado. Di «encofra» y te los pongo.',
+        articleSelectOk: 'Artículo {0} seleccionado: el resto queda al 20 % de opacidad.',
+        articleSelectOkMany: 'Artículos {0} seleccionados: el resto queda al 20 % de opacidad.',
+        articleSelectMissing: 'No encuentro el artículo «{0}». Di «muéstrame los id de artículo» y usa un ID como «1.1».',
+        articleSelectMissingSome: 'He seleccionado {0}. No encuentro: {1}.',
+        articleSelectFail: 'No he podido seleccionar ese artículo.',
+        articleSelectAsk: '¿Qué artículo? Por ejemplo «abre 5.5» o «abre 5.5 5.6 y 5.7».',
+        articleSelectCleared: 'He quitado la selección de artículo (todos a opacidad normal).',
+        articleSelectNone: 'No había ningún artículo seleccionado.',
+        articleSelectWalls: 'Esos artículos están en muros distintos ({0}). Elige paneles del mismo muro.',
+        panelOptAsk: 'Selecciona un artículo o varios (p. ej. «abre 5.5 5.6 y 5.7») y di «dame opciones».',
+        panelOptMissing: 'No encuentro el artículo «{0}».',
+        panelOptNoFormwork: 'Aún no hay encofrado. Di «encofra» y vuelve a pedirme opciones.',
+        panelOptNoAccess: 'No he podido acceder al encofrado de ese muro.',
+        panelOptNoCombos: 'El panel {0} ({1}) no se puede partir en paneles más estrechos del catálogo.',
+        panelOptHead: 'Opciones para el artículo {0} ({1}):',
+        panelOptHeadMany: 'Opciones para {0} ({1} · vano {2}):',
+        panelOptLine: '{0}) {1}',
+        panelOptAskChoice: '¿Cuál aplico? Pulsa un botón o dímelo («la 1», «dos de 0,45», «0,60 + 0,30»).',
+        panelOptApplying: 'Aplicando…',
+        panelOptApplied: 'He cambiado el artículo {0} por {1} (con uniones, grapas y resto del encofrado).',
+        panelOptAppliedMany: 'He cambiado {0} por {1} (con uniones, grapas y resto del encofrado).',
+        panelOptFail: 'No he podido aplicar ese cambio de paneles.',
+        panelOptNothing: 'El servidor no ha cambiado ese panel (¿encofrado antiguo?). No he tocado nada.',
+        panelOptCancel: 'Vale, no cambio el panel.',
+        panelOptNotUnderstood: 'No te he entendido. Elige una opción («la 1», «0,45 + 0,45») o di «cancela».',
+        panelOptEach: 'en cada uno: {0}',
+        panelOptSpanV: 'vano de pie: {0}',
+        panelOptSpanT: 'vano tumbado: {0}',
+        formOpened: 'Abro el formulario del {0} con todas las pestañas (Muro, Tapes, Puntales, Acotar e IA).',
+        formFail: 'No he podido abrir el formulario de ese muro.',
+        formAlready: 'El formulario del {0} ya está abierto.',
+        formClosed: 'He cerrado el formulario.',
+        formNotOpen: 'No hay ningún formulario de muro abierto.',
+        formTabNames: { muro: 'Muro', tapes: 'Tapes', props: 'Puntales', dim: 'Acotar', ai: 'Asistente IA' },
+        formTabOpened: 'Pestaña «{0}».',
+        formTabFail: 'No he podido abrir esa pestaña del formulario.',
+        formOptOn: 'He activado {0}.',
+        formOptOff: 'He quitado {0}.',
+        formOptReform: ' Recalculo el encofrado para que lo veas al momento.',
+        formOptNames: {
+            bracketIn: 'ménsulas interiores', bracketOut: 'ménsulas exteriores',
+            bracketBoth: 'ménsulas en ambas caras',
+            stiffIn: 'rigidizadores interiores', stiffOut: 'rigidizadores exteriores',
+            stiffBoth: 'rigidizadores en ambas caras',
+            propIn: 'puntales superiores interiores', propOut: 'puntales superiores exteriores',
+            propBoth: 'puntales superiores en ambas caras',
+            propInInf: 'puntales inferiores interiores', propOutInf: 'puntales inferiores exteriores',
+            propBothInf: 'puntales inferiores en ambas caras',
+        },
+        formOptFail: 'No he podido aplicar ese cambio en el formulario.',
+        formOptAsk: '¿Qué cambio? Por ejemplo «quita rigidizadores interiores» o «inserta ménsula en interior».',
         learnEmpty: 'No hay frases pendientes de diseño.',
         learnOtherPending: 'Hay frases de otro asistente; esta revisión es solo del diseño.',
         learnFail: 'No he podido leer las frases pendientes.',
@@ -247,9 +312,13 @@ export const MA_STL_DESIGN_AI_TEXT = {
         moveFail: 'I could not move {0}.',
         copyFail: 'I could not copy {0}.',
         confirmDelete: 'Shall I delete {0} ({1})?',
+        confirmDeleteAll: 'Shall I delete all {0} walls in the design?',
         deleted: 'I deleted {0}. If it was a mistake, say «undo».',
+        deletedAll: 'I deleted {0} walls. If it was a mistake, say «undo».',
         deleteCancel: 'OK, I will not delete it.',
         deleteFail: 'I could not delete {0}.',
+        deleteAllFail: 'I could not delete the walls.',
+        deleteAllNone: 'There are no walls to delete.',
         extended: 'I extended {0} {1} up to the next wall: it is now {2} long.',
         extendEnd: { p1: 'at its start', p2: 'at its end' },
         extendFail: 'There is no wall in line with {0} (or it is already joined on that side).',
@@ -259,13 +328,21 @@ export const MA_STL_DESIGN_AI_TEXT = {
         nothingUndo: 'There is nothing to undo.',
         nothingRedo: 'There is nothing to redo.',
         listTitle: 'Walls in the design: {0}.',
+        matOpened: 'Here is the material count for the design (toolbar panel).',
+        matNoFormwork: 'There is no formwork in the viewer. Say “formwork” or press Formwork, then ask for the material count again.',
+        matFail: 'I could not open the material count.',
+        saveOk: 'Design saved.',
+        saveOkPhoto: 'Design saved (with photo).',
+        saveNeedDesign: 'Open a design to save it.',
+        saveFail: 'I could not save the design.',
+        saveBusy: 'Saving the design…',
         shown: 'Here is {0}: {1}.',
         wallDims: 'length {0}, thickness {1}, height {2}',
         notAvailable: '«{0}» does not exist in the viewer yet, so I cannot do it. I have noted it as a proposal. Type «help» to see what I can do.',
         didYouMean: 'Did you mean «{0}»?',
         notUnderstood: 'I did not understand.',
         helpHead: 'I can work on the 2D plan and switch modes:',
-        helpTail: 'Every order can be undone one by one («undo» / «back»). Each wall has a number; «list the walls» shows them.',
+        helpTail: 'Every order can be undone one by one («undo» / «back»). Each wall has a number; «list the walls» shows them. With formwork: “material count” or “bill of materials”.',
         helpSpeech: 'The examples are on screen.',
         thanks: 'You\'re welcome.',
         done: 'Done.',
@@ -344,6 +421,57 @@ export const MA_STL_DESIGN_AI_TEXT = {
         articleIdsHidden: 'Panel IDs removed.',
         articleIdsNotShown: 'The panel IDs were not shown.',
         articleIdsNoFormwork: 'Article IDs go on the panel dimensions and there is no formwork yet. Say «formwork» and I will show them.',
+        articleSelectOk: 'Article {0} selected: the rest are at 20% opacity.',
+        articleSelectOkMany: 'Articles {0} selected: the rest are at 20% opacity.',
+        articleSelectMissing: 'I cannot find article “{0}”. Say “show article ids” and use an ID like “1.1”.',
+        articleSelectMissingSome: 'Selected {0}. Missing: {1}.',
+        articleSelectFail: 'I could not select that article.',
+        articleSelectAsk: 'Which article? E.g. “open 5.5” or “open 5.5 5.6 and 5.7”.',
+        articleSelectCleared: 'Article selection cleared (full opacity again).',
+        articleSelectNone: 'No article was selected.',
+        articleSelectWalls: 'Those articles are on different walls ({0}). Pick panels on the same wall.',
+        panelOptAsk: 'Select one or more articles (e.g. “open 5.5 5.6 and 5.7”) and say “give me options”.',
+        panelOptMissing: 'I cannot find article “{0}”.',
+        panelOptNoFormwork: 'There is no formwork yet. Say “formwork” and ask for options again.',
+        panelOptNoAccess: 'I could not access that wall’s formwork.',
+        panelOptNoCombos: 'Panel {0} ({1}) cannot be split into narrower catalog panels.',
+        panelOptHead: 'Options for article {0} ({1}):',
+        panelOptHeadMany: 'Options for {0} ({1} · span {2}):',
+        panelOptLine: '{0}) {1}',
+        panelOptAskChoice: 'Which one? Press a button or tell me (“number 1”, “two of 0.45”, “0.60 + 0.30”).',
+        panelOptApplying: 'Applying…',
+        panelOptApplied: 'Replaced article {0} with {1} (unions, clamps and the rest of the formwork).',
+        panelOptAppliedMany: 'Replaced {0} with {1} (unions, clamps and the rest of the formwork).',
+        panelOptFail: 'I could not apply that panel change.',
+        panelOptNothing: 'The server did not change that panel. Nothing was modified.',
+        panelOptCancel: 'OK, I will leave the panel as it is.',
+        panelOptNotUnderstood: 'I did not get that. Pick an option (“number 1”, “0.45 + 0.45”) or say “cancel”.',
+        panelOptEach: 'each: {0}',
+        panelOptSpanV: 'upright span: {0}',
+        panelOptSpanT: 'lying span: {0}',
+        formOpened: 'Opening the form for {0} with all tabs (Wall, Tapes, Props, Dimension and AI).',
+        formFail: 'I could not open the form for that wall.',
+        formAlready: 'The form for {0} is already open.',
+        formClosed: 'I closed the form.',
+        formNotOpen: 'There is no wall form open.',
+        formTabNames: { muro: 'Wall', tapes: 'Tapes', props: 'Props', dim: 'Dimension', ai: 'AI Assistant' },
+        formTabOpened: 'Tab «{0}».',
+        formTabFail: 'I could not open that form tab.',
+        formOptOn: 'I turned on {0}.',
+        formOptOff: 'I turned off {0}.',
+        formOptReform: ' Recalculating the formwork so you can see it right away.',
+        formOptNames: {
+            bracketIn: 'interior brackets', bracketOut: 'exterior brackets',
+            bracketBoth: 'brackets on both faces',
+            stiffIn: 'interior stiffeners', stiffOut: 'exterior stiffeners',
+            stiffBoth: 'stiffeners on both faces',
+            propIn: 'upper interior props', propOut: 'upper exterior props',
+            propBoth: 'upper props on both faces',
+            propInInf: 'lower interior props', propOutInf: 'lower exterior props',
+            propBothInf: 'lower props on both faces',
+        },
+        formOptFail: 'I could not apply that change on the form.',
+        formOptAsk: 'What should I change? E.g. «remove interior stiffeners» or «add interior bracket».',
         learnEmpty: 'There are no pending design phrases.',
         learnOtherPending: 'There are phrases from another assistant; this review is only for design.',
         learnFail: 'I could not read the pending phrases.',
@@ -479,6 +607,9 @@ export function maStlDesignAiLex(text) {
     try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_e) { /* sin normalize */ }
     s = s.replace(/[º°]/g, ' \u00b0 ').replace(/[’`´]/g, "'");
     s = s.replace(/(\d)\s+(?:coma|punto|point|dot)\s+(\d)/g, '$1.$2');
+    /* «en 0,0» / «en el 0,0» / «en el punto 2,3» / «at 1,5»: coordenadas XY (no decimal).
+     * No toca «0,0,0» ni «10 x 0,30 x 4». No reescribe «desde 1,5 m» (coma decimal). */
+    s = s.replace(/\b(en|at)\s+(?:(?:el|the)\s+)?(?:(?:punto|point)\s+)?(-?\d+(?:[.'']\d+)?)\s*,\s*(-?\d+(?:[.'']\d+)?)(?!\s*,)/g, '$1 $2;$3');
     const raw = [];
     const re = /(-?\d+(?:[.'']\d+)?)\s*,\s*(-?\d+(?:[.'']\d+)?)\s*,\s*(-?\d+(?:[.'']\d+)?)|(-?\d+(?:[.,']\d+)?)\s*;\s*(-?\d+(?:[.,']\d+)?)|-?\d+(?:[.,']\d+)?|[a-zñ]+|\u00b0|#/g;
     let m;
@@ -580,6 +711,8 @@ export const MA_STL_DESIGN_AI_WORDS = {
     draw: ['dibuja', 'dibujar', 'dibujame', 'traza', 'trazar', 'crea', 'crear', 'creame', 'añade', 'anade', 'agrega',
         'agregar', 'inserta', 'insertar', 'nuevo', 'nueva', 'levanta', 'construye', 'draw', 'create', 'add', 'insert', 'new', 'build'],
     make: ['haz', 'hazme', 'hacer', 'pon', 'ponme', 'poner', 'make', 'put', 'otro', 'otra', 'another'],
+    /* «continúa hacia arriba 10 m»: mismo espesor/alto que el anterior, desde su final. */
+    continue: ['continua', 'continuar', 'continuame', 'continualo', 'sigue', 'seguir', 'siguelo', 'continue', 'continuing'],
     wall: ['muro', 'muros', 'pared', 'paredes', 'tabique', 'wall', 'walls'],
     pillar: ['pilar', 'pilares', 'columna', 'columnas', 'pillar', 'pillars', 'column', 'columns'],
     move: ['mueve', 'mover', 'muevelo', 'desplaza', 'desplazar', 'desplazalo', 'traslada', 'trasladar', 'trasladalo', 'move', 'shift'],
@@ -592,16 +725,35 @@ export const MA_STL_DESIGN_AI_WORDS = {
     fillet: ['empalme', 'chaflan', 'redondea', 'fillet', 'chamfer'],
     extend: ['alarga', 'alargar', 'alargalo', 'prolonga', 'prolongar', 'prolongalo', 'extiende', 'extender', 'extiendelo', 'estira', 'estirar', 'extend', 'lengthen', 'stretch'],
     shorten: ['acorta', 'acortar', 'acortalo', 'reduce', 'shorten'],
-    change: ['cambia', 'cambiar', 'cambiale', 'cambialo', 'cambiame', 'cambiamelo', 'modifica', 'modificar', 'modificalo', 'ajusta', 'ajustar', 'ponle', 'dale', 'dejale', 'dejalo', 'change', 'modify', 'set', 'adjust', 'resize'],
+    change: ['cambia', 'cambiar', 'cambiale', 'cambialo', 'cambiame', 'cambiamelo', 'modifica', 'modificar', 'modificalo', 'ajusta', 'ajustar', 'ponle', 'dale', 'dejale', 'dejalo',
+        'debe', 'deber', 'deberia', 'tener',
+        'change', 'modify', 'set', 'adjust', 'resize', 'must', 'should', 'shall'],
+    /* Abrir el formulario «Modificar muro» (todas las pestañas); no confundir con cambiar medidas.
+     * «abre» solo en frases con muro (catálogo / score), no como verbo suelto. */
+    editForm: ['editame', 'edita', 'editar', 'edicion', 'formulario', 'formualrio', 'formularios', 'edit', 'editing'],
+    /* «cierra el formulario» (no confundir con cerrar la IA). */
+    closeForm: ['cierra', 'cerrar', 'cierralo', 'cierrame', 'close'],
+    formTab: ['tapes', 'tape', 'puntales', 'puntal', 'props', 'prop', 'pestana', 'pestaña'],
+    bracket: ['mensula', 'mensulas', 'bracket', 'brackets'],
+    stiffener: ['rigidizador', 'rigidizadores', 'riji', 'stiffener', 'stiffeners'],
+    propFlag: ['puntal', 'puntales', 'prop', 'props'],
+    interior: ['interior', 'interiores', 'interifor', 'inside', 'inner'],
+    exterior: ['exterior', 'exteriores', 'outside', 'outer'],
     undo: ['deshaz', 'deshacer', 'deshazlo', 'undo', 'revierte', 'revert', 'atras'],
     redo: ['rehaz', 'rehacer', 'redo', 'alante', 'adelante'],
     list: ['lista', 'listar', 'listado', 'enumera', 'cuantos', 'cuales', 'list', 'many'],
+    /* Recuento / lista de materiales del diseño (panel de la barra). */
+    materials: ['material', 'materiales', 'recuento', 'despiece', 'despieces', 'desglose', 'bom', 'takeoff',
+        'materials', 'material', 'takeoffs', 'breakdown'],
     show: ['selecciona', 'seleccionar', 'seleccionalo', 'marca', 'marcame', 'resalta', 'señala', 'senala', 'muestra', 'muestrame', 'enseña', 'ensename', 'donde',
         'select', 'highlight', 'show', 'where', 'find'],
     help: ['ayuda', 'help', 'comandos', 'commands', 'ordenes'],
     thanks: ['gracias', 'thanks', 'thank', 'thx'],
     greet: ['hola', 'buenas', 'buenos', 'hello', 'hi', 'hey'],
     cancel: ['cancela', 'cancelar', 'olvidalo', 'cancel', 'nevermind'],
+    /* «guarda el diseño», «salvar», «guardar» (mismo botón del visor). */
+    save: ['guarda', 'guardar', 'guardalo', 'guardame', 'salva', 'salvar', 'salvalo', 'salvame',
+        'save', 'saving', 'saved'],
     length: ['largo', 'larga', 'longitud', 'longuitud', 'lonjitud', 'largura', 'long', 'length'],
     /* «esperoser», «espersor», «expesor»…: faltas de dictado y de teclado que se oyen en obra (pt114u). */
     thickness: ['espesor', 'grosor', 'ancho', 'anchura', 'grueso', 'esperoser', 'espesoro', 'espersor', 'expesor', 'espresor', 'esperor',
@@ -645,8 +797,11 @@ export const MA_STL_DESIGN_AI_WORDS = {
         'mideme', 'midelo', 'dimensiona', 'dimensionar', 'dimension', 'dimensiones', 'measure', 'dimensions', 'dims'],
     hide: ['oculta', 'ocultar', 'ocultalos', 'ocultalas', 'ocultame', 'ocultalo', 'esconde', 'esconder', 'escondelos', 'apaga', 'apagar',
         'apagalos', 'desactiva', 'hide', 'off'],
-    /* ID de artículo (pt116u): «los id de los paneles / de artículo». */
-    article: ['articulo', 'articulos', 'article', 'articles', 'panel', 'paneles', 'panels', 'pieza', 'piezas', 'pieces'],
+    /* ID de artículo (pt116u): «los id de los paneles / de artículo / elementos». */
+    article: ['articulo', 'articulos', 'article', 'articles', 'panel', 'paneles', 'panels', 'pieza', 'piezas', 'pieces',
+        'elemento', 'elementos', 'element', 'elements', 'idarticulo'],
+    /* «dame opciones» para cambiar el artículo seleccionado por combos más estrechos. */
+    options: ['opcion', 'opciones', 'alternativa', 'alternativas', 'option', 'options', 'alternative', 'alternatives'],
 };
 const WORD_KEYS = Object.keys(MA_STL_DESIGN_AI_WORDS);
 const WORDS_NORM = {};
@@ -659,8 +814,9 @@ WORD_KEYS.forEach(function (k) { JS_WORDS_NORM[k] = WORDS_NORM[k].slice(); });
 /** Frases del catálogo que se buscan antes de los conceptos: de varias palabras, o de una sin concepto JS. */
 let CATALOG_PHRASES = [];
 /** Conceptos «verbo» que una frase larga se queda (sus palabras ya no cuentan para otra orden). */
-const PHRASE_VERBS = ['draw', 'make', 'move', 'copy', 'del', 'rotate', 'mirror', 'trim', 'fillet', 'extend', 'shorten', 'change', 'undo', 'redo',
-    'list', 'show', 'mode', 'go', 'gen3d', 'lines', 'formwork', 'formworkColor', 'help', 'thanks', 'cancel', 'greet'];
+const PHRASE_VERBS = ['draw', 'make', 'move', 'copy', 'del', 'rotate', 'mirror', 'trim', 'fillet', 'extend', 'shorten', 'change', 'undo', 'redo', 'save',
+    'list', 'show', 'mode', 'go', 'gen3d', 'lines', 'formwork', 'formworkColor', 'help', 'thanks', 'cancel', 'greet', 'editForm', 'closeForm',
+    'formTab', 'bracket', 'stiffener', 'propFlag', 'materials'];
 const MODE_BY_CODE = { MODE_LINES: 'lines', MODE_3D: 'wall3d', MODE_FORMWORK: 'formwork', MODE_FORMWORK_COLOR: 'formworkColor' };
 
 /** Comparación palabra a palabra de las frases: cortas (≤ 3 letras) exactas; el resto, con faltas. */
@@ -1048,7 +1204,7 @@ export function maStlDesignAiBestCommand(p) {
 function q(p, c) { return p.q[c] || 0; }
 function anyOf(p, list) { return Math.max.apply(null, list.map(function (c) { return q(p, c); })); }
 const EDIT_VERBS = ['move', 'copy', 'del', 'rotate', 'mirror', 'trim', 'fillet', 'extend', 'shorten', 'change', 'list', 'show',
-    'ids', 'dims', 'hide'];
+    'ids', 'dims', 'hide', 'editForm', 'closeForm', 'bracket', 'stiffener', 'propFlag', 'save'];
 function otherVerb(p, except) {
     return EDIT_VERBS.filter(function (v) { return except.indexOf(v) < 0; }).some(function (v) { return q(p, v) >= 0.8; });
 }
@@ -1232,16 +1388,26 @@ registerDesignAiCommand({
     examples: { es: ['ayuda', '¿qué puedes hacer?'], en: ['help', 'what can you do?'] },
 });
 
+function pointLabel(pt, T) {
+    if (!pt) return '0';
+    const fmtN = function (n) {
+        const s = String(n);
+        return T.lang === 'en' ? s : s.replace('.', ',');
+    };
+    if (pt.y != null && Number(pt.y) !== 0) return fmtN(pt.x) + ', ' + fmtN(pt.y) + ', ' + fmtN(pt.z);
+    return fmtN(pt.x) + ', ' + fmtN(pt.z != null ? pt.z : 0);
+}
+
 /* Dibujar muro: largo (obligatorio), espesor y alto (Configuración si no se dicen), dirección, inicio. */
 registerDesignAiCommand({
     id: 'wall.draw',
     edits: true,
     params: [
         { name: 'largo', required: true, help: '«5 m», «3,5», «350 cm», «tres metros y medio»' },
-        { name: 'dirección', required: false, help: 'derecha / izquierda / arriba / abajo / «a 45°» / «girando a la izquierda» / «recto» (por defecto derecha si empieza de cero; si sigue a otro muro, se pregunta)' },
-        { name: 'espesor', required: false, help: '«de 30 de espesor» (por defecto el de Configuración)' },
-        { name: 'alto', required: false, help: '«2,70 de alto» (por defecto el de Configuración)' },
-        { name: 'inicio', required: false, help: '«desde el origen», «desde 2;3», «desde el final del muro 4» (por defecto sigue al último muro de la IA o al seleccionado)' },
+        { name: 'dirección', required: false, help: 'derecha / izquierda / arriba / abajo / «a 45°» / «girando a la izquierda» / «recto» (por defecto derecha si empieza de cero; al continuar, se pregunta)' },
+        { name: 'espesor', required: false, help: '«de 30 de espesor» (por defecto el del muro anterior o Configuración)' },
+        { name: 'alto', required: false, help: '«2,70 de alto» (por defecto el del muro anterior o Configuración)' },
+        { name: 'inicio', required: false, help: '«en 0,0», «desde el origen», «desde 2;3», «desde el final del muro 4» (por defecto sigue al último muro de la IA o al seleccionado)' },
     ],
     score: function (p) {
         if (q(p, 'pillar')) return 0;
@@ -1249,8 +1415,12 @@ registerDesignAiCommand({
         if (otherVerb(p, ['shorten'])) return 0;
         const d = q(p, 'draw');
         const m = q(p, 'make');
+        const cont = q(p, 'continue');
         const w = q(p, 'wall');
+        if (cont >= 0.8 && (p.measures.length || p.box || p.dirDeg != null)) return Math.min(1, cont) * 0.98;
         if (d && w) return Math.min(d, w);
+        if (d && p.box) return d * 0.98;
+        if (d && (p.xyz || p.xy || (p.start && (p.start.kind === 'xy' || p.start.kind === 'xyz')))) return d * 0.97;
         if (m && w) return Math.min(m, w) * 0.97;
         if (m && p.measures.length && !p.measures.some(function (x) { return x.label && x.label !== 'length'; }) && !p.wallRef) return m * 0.9;
         if (d && p.measures.length) return d * 0.9;
@@ -1263,8 +1433,6 @@ registerDesignAiCommand({
         const D = B.defaults();
         const dims = insertDimsMm(p);
         let lengthMm = dims.lengthMm;
-        let thicknessMm = dims.thicknessMm != null ? dims.thicknessMm : D.thicknessMm;
-        let heightMm = dims.heightMm != null ? dims.heightMm : D.heightMm;
         /* Inicio y muro del que sigue. Con punto o «L x e x h» no se encadena ni se pregunta. */
         const walls = B.walls();
         const byId = function (id) { return walls.find(function (x) { return String(x.id) === String(id); }) || null; };
@@ -1272,11 +1440,11 @@ registerDesignAiCommand({
         let prev = null;
         let fromText = '';
         const st = p.start;
+        const continuing = q(p, 'continue') >= 0.8;
         if (a) {
-            fromText = p.xyz || (st && st.kind === 'xyz') || (st && st.kind === 'xy')
-                ? fmt(T.fromPoint, (T.lang === 'en' ? String((p.xyz || st).x) : String((p.xyz || st).x).replace('.', ',')))
-                : T.fromOrigin;
-        } else if (!dims.independent) {
+            const pt = p.xyz || (st && (st.kind === 'xyz' || st.kind === 'xy') ? st : null) || p.xy;
+            fromText = pt ? fmt(T.fromPoint, pointLabel(pt, T)) : T.fromOrigin;
+        } else if (!dims.independent || continuing) {
             let r = null;
             if (p.wallRef != null) {
                 r = maStlDesignAiResolveWall(p, s);
@@ -1298,14 +1466,22 @@ registerDesignAiCommand({
             a = B.origin();
             fromText = T.fromOrigin;
         }
-        if (!(lengthMm > 0)) return notUnderstoodRes(T);
+        let thicknessMm = dims.thicknessMm != null ? dims.thicknessMm
+            : (prev && prev.thicknessMm != null ? prev.thicknessMm : D.thicknessMm);
+        let heightMm = dims.heightMm != null ? dims.heightMm
+            : (prev && prev.heightMm != null ? prev.heightMm : D.heightMm);
+        if (!(lengthMm > 0)) {
+            if (continuing || q(p, 'draw') >= 0.8 || q(p, 'make') >= 0.8) return ask(s, this, p, 'length', T.askLength);
+            return notUnderstoodRes(T);
+        }
         if (lengthMm < D.minLengthMm) lengthMm = D.minLengthMm;
         if (D.minThicknessMm != null && D.maxThicknessMm != null) {
             thicknessMm = clampNum(thicknessMm, D.minThicknessMm, D.maxThicknessMm);
         }
-        /* Dirección: absoluta, giro relativo, recto; si no se dice, 0° (derecha). */
+        /* Dirección: absoluta, giro relativo, recto; al continuar sin dirección, se pregunta. */
         let deg = p.dirDeg;
         if (deg == null && prev && (p.relTurn != null || p.straight)) deg = wallAxis(prev).deg + (p.relTurn || 0);
+        if (deg == null && continuing && prev) return ask(s, this, p, 'dir', T.askDirection);
         if (deg == null) deg = 0;
         deg = ((deg % 360) + 360) % 360;
         const v = maStlDesignAiDirVector(deg);
@@ -1332,13 +1508,12 @@ registerDesignAiCommand({
         afterChange(s, w);
         return doneRes(T);
     },
-    help: { es: 'Dibujar un muro (largo, dirección, espesor, alto, desde dónde)', en: 'Draw a wall (length, direction, thickness, height, start)' },
+    help: { es: 'Dibujar o continuar un muro (largo, dirección, espesor, alto, desde dónde)', en: 'Draw or continue a wall (length, direction, thickness, height, start)' },
     short: { es: 'dibujar un muro', en: 'draw a wall' },
     examples: {
-        es: ['dibuja un muro de 5 m hacia la derecha', 'inserta un muro en el punto 0,0,0 con 10.03 mts de longitud 0,30 de ancho y 3,12 de altura',
-            'Inserta muro 10 x 0,30 x 3,12', 'Inserta un muro en 0,0,0 de 10 x 0,30 x 4,0 a 30 grados',
-            'dibuja un muro de 6 m desde el origen', 'traza un muro de 2,5 desde 2;3 a 45 grados'],
-        en: ['draw a 5 m wall to the right', 'insert wall 10 x 0.30 x 3.12', 'insert a wall at 0,0,0 of 10 x 0.30 x 4.0 at 30 degrees'],
+        es: ['Inserta un muro en 0,0 de 10 x 0,30 x 4', 'Continua para arriba 10 mts', 'Continua para abajo 10 mts',
+            'dibuja un muro de 5 m hacia la derecha', 'Inserta un muro en 0,0,0 de 10 x 0,30 x 4,0 a 30 grados'],
+        en: ['Insert a wall at 0,0 of 10 x 0.30 x 4', 'Continue up 10 m', 'draw a 5 m wall to the right'],
     },
 });
 
@@ -1404,9 +1579,13 @@ registerDesignAiCommand({
         { name: 'largo / espesor / alto', required: true, help: '«6 m de largo», «espesor 25», «alto 3», «1 m más largo», «alarga 50 cm», «acorta 1 m»' },
     ],
     score: function (p) {
-        if (otherVerb(p, ['change', 'extend', 'shorten', 'show', 'dims'])) return 0;
+        if (otherVerb(p, ['change', 'extend', 'shorten', 'show', 'dims', 'editForm'])) return 0;
         const labelled = p.measures.some(function (m) { return m.label; });
+        /* «edita 5.5» / «selecciona 5.5» = artículo, no cambio de medidas del muro. */
+        if (articleIdOf(p) && !labelled) return 0;
         const ch = q(p, 'change');
+        /* «edítame el muro 7» sin medida → formulario; con medida → este comando. */
+        if (q(p, 'editForm') >= 0.8 && !labelled && !p.measures.length) return 0;
         /* «el muro 7 mide 4,5»: medir con una cifra es cambiar el largo. */
         if (q(p, 'dims') >= 0.8 && !ch && p.measures.length && !q(p, 'draw')) return labelled ? 0.86 : 0.85;
         if (ch && (labelled || p.measures.length)) return ch;
@@ -1470,14 +1649,228 @@ registerDesignAiCommand({
             if (cs && cs.mode === 'wall' && String(cs.axisId) !== String(now.id) && B.dimensionWall) B.dimensionWall(now.id);
         } catch (_e) { /* sin cotas */ }
         afterChange(s, now);
+        try { if (typeof B.refreshWallForm === 'function') B.refreshWallForm(now.id); } catch (_eRf) { /* ok */ }
         return doneRes(T);
     },
     help: { es: 'Cambiar largo, espesor o alto de un muro', en: 'Change a wall\'s length, thickness or height' },
     short: { es: 'cambiar las medidas del muro', en: 'change the wall sizes' },
     examples: {
         es: ['cambia el largo del muro 4 a 6 m', 'ponle 25 de espesor', 'el muro seleccionado de 3 m de alto', 'alarga el muro 2 en 50 cm', 'acorta 1 m', 'dale 2 cm más de espesor',
-            'cámbiame la longitud a 4,5', 'el espesor es 0,45', 'muro 7 longitud 4,5', 'cámbiame la altura a 3', 'altura 2,70', 'la altura es 3,00', 'muro 7 altura 3'],
-        en: ['set wall 4 length to 6 m', 'make it 25 thick', 'change the height to 3 m', 'lengthen wall 2 by 50 cm', 'length 4.5', 'thickness 0.45', 'height 2.70'],
+            'cámbiame la longitud a 4,5', 'el espesor es 0,45', 'muro 7 longitud 4,5', 'cámbiame la altura a 3', 'altura 2,70', 'la altura es 3,00', 'muro 7 altura 3',
+            'El muro 7 debe de tener una longitud de 4,5', 'la longitud del muro debe de medir 5', 'el muro 3 debe tener un espesor de 0,45'],
+        en: ['set wall 4 length to 6 m', 'make it 25 thick', 'change the height to 3 m', 'lengthen wall 2 by 50 cm', 'length 4.5', 'thickness 0.45', 'height 2.70',
+            'wall 7 must have a length of 4.5', 'the wall length must be 5', 'wall 3 should have a thickness of 0.45'],
+    },
+});
+
+function wantsCloseWallForm(p) {
+    if (q(p, 'closeForm') < 0.8 && !/\b(cierra|cerrar|cierralo|cierrame|close)\b/.test(p.norm)) return false;
+    return q(p, 'editForm') >= 0.65 || /\bformul/.test(p.norm);
+}
+
+/* «Edítame el muro 7» / «Abre el muro 7» → popup «Modificar muro»; «Cierra el formulario» lo cierra. */
+registerDesignAiCommand({
+    id: 'wall.form',
+    edits: false,
+    params: [{ name: 'muro', required: false, help: '«el muro 7», el seleccionado o el último de la IA; o «cierra»' }],
+    score: function (p) {
+        if (wantsCloseWallForm(p)) return 1.0;
+        if (formTabOf(p) || formConfigOf(p)) return 0;
+        /* «edita 5.5» / «abre 5.5» = artículo, no formulario de muro. */
+        if (articleIdOf(p)) return 0;
+        if (otherVerb(p, ['editForm'])) return 0;
+        if (q(p, 'closeForm') >= 0.8) return 0;
+        /* Con medida etiquetada manda wall.edit («edítame el muro 7 longitud 4,5»). */
+        if (p.measures.some(function (m) { return m.label; })) return 0;
+        const ef = q(p, 'editForm');
+        const w = q(p, 'wall');
+        const hasWall = p.wallRef != null || p.selectedRef || p.lastRef;
+        if (p.catalogCmd && (p.catalogCmd.aiId === 'wall.form' || p.catalogCmd.code === 'WALL_OPEN_FORM'
+            || p.catalogCmd.code === 'WALL_CLOSE_FORM')) {
+            return 1.01;
+        }
+        /* «abre el muro 7» / «abrir el muro 4» (sin meter «abre» en el léxico general). */
+        const openWall = /\b(abre|abrir|abreme|open)\b/.test(p.norm) && /\bmuro\b|\bwall\b/.test(p.norm);
+        if ((ef >= 0.8 || openWall) && hasWall) return 0.99;
+        if (ef >= 0.8 && w >= 0.8) return Math.min(ef, w) * 0.97;
+        if (ef >= 0.8) return ef * 0.85;
+        return 0;
+    },
+    run: function (p, s, T) {
+        const B = bridgeOf(s);
+        if (!B || !B.isReady()) return { reply: T.notReady };
+        if (wantsCloseWallForm(p)) {
+            if (typeof B.closeWallForm !== 'function') return { reply: T.formFail };
+            const closed = B.closeWallForm();
+            if (!closed || !closed.ok) return { reply: T.formNotOpen, lang: T.lang };
+            return doneRes(T);
+        }
+        if (typeof B.openWallForm !== 'function') return { reply: T.formFail };
+        const r = maStlDesignAiResolveWall(p, s);
+        if (r.missing != null) return wallMissingReply(r, T);
+        if (!r.wall) return ask(s, this, p, 'wall', T.askWall);
+        /* Pasa el muro completo (con .line) para no fallar por id number/string. */
+        const res = B.openWallForm(r.wall);
+        if (!res || !res.ok) return { reply: T.formFail };
+        s.lastWallId = (res.wall || r.wall).id;
+        try {
+            s.lastSelSeq = typeof B.selectionSeq === 'function' ? B.selectionSeq() : null;
+        } catch (_e) { s.lastSelSeq = null; }
+        /* ok:false a propósito: finishCmdRes no sustituye el texto por «Hecho.» */
+        return {
+            reply: fmt(T.formOpened, wallName(res.wall || r.wall, T)),
+            speech: fmt(T.formOpened, wallName(res.wall || r.wall, T)),
+            lang: T.lang,
+        };
+    },
+    help: { es: 'Abrir o cerrar el formulario del muro', en: 'Open or close the wall form' },
+    short: { es: 'formulario del muro', en: 'wall form' },
+    examples: {
+        es: ['edítame el muro 7', 'Abre el muro 7', 'Cierra el formulario', 'Cierra el formualrio', 'abre el formulario del muro 3'],
+        en: ['edit wall 7', 'open wall 7', 'close the form', 'open the wall 3 form'],
+    },
+});
+
+/** Pestaña del formulario: tapes / puntales / muro / acotar / ia. */
+function formTabOf(p) {
+    const t = String(p.norm || '');
+    const go = /\b(ve|ves|vete|ir|pasa|pasar|abre|abrir|pon|ponme|muestra|ensena|pestana|pestaña|tab|go|goto)\b/.test(t);
+    const short = (p.words && p.words.length <= 3);
+    if (/\b(tapes?|tape)\b/.test(t) && (go || short || /\bformul/.test(t))) return 'tapes';
+    if (/\b(puntales?|props?)\b/.test(t) && (go || short || /\bformul/.test(t))
+        && !/\b(quita|inserta|pon|mete|activa|desactiva|rigidiz|mensula)\b/.test(t)) return 'props';
+    if (/\b(acota|acotar)\b/.test(t) && (go || /^(acota|acotar)$/.test(t.trim())) && !p.wallRef && !p.measures.length) return 'dim';
+    if (/\b(asistente|ia)\b/.test(t) && (go || short)) return 'ai';
+    if (/\b(muro|medidas|wall)\b/.test(t) && go && /\b(pestana|pestaña|tab|formulario|ve|ir|pasa)\b/.test(t)) return 'muro';
+    return null;
+}
+
+registerDesignAiCommand({
+    id: 'wall.form.tab',
+    edits: false,
+    params: [{ name: 'pestaña', required: true, help: 'Tapes · Puntales · Muro · Acotar · IA' }],
+    score: function (p) {
+        if (wantsCloseWallForm(p)) return 0;
+        if (formConfigOf(p)) return 0;
+        if (otherVerb(p, ['editForm', 'show', 'dims', 'propFlag', 'formTab', 'bracket', 'stiffener'])) return 0;
+        const tab = formTabOf(p);
+        if (!tab) return 0;
+        if (p.catalogCmd && (p.catalogCmd.aiId === 'wall.form.tab' || p.catalogCmd.code === 'WALL_FORM_TAB')) return 1.01;
+        if (p.words.length <= 2) return 0.98;
+        return 0.96;
+    },
+    run: function (p, s, T) {
+        const B = bridgeOf(s);
+        if (!B || !B.isReady()) return { reply: T.notReady };
+        const tab = formTabOf(p);
+        if (!tab) return { reply: T.formTabFail, lang: T.lang };
+        if (typeof B.showWallFormTab !== 'function') return { reply: T.formTabFail, lang: T.lang };
+        let wall = null;
+        const r = maStlDesignAiResolveWall(p, s);
+        if (r.wall) wall = r.wall;
+        const res = B.showWallFormTab(tab, wall);
+        if (!res || !res.ok) return { reply: res && res.why === 'no-wall' ? T.askWall : T.formTabFail, lang: T.lang };
+        if (res.wall) s.lastWallId = res.wall.id;
+        return doneRes(T);
+    },
+    help: { es: 'Ir a una pestaña del formulario (Tapes, Puntales…)', en: 'Go to a wall form tab (Tapes, Props…)' },
+    short: { es: 'pestaña del formulario', en: 'form tab' },
+    examples: {
+        es: ['Tapes', 'ves a tapes', 'Ir a Tapes', 'puntales', 've a puntales', 'acotar'],
+        en: ['Tapes', 'go to tapes', 'props', 'go to props'],
+    },
+});
+
+/**
+ * Activar / quitar ménsulas, rigidizadores o puntales en el formulario (y en el muro).
+ * Sin interior/exterior → ambas caras. Con «interiores» / «exteriores» → solo esa cara.
+ * @returns {{ keys: string[], on: boolean, labelKey: string }|null}
+ */
+function formConfigOf(p) {
+    const t = String(p.norm || '');
+    const stiff = q(p, 'stiffener') >= 0.8 || /\bridig|\briji|\bstiffener/.test(t);
+    const bracket = q(p, 'bracket') >= 0.8 || /\bmensula|\bbracket/.test(t);
+    const prop = (q(p, 'propFlag') >= 0.8 || /\bpuntal|\bprops?\b/.test(t)) && !formTabOf(p);
+    if (!stiff && !bracket && !prop) return null;
+    const off = /\b(quita|quitar|quitalo|quitalos|elimina|eliminar|saca|sacar|desactiva|desactivar|sin|borra|borrar|remove|disable|off)\b/.test(t);
+    const onAsk = /\b(pon|ponme|ponle|inserta|insertar|mete|activa|activar|anade|añade|agrega|dale|quiero|add|insert|enable)\b/.test(t);
+    if (!off && !onAsk && !stiff && !bracket && !prop) return null;
+    const inside = q(p, 'interior') >= 0.8 || /\binteri/.test(t);
+    const outside = q(p, 'exterior') >= 0.8 || /\bexteri/.test(t);
+    const lower = /\b(inferior|inferiores|abajo|lower|bottom)\b/.test(t);
+    const both = !inside && !outside;
+    let keys = null;
+    let labelKey = null;
+    if (stiff) {
+        if (both) { keys = ['stiffIn', 'stiffOut']; labelKey = 'stiffBoth'; }
+        else if (outside && !inside) { keys = ['stiffOut']; labelKey = 'stiffOut'; }
+        else { keys = ['stiffIn']; labelKey = 'stiffIn'; }
+    } else if (bracket) {
+        if (both) { keys = ['bracketIn', 'bracketOut']; labelKey = 'bracketBoth'; }
+        else if (outside && !inside) { keys = ['bracketOut']; labelKey = 'bracketOut'; }
+        else { keys = ['bracketIn']; labelKey = 'bracketIn'; }
+    } else if (prop) {
+        if (lower) {
+            if (both) { keys = ['propInInf', 'propOutInf']; labelKey = 'propBothInf'; }
+            else if (outside && !inside) { keys = ['propOutInf']; labelKey = 'propOutInf'; }
+            else { keys = ['propInInf']; labelKey = 'propInInf'; }
+        } else if (both) {
+            keys = ['propIn', 'propOut'];
+            labelKey = 'propBoth';
+        } else if (outside && !inside) {
+            keys = ['propOut'];
+            labelKey = 'propOut';
+        } else {
+            keys = ['propIn'];
+            labelKey = 'propIn';
+        }
+    }
+    if (!keys || !keys.length) return null;
+    return { keys: keys, key: keys[0], on: !off, labelKey: labelKey };
+}
+
+registerDesignAiCommand({
+    id: 'wall.form.config',
+    /* No edits:true: no forzar modo líneas; se aplica en el modo actual y se reencofrar si hace falta. */
+    edits: false,
+    params: [{ name: 'opción', required: true, help: 'ménsula / rigidizador / puntal · (ambas caras o interior / exterior) · quita / inserta' }],
+    score: function (p) {
+        if (wantsCloseWallForm(p)) return 0;
+        const cfg = formConfigOf(p);
+        if (!cfg) return 0;
+        if (otherVerb(p, ['bracket', 'stiffener', 'propFlag', 'del', 'change', 'make', 'draw'])) return 0;
+        if (p.catalogCmd && (p.catalogCmd.aiId === 'wall.form.config' || p.catalogCmd.code === 'WALL_FORM_CONFIG')) return 1.01;
+        return 0.97;
+    },
+    run: function (p, s, T) {
+        const B = bridgeOf(s);
+        if (!B || !B.isReady()) return { reply: T.notReady };
+        const cfg = formConfigOf(p);
+        if (!cfg) return { reply: T.formOptAsk, lang: T.lang };
+        if (typeof B.setWallFormOption !== 'function') return { reply: T.formOptFail, lang: T.lang };
+        let wall = null;
+        const r = maStlDesignAiResolveWall(p, s);
+        if (r.missing != null) return wallMissingReply(r, T);
+        if (r.wall) wall = r.wall;
+        const name = (T.formOptNames && (T.formOptNames[cfg.labelKey] || T.formOptNames[cfg.key])) || cfg.labelKey || cfg.key;
+        const base = fmt(cfg.on ? T.formOptOn : T.formOptOff, name);
+        const finish = function (res) {
+            if (!res || !res.ok) {
+                return { reply: res && res.why === 'no-wall' ? T.askWall : T.formOptFail, lang: T.lang };
+            }
+            if (res.wall) s.lastWallId = res.wall.id;
+            const reply = base + (res.reformed ? (T.formOptReform || '') : '');
+            return { reply: reply, speech: reply, lang: T.lang, ok: true };
+        };
+        const res = B.setWallFormOption(cfg.keys, cfg.on, wall);
+        if (res && typeof res.then === 'function') return res.then(finish);
+        return finish(res);
+    },
+    help: { es: 'Activar o quitar ménsulas, rigidizadores o puntales del muro (sin cara = ambas)', en: 'Turn wall brackets, stiffeners or props on or off (no face = both)' },
+    short: { es: 'ménsulas / rigidizadores / puntales', en: 'brackets / stiffeners / props' },
+    examples: {
+        es: ['Inserta ménsulas', 'Quita ménsulas', 'Inserta ménsulas interiores', 'Quita rigidizadores exteriores', 'pon puntales inferiores'],
+        en: ['insert brackets', 'remove brackets', 'add interior brackets', 'remove exterior stiffeners'],
     },
 });
 
@@ -1574,29 +1967,55 @@ registerDesignAiCommand({
     examples: { es: ['copia el muro 2 tres metros hacia arriba', 'haz una copia en paralelo del muro 5 a 4 m hacia la derecha'], en: ['copy wall 2 three meters up', 'parallel copy of wall 5 at 4 m to the right'] },
 });
 
+/** «borra todos los muros» / «delete all walls» (no «borra el muro 7»). */
+function wantsAllWalls(p) {
+    if (!/\b(todos?|todas|all|every|everything)\b/.test(p.norm)) return false;
+    if (p.wallRef != null) return false;
+    return wallsPlural(p) || /\b(muros?|paredes|walls?)\b/.test(p.norm) || q(p, 'wall') >= 0.8;
+}
+
 registerDesignAiCommand({
     id: 'wall.delete',
     edits: true,
-    params: [{ name: 'muro', required: true, help: 'el seleccionado, «el muro 4» o el último de la IA' }],
+    params: [
+        { name: 'muro', required: false, help: 'el seleccionado, «el muro 7» o el último de la IA; o «todos»' },
+    ],
     score: function (p) {
         if (otherVerb(p, ['del'])) return 0;
-        return q(p, 'del');
+        /* «quita los id / las cotas» lo llevan wall.ids y wall.dims. */
+        if (q(p, 'ids') >= 0.8 || q(p, 'hide') >= 0.8 || q(p, 'dims') >= 0.8) return 0;
+        const d = q(p, 'del');
+        if (!d) return 0;
+        if (wantsAllWalls(p)) return Math.min(1, d) * 0.99;
+        if (p.wallRef != null) return d;
+        if (q(p, 'wall') >= 0.8 || p.selectedRef || p.lastRef) return d * 0.95;
+        return d * 0.85;
     },
     run: function (p, s, T) {
         const B = bridgeOf(s);
+        s.pending = null;
+        if (wantsAllWalls(p)) {
+            const walls = (B.walls && B.walls()) || [];
+            if (!walls.length) return { reply: T.deleteAllNone, lang: T.lang };
+            const res = B.deleteAllWalls ? B.deleteAllWalls() : null;
+            if (!res || !res.ok) return { reply: T.deleteAllFail, lang: T.lang };
+            s.lastWallId = null;
+            try { if (B.clearHighlight) B.clearHighlight(); } catch (_e) { /* ok */ }
+            return doneRes(T);
+        }
         const r = maStlDesignAiResolveWall(p, s);
         if (r.missing != null) return wallMissingReply(r, T);
         if (!r.wall) return ask(s, this, p, 'wall', T.askWall);
         const w = r.wall;
-        try { B.highlight(w.id); } catch (_e) { /* sin caras */ }
         const res = B.deleteWall(w.id);
         if (!res || !res.ok) return { reply: fmt(T.deleteFail, wallName(w, T)), lang: T.lang };
         if (String(s.lastWallId) === String(w.id)) s.lastWallId = null;
+        try { if (B.clearHighlight) B.clearHighlight(); } catch (_e) { /* ok */ }
         return doneRes(T);
     },
-    help: { es: 'Borrar un muro', en: 'Delete a wall' },
+    help: { es: 'Borrar un muro o todos los muros', en: 'Delete a wall or all walls' },
     short: { es: 'borrar el muro', en: 'delete the wall' },
-    examples: { es: ['borra el muro 7', 'elimina el seleccionado'], en: ['delete wall 7', 'remove the selected wall'] },
+    examples: { es: ['borra el muro 7', 'borra todos los muros', 'elimina el seleccionado'], en: ['delete wall 7', 'delete all walls', 'remove the selected wall'] },
 });
 
 registerDesignAiCommand({
@@ -1912,9 +2331,22 @@ function formworkColorAsked(p) {
     return q(p, 'formworkColor') >= 0.8 || /\bcolou?rs?\b/.test(t);
 }
 
+/** «Recuento», «lista de materiales», «materiales»… del diseño (no de un muro concreto). */
+function wantsMaterials(p) {
+    const t = String(p.norm || '');
+    if (q(p, 'materials') >= 0.8) return true;
+    if (/\brecuento\b|\bdespiece|\bdesglose\b|\bbom\b|\btakeoff\b|\btake.?off\b|\bbill of materials\b/.test(t)) return true;
+    if (/\b(lista|listado|list)\b/.test(t) && /\bmaterial/.test(t)) return true;
+    if (/\bmaterial/.test(t) && !/\b(muro|wall)\b/.test(t)) return true;
+    if (/\bcuenta\b/.test(t) && /\bmaterial/.test(t)) return true;
+    return false;
+}
+
 /** Modo pedido: 'lines' | 'wall3d' | 'formwork' | 'formworkColor' | null. */
 export function maStlDesignAiModeTarget(p) {
     const t = plainText(p);
+    /* «material de encofrado» / «recuento» no es el botón Encofrar. */
+    if (wantsMaterials(p)) return null;
     const color = formworkColorAsked(p);
     if (p.phrase && MODE_BY_CODE[p.phrase.code] && (p.phrase.len >= 2 || p.phrase.kind === 'learned')) {
         const coded = MODE_BY_CODE[p.phrase.code];
@@ -2028,25 +2460,107 @@ registerDesignAiCommand({
     help: { es: 'Ver u ocultar el número (ID) de cada muro en el plano', en: 'Show or hide the number (ID) of each wall on the plan' },
     short: { es: 'mostrar los ID de los muros', en: 'show the wall IDs' },
     examples: {
-        es: ['muéstrame los id de los muros', 'identifica los muros', 'numera los muros', 'enséñame los muros', '¿qué muros hay?', 'oculta los id'],
-        en: ['show the wall ids', 'number the walls', 'label the walls', 'hide the ids'],
+        es: ['muéstrame los id de los muros', 'identifica los muros', 'identifica los muro', 'numera los muros', 'enséñame los muros', '¿qué muros hay?', 'oculta los id'],
+        en: ['show the wall ids', 'identify the walls', 'number the walls', 'label the walls', 'hide the ids'],
     },
 });
 
-/* «Muéstrame los id de los paneles», «id de artículo», «numera los paneles» → tipo de cota «Id de Artículo» (pt116u): cada
- * cota de panel lleva su ID («0,90 · 7.3» = muro 7, 3.ª columna de paneles). «Oculta los id de los paneles» lo quita.
- * Solo el interruptor; las órdenes sobre un ID («oculta el 7.3», «opacidad», «pon dos de 0,45») vendrán después
- * (el puente ya expone articleIds() y findArticle('7.3')). */
+/* «Muéstrame los id de los paneles», «id de artículo», «elementos», «IdArticulo» → tipo de cota «Id de Artículo».
+ * «Selecciona el artículo 1.1» → ese panel a opacidad plena y el resto al 20 %. */
 const ARTICLE_NUM_RE = /\b(numera|numerar|numeralos|numerame|numeramelos|numeracion|number|numbering)\b/;
-function articleQ(p) { return q(p, 'article'); }
+const ARTICLE_ID_WORD_RE = /\b(?:articulo|articulos|panel|paneles|elemento|elementos|pieza|piezas|article|articles|panels?|elements?|pieces?|idarticulo|id)\b/;
+const ARTICLE_SELECT_VERB_RE = /\b(seleccion\w*|elige\w*|abri\w*|abre\w*|open|edita\w*|edit\w*|muestra\w*|ensena\w*|mira\w*|ver|select|show|highlight)\b/;
+function articleQ(p) {
+    return Math.max(q(p, 'article'), /\belementos?\b|\bidarticulo\b/.test(String(p.norm || '')) ? 1 : 0);
+}
+
+/** «selecciona / abre / edita / muéstrame» + ID decimal, sin medidas de muro. */
+function looksLikeArticleSelect(p) {
+    const t = String(p && p.norm || '');
+    if (!t) return false;
+    if (ARTICLE_ID_WORD_RE.test(t)) return true;
+    if (/\b(muro|muros|pared|wall|walls|longitud|largo|espesor|altura|grosor|thickness|height|length)\b/.test(t)) return false;
+    if ((p.measures || []).some(function (m) { return m && m.label; })) return false;
+    if (q(p, 'show') >= 0.8 || q(p, 'editForm') >= 0.8 || q(p, 'article') >= 0.8) return true;
+    return ARTICLE_SELECT_VERB_RE.test(t);
+}
+
+/** Todos los ID «5.5 5.6 y 5.7» / «abre 5.5» en la frase (orden de aparición). */
+function articleIdsOf(p) {
+    const t = String(p.norm || '');
+    const hits = [];
+    const push = function (a, b) {
+        const id = String(a) + '.' + Number(b);
+        if (hits.indexOf(id) < 0) hits.push(id);
+    };
+    const reGlobal = /(\d+)\s*[.,]\s*(\d+)/g;
+    let m;
+    if (looksLikeArticleSelect(p) || ARTICLE_ID_WORD_RE.test(t)) {
+        while ((m = reGlobal.exec(t))) push(m[1], m[2]);
+    }
+    const punto = /\b(\d+)\s*(?:punto|point|dot)\s*(\d+)\b/g;
+    while ((m = punto.exec(t))) push(m[1], m[2]);
+    if (hits.length) return hits;
+    const toks = p.toks || [];
+    for (let i = 0; i < toks.length; i++) {
+        const tk = toks[i];
+        if (!tk || tk.t !== 'n' || !tk.dec || tk.unit) continue;
+        const raw = String(tk.raw != null ? tk.raw : tk.v).replace(',', '.');
+        const nm = raw.match(/^(\d+)\.(\d+)$/);
+        if (!nm) continue;
+        const prev = toks[i - 1];
+        const prev2 = toks[i - 2];
+        const prevShow = prev && prev.t === 'w' && prev.c
+            && (prev.c.article >= 0.8 || prev.c.show >= 0.8 || prev.c.editForm >= 0.8);
+        const prev2Show = prev2 && prev2.t === 'w' && prev2.c
+            && (prev2.c.article >= 0.8 || prev2.c.show >= 0.8 || prev2.c.editForm >= 0.8);
+        const prevEl = prev && prev.t === 'w' && /^(el|la|the|n|no|numero|number|y|and)$/.test(prev.w);
+        const near = prevShow || (prevEl && prev2Show) || ARTICLE_ID_WORD_RE.test(t) || looksLikeArticleSelect(p);
+        if (near) push(nm[1], nm[2]);
+    }
+    return hits;
+}
+
+/** Primer ID de artículo en la frase (compat). */
+function articleIdOf(p) {
+    const ids = articleIdsOf(p);
+    return ids.length ? ids[0] : null;
+}
+
+function selectedArticleIdsFromWindow() {
+    try {
+        const w = typeof window !== 'undefined' ? window : null;
+        if (!w) return [];
+        if (Array.isArray(w.maStlDesing2AiSelectedArticleIds) && w.maStlDesing2AiSelectedArticleIds.length) {
+            return w.maStlDesing2AiSelectedArticleIds.map(String);
+        }
+        if (w.maStlDesing2AiSelectedArticleId != null && w.maStlDesing2AiSelectedArticleId !== '') {
+            return [String(w.maStlDesing2AiSelectedArticleId)];
+        }
+    } catch (_e) { /* */ }
+    return [];
+}
+
+function wantsClearArticleSelect(p) {
+    const t = String(p.norm || '');
+    if (!/\b(seleccion|opacidad|articulo|panel|elemento|article)\b/.test(t)) return false;
+    return hideQ(p) >= 0.8 || /\b(restablec|restaura|normal|todos|todas|reset|clear)\b/.test(t);
+}
+
 registerDesignAiCommand({
     id: 'panel.ids',
-    params: [{ name: 'mostrar / ocultar', required: false, help: '«muéstrame los id de los paneles», «oculta los id de artículo»' }],
+    params: [{ name: 'mostrar / ocultar', required: false, help: '«muéstrame los id de los paneles», «elementos», «oculta los id de artículo»' }],
     score: function (p) {
-        if (otherVerb(p, ['ids', 'hide', 'del', 'show', 'list'])) return 0;
+        if (articleIdOf(p)) return 0;
+        if (otherVerb(p, ['ids', 'hide', 'del', 'show', 'list', 'article'])) return 0;
         const art = articleQ(p);
         if (art < 0.8) return 0;
-        if (idsQ(p) >= 0.8 || ARTICLE_NUM_RE.test(p.norm)) return Math.min(1, art);
+        if (p.catalogCmd && (p.catalogCmd.aiId === 'panel.ids' || p.catalogCmd.code === 'PANEL_IDS')) return 1.01;
+        if (idsQ(p) >= 0.8 || ARTICLE_NUM_RE.test(p.norm) || /\bid\b|\bidarticulo\b|\belementos?\b/.test(p.norm)) {
+            return Math.min(1, art);
+        }
+        if (q(p, 'show') >= 0.8 || q(p, 'list') >= 0.8) return Math.min(0.97, art);
+        if (p.words.length <= 2) return art * 0.96;
         return 0;
     },
     run: function (p, s, T) {
@@ -2055,7 +2569,9 @@ registerDesignAiCommand({
         if (typeof B.showArticleIds !== 'function') return { reply: T.cotasFail };
         if (hideQ(p) >= 0.8) {
             const r0 = B.showArticleIds(false);
-            return r0 && r0.changed ? doneRes(T) : { reply: T.articleIdsNotShown };
+            return r0 && r0.changed
+                ? { reply: T.articleIdsHidden, speech: T.articleIdsHidden, lang: T.lang, ok: true }
+                : { reply: T.articleIdsNotShown };
         }
         const r = B.showArticleIds(true);
         if (!r) return { reply: T.cotasFail };
@@ -2066,13 +2582,389 @@ registerDesignAiCommand({
             return { reply: fmt(T.articleIdsPick, ws.length ? ws[0].label : '1') };
         }
         if (r.already) return { reply: fmt(T.articleIdsAlready, r.count, r.sample || '—') };
-        return doneRes(T);
+        const sample = r.sample || '1.1';
+        const first = String(sample).split(/[–,]/)[0] || '1.1';
+        return {
+            reply: fmt(T.articleIdsShown, r.count, r.walls || 1, r.sample || '—', first),
+            speech: fmt(T.articleIdsShown, r.count, r.walls || 1, r.sample || '—', first),
+            lang: T.lang,
+            ok: true,
+        };
     },
     help: { es: 'Ver u ocultar el ID de cada panel junto a su cota («0,90 · 7.3»)', en: 'Show or hide the ID of each panel next to its dimension («0.90 · 7.3»)' },
     short: { es: 'mostrar los ID de los paneles', en: 'show the panel IDs' },
     examples: {
-        es: ['muéstrame los id de los paneles', 'id de artículo', 'numera los paneles', 'oculta los id de los paneles'],
-        en: ['show the panel ids', 'article ids', 'hide the panel ids'],
+        es: ['muéstrame los id de los paneles', 'muestra id de articulos', 'IdArticulo', 'muéstrame los elementos', 'elementos', 'oculta los id de los paneles'],
+        en: ['show the panel ids', 'article ids', 'show the elements', 'elements', 'hide the panel ids'],
+    },
+});
+
+registerDesignAiCommand({
+    id: 'panel.select',
+    edits: false,
+    params: [{ name: 'artículo', required: true, help: '«1.1», «5.5 5.6 y 5.7»' }],
+    score: function (p) {
+        if (wantsClearArticleSelect(p) && !articleIdsOf(p).length) {
+            if (otherVerb(p, ['hide', 'del', 'show', 'article', 'editForm'])) return 0;
+            return 0.96;
+        }
+        const ids = articleIdsOf(p);
+        if (!ids.length) return 0;
+        /* ID de artículo manda sobre formulario de muro / opciones / lista. */
+        if (otherVerb(p, ['show', 'article', 'list', 'ids', 'hide', 'del', 'editForm', 'options'])) return 0;
+        if (p.catalogCmd && (p.catalogCmd.aiId === 'panel.select' || p.catalogCmd.code === 'PANEL_SELECT')) return 1.01;
+        if (q(p, 'show') >= 0.8 || q(p, 'article') >= 0.8 || q(p, 'editForm') >= 0.8) return 1.0;
+        if (looksLikeArticleSelect(p)) return 0.99;
+        return 0.97;
+    },
+    run: function (p, s, T) {
+        const B = bridgeOf(s);
+        if (!B || !B.isReady()) return { reply: T.notReady };
+        s.articleOptions = null;
+        if (wantsClearArticleSelect(p) && !articleIdsOf(p).length) {
+            if (typeof B.clearArticleSelection !== 'function') return { reply: T.articleSelectFail, lang: T.lang };
+            const cleared = B.clearArticleSelection();
+            if (!cleared || !cleared.ok) return { reply: T.articleSelectNone, lang: T.lang };
+            return { reply: T.articleSelectCleared, speech: T.articleSelectCleared, lang: T.lang };
+        }
+        const ids = articleIdsOf(p);
+        if (!ids.length) return { reply: T.articleSelectAsk, lang: T.lang };
+        const selectFn = typeof B.selectArticles === 'function' ? B.selectArticles.bind(B)
+            : (typeof B.selectArticle === 'function' ? function (list) { return B.selectArticle(list[0]); } : null);
+        if (!selectFn) return { reply: T.articleSelectFail, lang: T.lang };
+        if (typeof B.showArticleIds === 'function') {
+            try { B.showArticleIds(true); } catch (_eIds) { /* opcional */ }
+        }
+        const res = selectFn(ids);
+        if (!res || !res.ok) {
+            if (res && res.why === 'missing') return { reply: fmt(T.articleSelectMissing, ids.join(', ')), lang: T.lang };
+            if (res && res.why === 'no-formwork') return { reply: T.articleIdsNoFormwork, lang: T.lang };
+            return { reply: T.articleSelectFail, lang: T.lang };
+        }
+        const got = (res.ids && res.ids.length) ? res.ids : [res.id || ids[0]];
+        let reply = got.length > 1
+            ? fmt(T.articleSelectOkMany, got.join(', '))
+            : fmt(T.articleSelectOk, got[0]);
+        if (res.missing && res.missing.length) {
+            reply = fmt(T.articleSelectMissingSome, got.join(', '), res.missing.join(', '));
+        }
+        return { reply: reply, speech: reply, lang: T.lang };
+    },
+    help: { es: 'Seleccionar uno o varios artículos («5.5 5.6 y 5.7»): el resto al 20 %', en: 'Select one or more articles («5.5 5.6 and 5.7»): the rest at 20%' },
+    short: { es: 'seleccionar artículo', en: 'select article' },
+    examples: {
+        es: ['abre 5.5 5.6 y 5.7', 'selecciona 5.5', 'abre 5.5', 'edita 5.5', 'muéstrame el 5.5', 'quita la selección de artículo'],
+        en: ['open 5.5 5.6 and 5.7', 'select 5.5', 'open 5.5', 'edit 5.5', 'show 5.5', 'clear article selection'],
+    },
+});
+
+/** Ancho formateado en m sin unidad (0,90 / 0.90), como el cambio de paneles del muro. */
+function panelOptFmtWidth(mm, lang) {
+    const s = ((Number(mm) || 0) / 1000).toFixed(2);
+    return lang === 'en' ? s : s.replace('.', ',');
+}
+
+function panelOptComboLabel(combo, lang) {
+    return (combo || []).map(function (w) { return panelOptFmtWidth(w, lang); }).join(' + ');
+}
+
+function panelOptResolveIds(p) {
+    const fromPhrase = articleIdsOf(p);
+    if (fromPhrase.length) return fromPhrase;
+    return selectedArticleIdsFromWindow();
+}
+
+/** Parejas `_PanelReplace` del artículo (todas las capas de esa columna). */
+function panelOptPairsOf(found) {
+    const els = (found.front || []).concat(found.back || []);
+    let pairs = maStlWallAiPanelPairs(els).filter(function (pr) {
+        return Math.abs(Number(pr.widthMm) - Number(found.widthMm)) <= 1
+            && Math.abs(Number(pr.alongMm) - Number(found.alongMm)) <= 2;
+    });
+    if (pairs.length) return pairs;
+    const e = (found.front && found.front[0]) || (found.back && found.back[0]) || null;
+    if (!e) return [];
+    const along = Math.round(Number(e.LocalAlongMm != null ? e.LocalAlongMm : found.alongMm));
+    const up = Math.round(Number(e.LocalUpMm) || 0);
+    const orientation = String(e.Orientation || 'Vertical');
+    const pieceWidthMm = Math.round(Number(e.PieceWidthMm != null ? e.PieceWidthMm : found.widthMm));
+    const pieceHeightMm = Math.round(Number(e.PieceHeightMm) || 0);
+    if (!Number.isFinite(along) || !pieceWidthMm) return [];
+    return [{
+        key: [String(e.ElementCode || ''), along, up, orientation.toLowerCase(), pieceWidthMm, pieceHeightMm].join('|'),
+        code: String(e.ElementCode || ''),
+        widthMm: Number(found.widthMm),
+        heightMm: pieceHeightMm,
+        alongMm: along,
+        upMm: up,
+        orientation: orientation,
+        pieceWidthMm: pieceWidthMm,
+        pieceHeightMm: pieceHeightMm,
+        faces: 1,
+    }];
+}
+
+function panelOptCancelReply(s, T) {
+    s.articleOptions = null;
+    return { reply: T.panelOptCancel, lang: T.lang };
+}
+
+function panelOptOptionLabel(opt, T) {
+    const lang = T.lang;
+    const body = panelOptComboLabel(opt.useMm, lang);
+    if (opt.kind === 'each') return fmt(T.panelOptEach, body);
+    if (opt.kind === 'spanT') return fmt(T.panelOptSpanT, body);
+    if (opt.kind === 'spanV') return fmt(T.panelOptSpanV, body);
+    return body;
+}
+
+/** Construye reglas _PanelReplace de una opción (cada uno / vano pie / vano tumbado). */
+function panelOptRulesOf(opt, articles) {
+    if (opt.kind === 'spanV' || opt.kind === 'spanT') {
+        const sorted = articles.slice().sort(function (a, b) { return Number(a.alongMm) - Number(b.alongMm); });
+        const first = sorted[0];
+        const last = sorted[sorted.length - 1];
+        const spanMm = Math.round(Number(last.alongMm) + Number(last.widthMm) - Number(first.alongMm));
+        const pairs0 = panelOptPairsOf(first);
+        const heightMm = pairs0[0] ? pairs0[0].pieceHeightMm : 2700;
+        const upMm = pairs0[0] ? pairs0[0].upMm : 0;
+        return [{
+            alongMm: Math.round(Number(first.alongMm)),
+            upMm: upMm,
+            spanMm: spanMm,
+            pieceWidthMm: spanMm,
+            pieceHeightMm: heightMm,
+            orientation: 'Vertical',
+            useOrientation: opt.kind === 'spanT' ? 'Tumbado' : 'Vertical',
+            useMm: opt.useMm.slice(),
+        }];
+    }
+    const rules = [];
+    articles.forEach(function (art) {
+        panelOptPairsOf(art).forEach(function (pr) {
+            rules.push(maStlWallAiSwapRule(pr, opt.useMm));
+        });
+    });
+    return rules;
+}
+
+function panelOptBuildChoices(articles, T) {
+    const lang = T.lang;
+    void lang;
+    const sorted = articles.slice().sort(function (a, b) { return Number(a.alongMm) - Number(b.alongMm); });
+    const width0 = Number(sorted[0].widthMm);
+    const sameW = sorted.every(function (a) { return Math.abs(Number(a.widthMm) - width0) <= 1; });
+    const sameWall = sorted.every(function (a) { return String(a.wallKey) === String(sorted[0].wallKey); });
+    const contiguous = sameWall && sorted.length >= 2 && sorted.every(function (a, i) {
+        if (i === 0) return true;
+        const prev = sorted[i - 1];
+        return Math.abs(Number(prev.alongMm) + Number(prev.widthMm) - Number(a.alongMm)) <= 2;
+    });
+    const out = [];
+    const seen = {};
+    const add = function (kind, useMm) {
+        const key = kind + '|' + useMm.join('+');
+        if (seen[key]) return;
+        seen[key] = true;
+        out.push({ kind: kind, useMm: useMm.slice() });
+    };
+    if (sameW && width0 >= 450) {
+        maStlWallAiSwapCombos(width0, {}).slice(0, 8).forEach(function (c) { add('each', c); });
+    }
+    if (contiguous && sameW) {
+        const spanMm = Math.round(Number(sorted[sorted.length - 1].alongMm) + Number(sorted[sorted.length - 1].widthMm) - Number(sorted[0].alongMm));
+        const heightMm = (panelOptPairsOf(sorted[0])[0] || {}).pieceHeightMm || 2700;
+        const current = sorted.map(function () { return width0; });
+        maStlWallAiPartitionCombos(spanMm, { maxPieces: 6, minPieces: 2, excludeExact: [current] })
+            .slice(0, 10).forEach(function (c) { add('spanV', c); });
+        maStlWallAiPartitionCombos(heightMm, { maxPieces: 5, minPieces: 2 })
+            .slice(0, 8).forEach(function (c) { add('spanT', c); });
+    }
+    return out.slice(0, 16);
+}
+
+function panelOptApply(s, T, st, opt) {
+    const B = bridgeOf(s);
+    const articles = st.articles || (st.found ? [st.found] : []);
+    const fw = st.fw;
+    if (!fw || typeof fw.previewWall !== 'function' || typeof fw.applyWall !== 'function' || !articles.length) {
+        s.articleOptions = null;
+        return { reply: T.panelOptNoAccess, lang: T.lang };
+    }
+    const label = panelOptOptionLabel(opt, T);
+    const newRules = panelOptRulesOf(opt, articles);
+    const rules = maStlWallAiMergeReplace(
+        typeof fw.wallAttr === 'function' ? fw.wallAttr('_PanelReplace') : null,
+        newRules
+    );
+    const wallKey = articles[0].wallKey;
+    if (typeof fw.highlightPanels === 'function') {
+        try {
+            const hl = [];
+            articles.forEach(function (art) {
+                panelOptPairsOf(art).forEach(function (pr) {
+                    hl.push({ code: pr.code, alongMm: pr.alongMm, upMm: pr.upMm });
+                });
+            });
+            fw.highlightPanels(wallKey, hl);
+        } catch (_eH) { /* */ }
+    }
+    return fw.previewWall({ attrs: { _PanelReplace: rules } }).then(function (after) {
+        if (!after || !after.ok) {
+            s.articleOptions = null;
+            if (typeof fw.clearHighlight === 'function') try { fw.clearHighlight(); } catch (_eC) { /* */ }
+            return { reply: fmt(T.panelOptFail) + (after && after.message ? ' (' + after.message + ')' : ''), lang: T.lang };
+        }
+        return Promise.resolve(fw.applyWall(after.idWall, after.elements, { _PanelReplace: rules })).then(function (applied) {
+            s.articleOptions = null;
+            if (typeof fw.clearHighlight === 'function') try { fw.clearHighlight(); } catch (_eA) { /* */ }
+            try { if (B && typeof B.clearArticleSelection === 'function') B.clearArticleSelection(); } catch (_eS) { /* */ }
+            const ids = articles.map(function (a) { return a.id; }).join(', ');
+            const reply = articles.length > 1
+                ? fmt(T.panelOptAppliedMany, ids, label)
+                : fmt(T.panelOptApplied, ids, label);
+            let used = false;
+            return {
+                reply: reply,
+                speech: reply,
+                lang: T.lang,
+                buttons: [{
+                    label: T.undo,
+                    run: function () {
+                        if (used) return { reply: T.undone, lang: T.lang };
+                        used = true;
+                        const prevAttrs = {
+                            _PanelReplace: applied && applied.previousAttrs ? applied.previousAttrs._PanelReplace : null,
+                        };
+                        return Promise.resolve(fw.applyWall(after.idWall, (applied && applied.previous) || [], prevAttrs))
+                            .then(function () { return { reply: T.undone, speech: T.undone, lang: T.lang }; });
+                    },
+                }],
+            };
+        });
+    }, function () {
+        s.articleOptions = null;
+        return { reply: T.panelOptFail, lang: T.lang };
+    });
+}
+
+function panelOptShow(s, T, articles, choices, fw) {
+    const lang = T.lang;
+    const ids = articles.map(function (a) { return a.id; }).join(', ');
+    const w0 = panelOptFmtWidth(articles[0].widthMm, lang);
+    let head;
+    if (articles.length > 1) {
+        const sorted = articles.slice().sort(function (a, b) { return Number(a.alongMm) - Number(b.alongMm); });
+        const span = Math.round(Number(sorted[sorted.length - 1].alongMm) + Number(sorted[sorted.length - 1].widthMm) - Number(sorted[0].alongMm));
+        head = fmt(T.panelOptHeadMany, ids, w0, panelOptFmtWidth(span, lang));
+    } else {
+        head = fmt(T.panelOptHead, ids, w0);
+    }
+    const lines = [head];
+    choices.forEach(function (c, i) {
+        lines.push(fmt(T.panelOptLine, i + 1, panelOptOptionLabel(c, T)));
+    });
+    lines.push(T.panelOptAskChoice);
+    const st = { articles: articles, choices: choices, combos: choices.map(function (c) { return c.useMm; }), fw: fw };
+    s.articleOptions = st;
+    const pick = function (opt) { return panelOptApply(s, T, st, opt); };
+    return {
+        reply: lines.join('\n'),
+        speech: head + ' ' + T.panelOptAskChoice,
+        lang: lang,
+        buttons: choices.map(function (c, i) {
+            return {
+                label: (i + 1) + ') ' + panelOptOptionLabel(c, T),
+                primary: i === 0,
+                pendingText: T.panelOptApplying,
+                run: function () { return pick(c); },
+            };
+        }).concat([{ label: T.no, run: function () { return panelOptCancelReply(s, T); } }]),
+    };
+}
+
+function answerArticleOptions(s, text, T) {
+    const st = s.articleOptions;
+    if (!st) return null;
+    const choices = st.choices || [];
+    const c = maStlWallAiParseSwapChoice(text, choices.map(function (o) { return o.useMm; }));
+    if (c.cancel) return panelOptCancelReply(s, T);
+    if (c.index != null && choices[c.index]) return panelOptApply(s, T, st, choices[c.index]);
+    if (c.combo) {
+        const hit = choices.find(function (o) {
+            return o.useMm.length === c.combo.length && o.useMm.every(function (w, i) { return w === c.combo[i]; });
+        });
+        if (hit) return panelOptApply(s, T, st, hit);
+    }
+    return {
+        reply: T.panelOptNotUnderstood, lang: T.lang,
+        buttons: choices.map(function (opt, i) {
+            return {
+                label: (i + 1) + ') ' + panelOptOptionLabel(opt, T),
+                primary: i === 0,
+                pendingText: T.panelOptApplying,
+                run: function () { return panelOptApply(s, T, st, opt); },
+            };
+        }).concat([{ label: T.no, run: function () { return panelOptCancelReply(s, T); } }]),
+    };
+}
+
+registerDesignAiCommand({
+    id: 'panel.options',
+    edits: false,
+    params: [{ name: 'artículo', required: false, help: '«7.7» o la selección (uno o varios)' }],
+    score: function (p) {
+        if (otherVerb(p, ['options', 'change', 'show', 'article', 'make', 'editForm'])) return 0;
+        if (articleIdsOf(p).length && q(p, 'options') < 0.8
+            && !/\b(opcion|opciones|options?|alternativa)\b/.test(String(p.norm || ''))) return 0;
+        if (p.catalogCmd && (p.catalogCmd.aiId === 'panel.options' || p.catalogCmd.code === 'PANEL_OPTIONS')) return 1.01;
+        const opt = q(p, 'options');
+        if (opt < 0.8 && !/\b(opcion|opciones|options?|alternativa)\b/.test(String(p.norm || ''))) return 0;
+        if (panelOptResolveIds(p).length || q(p, 'article') >= 0.8 || q(p, 'selected') >= 0.8 || q(p, 'change') >= 0.8) {
+            return Math.min(1, Math.max(opt, 0.95));
+        }
+        if (p.words.length <= 3 && opt >= 0.8) return 0.96;
+        return opt >= 0.8 ? 0.9 : 0;
+    },
+    run: function (p, s, T) {
+        const B = bridgeOf(s);
+        if (!B || !B.isReady()) return { reply: T.notReady };
+        const ids = panelOptResolveIds(p);
+        if (!ids.length) return { reply: T.panelOptAsk, lang: T.lang };
+        if (typeof B.findArticle !== 'function') return { reply: T.panelOptFail, lang: T.lang };
+        const articles = [];
+        const missing = [];
+        ids.forEach(function (id) {
+            const f = B.findArticle(id);
+            if (f) articles.push(f);
+            else missing.push(id);
+        });
+        if (!articles.length) return { reply: fmt(T.panelOptMissing, ids.join(', ')), lang: T.lang };
+        const walls = {};
+        articles.forEach(function (a) { walls[String(a.wallKey)] = true; });
+        if (Object.keys(walls).length > 1) {
+            return { reply: fmt(T.articleSelectWalls, Object.keys(walls).join(', ')), lang: T.lang };
+        }
+        const choices = panelOptBuildChoices(articles, T);
+        if (!choices.length) {
+            return { reply: fmt(T.panelOptNoCombos, articles[0].id, panelOptFmtWidth(articles[0].widthMm || 0, T.lang)), lang: T.lang };
+        }
+        if (typeof B.formworkForWall !== 'function') return { reply: T.panelOptNoAccess, lang: T.lang };
+        const fw = B.formworkForWall(articles[0].wallKey);
+        if (!fw) return { reply: T.panelOptNoAccess, lang: T.lang };
+        if (typeof fw.hasAny === 'function' && !fw.hasAny()) return { reply: T.panelOptNoFormwork, lang: T.lang };
+        if (typeof B.selectArticles === 'function') {
+            try { B.selectArticles(articles.map(function (a) { return a.id; })); } catch (_eSel) { /* */ }
+        } else if (typeof B.selectArticle === 'function') {
+            try { B.selectArticle(articles[0].id); } catch (_eS2) { /* */ }
+        }
+        return panelOptShow(s, T, articles, choices, fw);
+    },
+    help: { es: 'Opciones para uno o varios artículos (partir, remocular el vano o tumbados) con uniones', en: 'Options for one or more articles (split, span remap or lying panels) with unions' },
+    short: { es: 'opciones del artículo', en: 'article options' },
+    examples: {
+        es: ['dame opciones', 'opciones', 'abre 5.5 5.6 y 5.7', 'dame opciones para el 7.7'],
+        en: ['give me options', 'options', 'open 5.5 5.6 and 5.7', 'options for 7.7'],
     },
 });
 
@@ -2138,9 +3030,90 @@ registerDesignAiCommand({
 });
 
 registerDesignAiCommand({
+    id: 'materials',
+    edits: false,
+    params: [],
+    score: function (p) {
+        if (!wantsMaterials(p)) return 0;
+        if (otherVerb(p, ['materials', 'list', 'show', 'formwork'])) return 0;
+        if (p.catalogCmd && (p.catalogCmd.aiId === 'materials' || p.catalogCmd.code === 'DESIGN_MATERIAL_COUNT')) return 1.01;
+        if (q(p, 'materials') >= 0.8 || /\brecuento\b/.test(p.norm)) return 0.99;
+        if (/\b(lista|listado|list)\b/.test(p.norm) && /\bmaterial/.test(p.norm)) return 0.98;
+        return 0.95;
+    },
+    run: function (p, s, T) {
+        const B = bridgeOf(s);
+        if (!B || !B.isReady()) return { reply: T.notReady };
+        if (typeof B.showMaterialCount !== 'function') return { reply: T.matFail, lang: T.lang };
+        const res = B.showMaterialCount();
+        if (!res || !res.ok) {
+            if (res && res.why === 'no-formwork') return { reply: T.matNoFormwork, lang: T.lang };
+            return { reply: T.matFail, lang: T.lang };
+        }
+        return { reply: T.matOpened, speech: T.matOpened, lang: T.lang, ok: true };
+    },
+    help: { es: 'Abrir el recuento / lista de materiales del diseño (con encofrado)', en: 'Open the design material count / bill of materials (with formwork)' },
+    short: { es: 'recuento de materiales', en: 'material count' },
+    examples: {
+        es: ['Recuento', 'Recuento de materiales', 'Lista de materiales', 'Materiales', 'Despiece', 'Cuenta el material'],
+        en: ['Material count', 'Bill of materials', 'Materials list', 'Takeoff'],
+    },
+});
+
+/** «guarda el diseño» / «salvar» / «guardar» → mismo guardado que el botón del visor (sin Sí/No). */
+function wantsSaveDesign(p) {
+    const t = String(p.norm || '');
+    if (!t) return false;
+    if (/\b(archivo|file|export|cad|plugin|frase|comando)\b/.test(t)) return false;
+    const save = q(p, 'save') >= 0.8 || /\b(guarda\w*|salva\w*|save|saving)\b/.test(t);
+    if (!save) return false;
+    if (/\b(diseno|design|vista|view|estado|state|todo)\b/.test(t)) return true;
+    return (p.words || []).length <= 3;
+}
+
+registerDesignAiCommand({
+    id: 'design.save',
+    edits: false,
+    params: [],
+    score: function (p) {
+        if (!wantsSaveDesign(p)) return 0;
+        if (otherVerb(p, ['save'])) return 0;
+        if (p.catalogCmd && (p.catalogCmd.aiId === 'design.save'
+            || p.catalogCmd.code === 'DESIGN_SAVE'
+            || p.catalogCmd.code === 'DESIGN_SAVE_VIEW')) return 1.01;
+        if (q(p, 'save') >= 0.8) return (p.words || []).length <= 3 ? 0.99 : 0.97;
+        return 0.95;
+    },
+    run: function (p, s, T) {
+        const B = bridgeOf(s);
+        if (!B || !B.isReady()) return { reply: T.notReady };
+        if (typeof B.saveDesign !== 'function') return { reply: T.saveFail, lang: T.lang };
+        return Promise.resolve(B.saveDesign()).then(function (res) {
+            if (!res || !res.ok) {
+                if (res && (res.needDesign || res.why === 'need-design')) {
+                    return { reply: T.saveNeedDesign, speech: T.saveNeedDesign, lang: T.lang };
+                }
+                return { reply: T.saveFail, speech: T.saveFail, lang: T.lang };
+            }
+            const reply = res.photoOk ? T.saveOkPhoto : T.saveOk;
+            return { reply: reply, speech: reply, lang: T.lang };
+        }, function () {
+            return { reply: T.saveFail, speech: T.saveFail, lang: T.lang };
+        });
+    },
+    help: { es: 'Guardar el diseño (muros, foto y vista), sin confirmación', en: 'Save the design (walls, photo and view), no confirmation' },
+    short: { es: 'guardar el diseño', en: 'save the design' },
+    examples: {
+        es: ['guarda el diseño', 'salva el diseño', 'guardar', 'salvar', 'guarda'],
+        en: ['save the design', 'save', 'save design'],
+    },
+});
+
+registerDesignAiCommand({
     id: 'wall.list',
     params: [{ name: 'muro', required: false, help: 'sin número, la lista; con número, lo señala' }],
     score: function (p) {
+        if (wantsMaterials(p)) return 0;
         if (otherVerb(p, ['list', 'show'])) return 0;
         const l = q(p, 'list');
         const sh = q(p, 'show');
@@ -2483,9 +3456,10 @@ const EN_HINTS = new Set(['draw', 'wall', 'walls', 'move', 'copy', 'delete', 're
     'high', 'tall', 'from', 'undo', 'redo', 'list', 'show', 'help', 'meters', 'meter', 'another', 'turning', 'by', 'it', 'make', 'set', 'extend',
     'next', 'yes', 'no', 'please', 'thanks', 'what', 'can', 'you', 'do', 'length', 'thickness', 'height', 'parallel', 'of', 'at', 'and', 'rotate', 'mirror',
     'mode', 'line', 'lines', 'generate', 'formwork', 'color', 'colors', 'coloured', 'colored', 'axis', 'about', 'keep', 'keeping', 'original', 'clockwise', 'counterclockwise', 'degrees', 'switch',
-    'dimension', 'dimensions', 'measure', 'hide', 'label', 'number', 'numbers']);
+    'dimension', 'dimensions', 'measure', 'hide', 'label', 'number', 'numbers', 'materials', 'material', 'takeoff', 'bom', 'breakdown']);
 const ES_HINTS = new Set(['dibuja', 'muro', 'muros', 'pared', 'mueve', 'copia', 'borra', 'el', 'la', 'los', 'de', 'del', 'hacia', 'derecha', 'izquierda',
     'arriba', 'abajo', 'largo', 'espesor', 'alto', 'desde',     'deshaz', 'atras', 'alante', 'adelante', 'lista', 'ayuda', 'metros', 'metro', 'otro', 'girando', 'en', 'un', 'una',
+    'materiales', 'material', 'recuento', 'despiece', 'desglose',
     'haz', 'ponle', 'cambia', 'alarga', 'siguiente', 'si', 'gracias', 'que', 'hasta', 'y', 'con', 'gira', 'paralelo',
     'modo', 'linea', 'lineas', 'genera', 'encofra', 'encofrar', 'colores', 'color', 'eje', 'respecto', 'sobre', 'simetria', 'grados', 'pasa', 'centro', 'inicio', 'final', 'manteniendo', 'borrando',
     'acota', 'acotame', 'cota', 'cotas', 'mide', 'longitud', 'altura', 'oculta', 'identifica', 'muestrame', 'ensename', 'cambiame', 'es']);
@@ -2557,7 +3531,7 @@ function answersAsk(ans, need) {
 
 /** Sesión nueva (al abrir/cerrar el panel): último muro de la IA, pregunta pendiente, confirmación pendiente. */
 export function maStlDesignAiNewSession(bridge) {
-    return { bridge: bridge || null, lastWallId: null, ask: null, pending: null, lang: null, proposals: [], learn: null };
+    return { bridge: bridge || null, lastWallId: null, ask: null, pending: null, articleOptions: null, lang: null, proposals: [], learn: null };
 }
 
 function finishCmdRes(res, cmd, s, T, pre, lostFormwork) {
@@ -2947,6 +3921,7 @@ export function maStlDesignAiHandleMessage(session, text, history) {
     if (maStlDesignAiIsLearnReview(text)) {
         s.pending = null;
         s.ask = null;
+        s.articleOptions = null;
         s.learn = null;
         return tag(startLearnReview(s, T));
     }
@@ -2959,9 +3934,25 @@ export function maStlDesignAiHandleMessage(session, text, history) {
         if (yn === 'no') return tag(s.pending.no());
         s.pending = null;
     }
+    /* Respuesta a «dame opciones» del artículo (botón o «la 1» / «0,45 + 0,45»). */
+    if (s.articleOptions) {
+        const optCmd = maStlDesignAiBestCommand(p);
+        const sameOpt = optCmd && optCmd.score >= 0.85 && optCmd.cmd && optCmd.cmd.id === 'panel.options';
+        const otherOpt = optCmd && optCmd.score >= 0.85 && optCmd.cmd
+            && optCmd.cmd.id !== 'panel.options' && optCmd.cmd.id !== 'help' && optCmd.cmd.id !== 'cancel';
+        if (sameOpt) {
+            s.articleOptions = null;
+        } else if (otherOpt) {
+            s.articleOptions = null;
+        } else {
+            const ans = answerArticleOptions(s, text, T);
+            if (ans) return tag(ans);
+        }
+    }
     if (q(p, 'cancel') >= 0.8 && p.words.length <= 3) {
         s.ask = null;
         s.pending = null;
+        s.articleOptions = null;
         return tag({ reply: T.cancelled });
     }
     const best = maStlDesignAiBestCommand(p);

@@ -346,6 +346,63 @@
   <data name="State_Yes" xml:space="preserve">
     <value>Sí</value>
   </data>
+  <data name="StlPreview_AssemblyCaptureBarHint" xml:space="preserve">
+    <value>Encuadra la vista 3D y pulsa Capturar</value>
+  </data>
+  <data name="StlPreview_AssemblyCaptureCancel" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="StlPreview_AssemblyCaptureConfirm" xml:space="preserve">
+    <value>¿Borrar «{0}»?</value>
+  </data>
+  <data name="StlPreview_AssemblyCaptureDelete" xml:space="preserve">
+    <value>Borrar la vista capturada</value>
+  </data>
+  <data name="StlPreview_AssemblyCaptureDone" xml:space="preserve">
+    <value>«{0}» añadida a las vistas del plano de montaje</value>
+  </data>
+  <data name="StlPreview_AssemblyCaptureFailed" xml:space="preserve">
+    <value>No se pudo capturar la vista</value>
+  </data>
+  <data name="StlPreview_AssemblyCaptureFirst" xml:space="preserve">
+    <value>Marca la primera esquina de la ventana (Esc para volver)</value>
+  </data>
+  <data name="StlPreview_AssemblyCaptureHint" xml:space="preserve">
+    <value>Volver al diseño, encuadrar una vista 3D y guardarla en la lista del plano de montaje</value>
+  </data>
+  <data name="StlPreview_AssemblyCaptureName" xml:space="preserve">
+    <value>Vista 3D</value>
+  </data>
+  <data name="StlPreview_AssemblyCaptureReal" xml:space="preserve">
+    <value>{0} × {1} m reales</value>
+  </data>
+  <data name="StlPreview_AssemblyCaptureSaving" xml:space="preserve">
+    <value>Guardando la vista…</value>
+  </data>
+  <data name="StlPreview_AssemblyCaptureScaledBarHint" xml:space="preserve">
+    <value>Encuadra la vista (mejor de frente o desde arriba) y pulsa Capturar: saldrá a escala</value>
+  </data>
+  <data name="StlPreview_AssemblyCaptureScaledHint" xml:space="preserve">
+    <value>Capturar una ventana del diseño a escala real (vista ortogonal) para sacarla en PDF a la escala elegida</value>
+  </data>
+  <data name="StlPreview_AssemblyCaptureScaledName" xml:space="preserve">
+    <value>Vista a escala</value>
+  </data>
+  <data name="StlPreview_AssemblyCaptureScaledTitle" xml:space="preserve">
+    <value>Con escala</value>
+  </data>
+  <data name="StlPreview_AssemblyCaptureSecond" xml:space="preserve">
+    <value>Marca la esquina opuesta</value>
+  </data>
+  <data name="StlPreview_AssemblyCaptureShoot" xml:space="preserve">
+    <value>Capturar</value>
+  </data>
+  <data name="StlPreview_AssemblyCaptureSmall" xml:space="preserve">
+    <value>La ventana es demasiado pequeña</value>
+  </data>
+  <data name="StlPreview_AssemblyCaptureTitle" xml:space="preserve">
+    <value>Sin escala</value>
+  </data>
   <data name="StlPreview_AssemblyPlanAria" xml:space="preserve">
     <value>Generar las vistas del plano de montaje</value>
   </data>
@@ -385,6 +442,111 @@
   <data name="StlPreview_AssemblyPlanWorking" xml:space="preserve">
     <value>Generando plano de montaje…</value>
   </data>
+  <data name="StlPreview_AssemblySheetBuilding" xml:space="preserve">
+    <value>Preparando vistas…</value>
+  </data>
+  <data name="StlPreview_AssemblySheetClose" xml:space="preserve">
+    <value>Cerrar</value>
+  </data>
+  <data name="StlPreview_AssemblySheetDate" xml:space="preserve">
+    <value>Fecha</value>
+  </data>
+  <data name="StlPreview_AssemblySheetDefaultScale" xml:space="preserve">
+    <value>Escala por defecto</value>
+  </data>
+  <data name="StlPreview_AssemblySheetDesign" xml:space="preserve">
+    <value>Diseño</value>
+  </data>
+  <data name="StlPreview_AssemblySheetDrag" xml:space="preserve">
+    <value>Arrástrala a la hoja</value>
+  </data>
+  <data name="StlPreview_AssemblySheetDrop" xml:space="preserve">
+    <value>Arrastra las vistas de la derecha a la hoja</value>
+  </data>
+  <data name="StlPreview_AssemblySheetFiller" xml:space="preserve">
+    <value>Remate</value>
+  </data>
+  <data name="StlPreview_AssemblySheetFit" xml:space="preserve">
+    <value>Encuadrar</value>
+  </data>
+  <data name="StlPreview_AssemblySheetHeading" xml:space="preserve">
+    <value>PLANO DE MONTAJE</value>
+  </data>
+  <data name="StlPreview_AssemblySheetHideControls" xml:space="preserve">
+    <value>Ocultar escala y tipo de vista</value>
+  </data>
+  <data name="StlPreview_AssemblySheetHint" xml:space="preserve">
+    <value>Colocar las vistas en una hoja A0, A1, A2, A3 o A4 y sacarla en PDF</value>
+  </data>
+  <data name="StlPreview_AssemblySheetLegend" xml:space="preserve">
+    <value>Leyenda de paneles</value>
+  </data>
+  <data name="StlPreview_AssemblySheetNav" xml:space="preserve">
+    <value>Rueda: zoom · Arrastrar el papel o botón central: mover</value>
+  </data>
+  <data name="StlPreview_AssemblySheetNoScale" xml:space="preserve">
+    <value>sin escala</value>
+  </data>
+  <data name="StlPreview_AssemblySheetOutside" xml:space="preserve">
+    <value>{0} vistas se salen de la hoja: muévelas, quítalas o cambia escala o formato</value>
+  </data>
+  <data name="StlPreview_AssemblySheetPanel" xml:space="preserve">
+    <value>Panel</value>
+  </data>
+  <data name="StlPreview_AssemblySheetPaper" xml:space="preserve">
+    <value>Formato</value>
+  </data>
+  <data name="StlPreview_AssemblySheetPdfBuilding" xml:space="preserve">
+    <value>Generando el PDF…</value>
+  </data>
+  <data name="StlPreview_AssemblySheetPerspective" xml:space="preserve">
+    <value>Perspectiva</value>
+  </data>
+  <data name="StlPreview_AssemblySheetReady" xml:space="preserve">
+    <value>{0} vistas en la hoja</value>
+  </data>
+  <data name="StlPreview_AssemblySheetRedo" xml:space="preserve">
+    <value>Rehacer (Ctrl+Y)</value>
+  </data>
+  <data name="StlPreview_AssemblySheetRemove" xml:space="preserve">
+    <value>Quitar de la hoja</value>
+  </data>
+  <data name="StlPreview_AssemblySheetRename" xml:space="preserve">
+    <value>Doble clic para cambiar el nombre de la vista</value>
+  </data>
+  <data name="StlPreview_AssemblySheetRendering" xml:space="preserve">
+    <value>Pintando la vista…</value>
+  </data>
+  <data name="StlPreview_AssemblySheetResize" xml:space="preserve">
+    <value>Arrastra para cambiar el tamaño</value>
+  </data>
+  <data name="StlPreview_AssemblySheetShowControls" xml:space="preserve">
+    <value>Mostrar escala y tipo de vista</value>
+  </data>
+  <data name="StlPreview_AssemblySheetStyleColors" xml:space="preserve">
+    <value>Colores</value>
+  </data>
+  <data name="StlPreview_AssemblySheetStyleLines" xml:space="preserve">
+    <value>Líneas</value>
+  </data>
+  <data name="StlPreview_AssemblySheetStyleNormal" xml:space="preserve">
+    <value>Normal</value>
+  </data>
+  <data name="StlPreview_AssemblySheetTitle" xml:space="preserve">
+    <value>Generar PDF</value>
+  </data>
+  <data name="StlPreview_AssemblySheetUndo" xml:space="preserve">
+    <value>Deshacer (Ctrl+Z)</value>
+  </data>
+  <data name="StlPreview_AssemblySheetVarious" xml:space="preserve">
+    <value>Varias</value>
+  </data>
+  <data name="StlPreview_AssemblySheetViewScale" xml:space="preserve">
+    <value>Escala de esta vista</value>
+  </data>
+  <data name="StlPreview_AssemblySheetViewStyle" xml:space="preserve">
+    <value>Estilo de esta vista</value>
+  </data>
   <data name="StlPreview_AssemblyViewsApprox" xml:space="preserve">
     <value>{0} aproximadas: encofra para verlas exactas</value>
   </data>
@@ -418,14 +580,20 @@
   <data name="StlPreview_AssemblyViewsOpen" xml:space="preserve">
     <value>Ver la vista</value>
   </data>
-  <data name="StlPreview_AssemblyViewsPlanFormwork" xml:space="preserve">
-    <value>Planta</value>
+  <data name="StlPreview_AssemblyViewsPdfDone" xml:space="preserve">
+    <value>PDF a escala 1:{0}: {1} × {2} mm de papel</value>
   </data>
-  <data name="StlPreview_AssemblyViewsPlanStatus" xml:space="preserve">
-    <value>{0} vistas</value>
+  <data name="StlPreview_AssemblyViewsPdfEmpty" xml:space="preserve">
+    <value>La vista está vacía</value>
   </data>
-  <data name="StlPreview_AssemblyViewsPlanWalls" xml:space="preserve">
-    <value>Planta muros</value>
+  <data name="StlPreview_AssemblyViewsPdfScale" xml:space="preserve">
+    <value>Escala</value>
+  </data>
+  <data name="StlPreview_AssemblyViewsPdfTitle" xml:space="preserve">
+    <value>Guardar la vista abierta en PDF a esta escala</value>
+  </data>
+  <data name="StlPreview_AssemblyViewsPdfView" xml:space="preserve">
+    <value>VISTA</value>
   </data>
   <data name="StlPreview_AssemblyViewsSearch" xml:space="preserve">
     <value>Buscar:</value>

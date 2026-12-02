@@ -1653,10 +1653,14 @@
         }
 
         function cloneFormworkWall(wall) {
+            const attrs = Object.assign({}, wall && wall.Attributes ? wall.Attributes : {});
+            if (attrs.Extra && typeof attrs.Extra === 'object') attrs.Extra = Object.assign({}, attrs.Extra);
+            if (attrs.p1Mm && typeof attrs.p1Mm === 'object') attrs.p1Mm = Object.assign({}, attrs.p1Mm);
+            if (attrs.p2Mm && typeof attrs.p2Mm === 'object') attrs.p2Mm = Object.assign({}, attrs.p2Mm);
             return Object.assign({}, wall, {
                 P1: Object.assign({}, wall && wall.P1 ? wall.P1 : {}),
                 P2: Object.assign({}, wall && wall.P2 ? wall.P2 : {}),
-                Attributes: Object.assign({}, wall && wall.Attributes ? wall.Attributes : {})
+                Attributes: attrs
             });
         }
 
@@ -2178,6 +2182,7 @@
             btn.disabled = true;
             btn.classList.add('disabled');
             showFormworkOverlay(selectedSystem === 'Atk-60' ? 'ATK-60' : (selectedSystem || 'ATK-60'), walls.length);
+            const formworkEpoch = window.maStlDesing2FormworkEpoch || 0;
 
             window.jQuery.ajax({
                 type: 'POST',
@@ -2187,6 +2192,10 @@
                     IdsJson: JSON.stringify(idsDetailed),
                 },
                 success: function (resp) {
+                    if ((window.maStlDesing2FormworkEpoch || 0) !== formworkEpoch) {
+                        hideFormworkOverlay(true);
+                        return;
+                    }
                     if (!resp || resp.Exito !== true) {
                         console.error((resp && resp.Mensaje) || 'No se pudo iniciar Encofrar ATK-60.');
                         hideFormworkOverlay(false, (resp && resp.Mensaje) || 'No se pudo iniciar Encofrar ATK-60.');
@@ -2221,6 +2230,7 @@
                         beginFormworkPaintPhase(elementItems.length);
                         paintDone = renderElements(elementItems, {
                             clearPrevious: false,
+                            epoch: formworkEpoch,
                             onProgress: function (info) {
                                 if (!info) return;
                                 updateFormworkPaintProgress(info.done, info.total);
@@ -2242,6 +2252,10 @@
                     const wallsReturned = Array.isArray(resp.Walls) ? resp.Walls : [];
                     console.info('Muros recibidos (' + wallsReturned.length + '):', wallsReturned);
                     paintDone.then(function () {
+                        if ((window.maStlDesing2FormworkEpoch || 0) !== formworkEpoch) {
+                            hideFormworkOverlay(true);
+                            return;
+                        }
                         repaintFormworkMode(colorModeLatched === true || window.maStlFormworkColorMode === true);
                         if (typeof window.maStlDesing2ShowPouredPhases === 'function') {
                             window.maStlDesing2ShowPouredPhases(formPhase);

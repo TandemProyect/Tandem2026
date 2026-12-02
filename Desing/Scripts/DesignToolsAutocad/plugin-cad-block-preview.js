@@ -149,8 +149,58 @@ function lookFace(face) {
     cam.position.copy(target).add(p);
     cam.lookAt(target);
     applyFrustum(cam, state.width, state.height, dist);
+    // Escenas (vistas del plano de montaje): la vista llena el visor con un margen pequeño.
+    if (state.sceneMode && state.group) fitTight(cam, state.group, FIT_MARGIN);
     bindControls(cam);
     if (typeof state.controls.saveState === 'function') state.controls.saveState();
+}
+
+const FIT_MARGIN = 0.06;
+
+/**
+ * Encuadre ajustado desde la dirección actual de la cámara: centra lo que se ve y lo hace llenar el visor
+ * con `margin` de borde. Ortogonal: zoom de la cámara (no la acerca, así no recorta nada). Perspectiva: la acerca.
+ */
+function fitTight(cam, object, margin) {
+    if (!state || !cam || !object || !state.controls) return;
+    object.updateMatrixWorld(true);
+    cam.updateMatrixWorld(true);
+    const inv = cam.matrixWorldInverse;
+    let x0 = Infinity; let x1 = -Infinity; let y0 = Infinity; let y1 = -Infinity; let zNear = -Infinity;
+    const corner = new THREE.Vector3();
+    object.traverse(function (o) {
+        if (!o.geometry || o.visible === false) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        const b = o.geometry.boundingBox;
+        if (!b || b.isEmpty()) return;
+        for (let i = 0; i < 8; i++) {
+            corner.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z)
+                .applyMatrix4(o.matrixWorld).applyMatrix4(inv);
+            x0 = Math.min(x0, corner.x); x1 = Math.max(x1, corner.x);
+            y0 = Math.min(y0, corner.y); y1 = Math.max(y1, corner.y);
+            zNear = Math.max(zNear, corner.z);
+        }
+    });
+    if (!Number.isFinite(x0)) return;
+    const aspect = Math.max(state.width, 1) / Math.max(state.height, 1);
+    const needHalf = Math.max((y1 - y0) / 2, (x1 - x0) / 2 / aspect, 1) * (1 + (margin || 0));
+    const target = state.controls.target;
+    const shift = new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, 0).applyQuaternion(cam.quaternion);
+    cam.position.add(shift);
+    target.add(shift);
+    if (cam.isPerspectiveCamera) {
+        const dir = cam.position.clone().sub(target).normalize();
+        const targetDepth = -cam.position.distanceTo(target);
+        const front = Math.max(0, zNear - targetDepth);
+        const dist = needHalf / Math.tan((cam.fov * Math.PI / 180) / 2) + front;
+        cam.position.copy(target).addScaledVector(dir, dist);
+        state.dist = dist;
+        cam.updateProjectionMatrix();
+        return;
+    }
+    const half = Math.max(state.dist || cam.position.distanceTo(target), 1) * 0.42;
+    cam.zoom = half / needHalf;
+    cam.updateProjectionMatrix();
 }
 
 function setCameraMode(mode) {
@@ -175,6 +225,10 @@ function frameObject(camera, controls, object) {
     object.position.sub(center);
     const maxDim = Math.max(size.x, size.y, size.z, 1e-6);
     const dist = maxDim * 2.2;
+    if (state) {
+        if (state.cameraOrtho) state.cameraOrtho.zoom = 1;
+        if (state.cameraIso) state.cameraIso.zoom = 1;
+    }
     camera.position.set(dist * 0.85, dist * 0.55, dist * 0.85);
     controls.target.set(0, 0, 0);
     camera.lookAt(controls.target);
@@ -213,8 +267,17 @@ function zoomBy(factor) {
 
 function fitView() {
     if (!state || !state.group) return;
-    frameObject(activeCamera(), state.controls, state.group);
-    bindControls(activeCamera());
+    const cam = activeCamera();
+    // En las vistas del plano se encuadra desde donde se mira (no vuelve a la isométrica).
+    const dir = state.sceneMode ? cam.position.clone().sub(state.controls.target).normalize() : null;
+    frameObject(cam, state.controls, state.group);
+    if (dir && dir.lengthSq() > 0) {
+        cam.position.copy(state.controls.target).addScaledVector(dir, state.dist);
+        cam.lookAt(state.controls.target);
+        applyFrustum(cam, state.width, state.height, state.dist);
+        fitTight(cam, state.group, FIT_MARGIN);
+    }
+    bindControls(cam);
 }
 
 function setExpanded(on) {

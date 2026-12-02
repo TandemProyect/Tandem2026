@@ -16,8 +16,8 @@
  * @returns {number|null}
  */
 /**
- * Color de paneles del sistema. Solo paneles verticales.
- * Los suplementos (Tumbado) y el resto se quedan con su color.
+ * Color de paneles del sistema: todos los paneles (vertical, tumbado, esquina).
+ * Grapas, remates y el resto no. `orientation` se mantiene por compatibilidad de API.
  * @param {string|number} systemColor
  * @param {string} elementType
  * @param {string} orientation
@@ -32,7 +32,7 @@ export function formworkResolveSystemPanelColor(item, fallback) {
 
 export function formworkSystemPanelColorHex(systemColor, elementType, orientation) {
     if (String(elementType || '').toLowerCase() !== 'panel') return null;
-    if (String(orientation || '').toLowerCase() !== 'vertical') return null;
+    void orientation;
     return formworkParseColorHex(systemColor);
 }
 

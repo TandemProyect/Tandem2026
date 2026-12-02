@@ -3,7 +3,7 @@
    en el visor de abajo. No reparte los tramos. */
 import * as THREE from 'three';
 import { OrbitControls } from '@masterarticles/OrbitControls';
-import { solvePhasePlans } from './desing2-phase-solve.js?v=20261030f';
+import { solvePhasePlans } from './desing2-phase-solve.js?v=20261130a';
 
 var DEFAULT_COLOR = '#c9a0a8';
 var DEFAULT_WORKERS = '4';
@@ -17,6 +17,7 @@ var viewer = null;
 var viewerDirty = true;
 var running = false;
 var frameQueued = false;
+var hoverWallId = '';
 
 function modalEl() {
     return document.getElementById('desing2PhaseModal');
@@ -212,6 +213,10 @@ function assignWall(wallId) {
         return;
     }
     showMessage('');
+    var prev = tr.getAttribute('data-wall-id') || '';
+    if (prev === wallId && currentPhasePlan()) return;
+    /* Nuevo origen: quitar el reparto anterior para que el clic pinte el muro elegido. */
+    clearPhaseResult();
     tr.setAttribute('data-wall-id', wallId);
     var label = tr.querySelector('.desing2-phase-wall');
     if (label) label.textContent = wallLabel(wallId);
@@ -251,6 +256,12 @@ function paintWalls() {
             mesh.material.color.set('#d5dde6');
             mesh.material.opacity = 0.72;
         }
+        var hovered = activeTeam >= 0 && hoverWallId === String(wallId);
+        if (mesh.material.emissive) {
+            mesh.material.emissive.set(hovered ? '#ffd56a' : '#000000');
+            mesh.material.emissiveIntensity = hovered ? 0.85 : 0;
+        }
+        if (hovered) mesh.material.opacity = 1;
     });
 }
 
@@ -312,13 +323,24 @@ function showPhaseResult() {
     var host = document.getElementById('desing2PhaseView');
     var hint = document.getElementById('desing2PhaseViewHint');
     var another = document.getElementById('desing2PhaseAnother');
-    activeTeam = -1;
+    /* No apagar el modo de elección: el usuario debe poder clicar otro muro de origen. */
     markActiveRow();
+    setPickCursor(activeTeam >= 0);
     if (host) {
         host.hidden = false;
         if (host.scrollIntoView) host.scrollIntoView({ block: 'nearest' });
     }
-    if (hint) hint.textContent = plan.title || '';
+    if (hint) {
+        if (activeTeam >= 0) {
+            var list = rows();
+            var tr = list[activeTeam];
+            var data = tr ? rowData(tr) : null;
+            var pickHint = fill(text('data-pick-hint'), (data && data.name) || fill(text('data-team-default'), activeTeam + 1));
+            hint.textContent = pickHint + (plan.title ? ' · ' + plan.title : '');
+        } else {
+            hint.textContent = plan.title || '';
+        }
+    }
     if (another) another.hidden = phasePlans.length < 2;
     renderLegend(plan);
     if (viewerDirty || !viewer) {
@@ -504,6 +526,25 @@ function ensureViewer() {
         if (dx * dx + dy * dy > 16) return;
         pickAt(ev);
     });
+    canvas.addEventListener('pointermove', function (ev) {
+        if (activeTeam < 0) {
+            if (hoverWallId) {
+                hoverWallId = '';
+                paintWalls();
+            }
+            return;
+        }
+        var id = wallIdAt(ev);
+        if (id === hoverWallId) return;
+        hoverWallId = id;
+        paintWalls();
+        canvas.style.cursor = id ? 'pointer' : 'grab';
+    });
+    canvas.addEventListener('pointerleave', function () {
+        if (!hoverWallId) return;
+        hoverWallId = '';
+        paintWalls();
+    });
     return viewer;
 }
 
@@ -540,7 +581,9 @@ function rebuildMeshes() {
             transparent: true,
             opacity: 0.72,
             roughness: 0.72,
-            metalness: 0
+            metalness: 0,
+            emissive: 0x000000,
+            emissiveIntensity: 0
         });
         var mesh = new THREE.Mesh(geo, mat);
         mesh.position.set((wall.p1.x + wall.p2.x) * 0.5, wall.heightMm * 0.5, (wall.p1.z + wall.p2.z) * 0.5);
@@ -559,20 +602,59 @@ function rebuildMeshes() {
     resizeView();
 }
 
-function pickAt(ev) {
-    if (!viewer || activeTeam < 0) return;
+function wallIdFromObject(obj) {
+    var cur = obj;
+    while (cur) {
+        if (cur.userData && cur.userData.wallId != null && cur.userData.wallId !== '') {
+            return String(cur.userData.wallId);
+        }
+        cur = cur.parent;
+    }
+    return '';
+}
+
+function ensurePickTeam() {
+    if (activeTeam >= 0) return true;
+    var list = rows();
+    if (!list.length) return false;
+    if (list.length === 1) {
+        activeTeam = 0;
+        markActiveRow();
+        setPickCursor(true);
+        return true;
+    }
+    showMessage(text('data-pick-wall') || 'Pulsa «Muro de origen» en el equipo.');
+    return false;
+}
+
+function setPickCursor(on) {
+    if (!viewer || !viewer.canvas) return;
+    viewer.canvas.style.cursor = on ? 'pointer' : '';
+}
+
+function wallIdAt(ev) {
+    if (!viewer || !ev) return '';
     var rect = viewer.canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
+    if (!rect.width || !rect.height) return '';
     var ndc = new THREE.Vector2(
         ((ev.clientX - rect.left) / rect.width) * 2 - 1,
         -((ev.clientY - rect.top) / rect.height) * 2 + 1
     );
     var ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, viewer.camera);
-    var hits = ray.intersectObjects(viewer.group.children, false);
-    if (!hits.length) return;
-    var wallId = hits[0].object.userData && hits[0].object.userData.wallId;
-    if (wallId) assignWall(String(wallId));
+    var hits = ray.intersectObjects(viewer.group.children, true);
+    for (var h = 0; h < hits.length; h++) {
+        var wallId = wallIdFromObject(hits[h].object);
+        if (wallId) return wallId;
+    }
+    return '';
+}
+
+function pickAt(ev) {
+    if (!viewer) return;
+    if (!ensurePickTeam()) return;
+    var wallId = wallIdAt(ev);
+    if (wallId) assignWall(wallId);
 }
 
 function showView(teamIndex) {
@@ -583,6 +665,7 @@ function showView(teamIndex) {
     if (!host || !tr) return;
     activeTeam = teamIndex;
     markActiveRow();
+    setPickCursor(true);
     host.hidden = false;
     if (host.scrollIntoView) host.scrollIntoView({ block: 'nearest' });
     var data = rowData(tr);
@@ -604,6 +687,7 @@ function hideView() {
     if (host) host.hidden = true;
     activeTeam = -1;
     running = false;
+    setPickCursor(false);
     markActiveRow();
 }
 
@@ -1016,6 +1100,11 @@ function wire() {
         if (!tr || !tr.parentNode) return;
         var index = Array.prototype.indexOf.call(tr.parentNode.children, tr);
         clearPhaseResult();
+        /* Vaciar el muro previo: hay que elegirlo otra vez en el visor (no «viene solo»). */
+        tr.setAttribute('data-wall-id', '');
+        var wallCell = tr.querySelector('.desing2-phase-wall');
+        if (wallCell) wallCell.textContent = '';
+        paintWalls();
         showView(index);
     });
     body.addEventListener('input', function (ev) {

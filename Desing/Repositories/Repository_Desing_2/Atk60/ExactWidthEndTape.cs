@@ -1917,6 +1917,19 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 AddAngle(outElements, anchor, wallId, true, alongMm, ux, uz, outX, outZ, nx, nz, widthMm, baseY, piece.PieceHeightMm, wallHeightMm, wallLengthMm);
                 AddAngle(outElements, anchor, wallId, false, alongMm, ux, uz, outX, outZ, nx, nz, widthMm, baseY, piece.PieceHeightMm, wallHeightMm, wallLengthMm);
 
+                // Grapas del tape: unen el angular con el panel de testa. Van a la altura de ese panel.
+                var tapeHeights = ClampHeightsMm(piece.PieceHeightMm);
+                for (var ti = 0; ti < tapeHeights.Length; ti++)
+                {
+                    var tapeUp = piece.UpOffsetMm + tapeHeights[ti];
+                    var tapeY = anchor.Y + tapeUp;
+                    AddEndClamp(outElements, anchor, wallId, alongMm, ux, uz, outX, outZ, nx, nz, 40d, tapeY, tapeUp, wallHeightMm, widthMm, wallLengthMm);
+                    AddEndClamp(outElements, anchor, wallId, alongMm, ux, uz, outX, outZ, nx, nz, widthMm - 40d, tapeY, tapeUp, wallHeightMm, widthMm, wallLengthMm);
+                }
+
+                // Junta con el muro: estaciones del panel de testa (1,20 → 200/800).
+                // No usar el alto del hormigón (p. ej. 0,60): los paneles de pie del
+                // módulo también miden 1,20 y hay que unirlos en esas cotas.
                 var heights = ClampHeightsMm(piece.PieceHeightMm);
                 for (var hi = 0; hi < heights.Length; hi++)
                 {
@@ -1926,10 +1939,6 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                         alongMm, upMm, yawRad, ux, uz, faceSign,
                         wallHeightMm, widthMm, wallLengthMm,
                         Atk60FaceInsertion.PanelFaceMm, 0d, ClampCode, "zinc");
-
-                    var y = anchor.Y + upMm;
-                    AddEndClamp(outElements, anchor, wallId, alongMm, ux, uz, outX, outZ, nx, nz, 40d, y, upMm, wallHeightMm, widthMm, wallLengthMm);
-                    AddEndClamp(outElements, anchor, wallId, alongMm, ux, uz, outX, outZ, nx, nz, widthMm - 40d, y, upMm, wallHeightMm, widthMm, wallLengthMm);
                 }
             }
         }
@@ -2106,7 +2115,15 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 return new[] { 200d, 800d };
             }
 
-            return new[] { Math.Max(50d, pieceHeightMm * 0.5) };
+            var low = Math.Min(200d, pieceHeightMm * 0.3);
+            var high = pieceHeightMm - low;
+            if (high < low + 60d)
+            {
+                low = pieceHeightMm * 0.3;
+                high = pieceHeightMm * 0.7;
+            }
+
+            return new[] { low, high };
         }
 
         /// <summary>

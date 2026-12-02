@@ -642,6 +642,69 @@ namespace Desing.Repositories.RepositoryAtk60.ModulosATK60
             };
         }
 
+        /// <summary>Largo real de un panel tumbado. 1,65 no lo es.</summary>
+        private static bool IsCatalogLyingLength(int lengthMm)
+        {
+            return lengthMm == 2700 || lengthMm == 2400 || lengthMm == 1200;
+        }
+
+        /// <summary>Altura de panel de pie que cubre la banda. El más bajo es 1,20.</summary>
+        private static int StandingFamilyMm(int heightMm)
+        {
+            if (heightMm <= 1200)
+            {
+                return 1200;
+            }
+
+            if (heightMm <= 2400)
+            {
+                return 2400;
+            }
+
+            return 2700;
+        }
+
+        private static bool LayoutIsAllTumbado(Modulo270Layout source)
+        {
+            if (source == null || source.Pieces == null || source.Pieces.Count == 0)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < source.Pieces.Count; i++)
+            {
+                var piece = source.Pieces[i];
+                if (piece == null)
+                {
+                    continue;
+                }
+
+                if (!string.Equals(piece.Orientation, "Tumbado", StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Columnas de pie (1,65 → 0,90 + 0,75) con el GLB real de ese ancho y altura.</summary>
+        private static Modulo270Layout StandingColumns(int catalogHeightMm, List<int> columns, int panelHeightMm)
+        {
+            var pieces = new List<Modulo270PieceLayout>();
+            var along = 0;
+            for (var c = 0; c < columns.Count; c++)
+            {
+                var width = columns[c];
+                pieces.Add(PieceVertical(
+                    ResolveVerticalGlbCode(panelHeightMm, width),
+                    width, panelHeightMm, along, 0));
+                along += width;
+            }
+
+            return Build(catalogHeightMm, pieces.ToArray());
+        }
+
         private static Modulo270Layout RemapLayoutToModuleLength(Modulo270Layout source, int moduleLengthMm, bool useAdjustable750)
         {
             if (source == null || source.Pieces == null || source.Pieces.Count == 0)
@@ -653,6 +716,14 @@ namespace Desing.Repositories.RepositoryAtk60.ModulosATK60
             if (columns.Count == 0)
             {
                 columns.Add(Math.Max(300, moduleLengthMm));
+            }
+
+            // Tumbado real: 2,70, 2,40 o 1,20. Un 1,65 no es un 2,40 encogido.
+            // El muro bajo (todo tumbado) se arma de pie: 1,65 = 0,90 + 0,75.
+            if (!IsCatalogLyingLength(moduleLengthMm) && LayoutIsAllTumbado(source))
+            {
+                var band = source.CatalogHeightMm > 0 ? source.CatalogHeightMm : 1200;
+                return StandingColumns(source.CatalogHeightMm, columns, StandingFamilyMm(band));
             }
 
             var pieces = new List<Modulo270PieceLayout>();
@@ -742,6 +813,25 @@ namespace Desing.Repositories.RepositoryAtk60.ModulosATK60
             return PieceVertical(
                 ResolveVerticalGlbCode(source.PieceHeightMm, panelWidthMm),
                 panelWidthMm, source.PieceHeightMm, source.AlongOffsetMm + offsetMm, source.UpOffsetMm);
+        }
+
+        /// <summary>Panel de pie nuevo (vano multi-panel / tumbados del Asistente IA).</summary>
+        internal static Modulo270PieceLayout CreateVerticalPiece(int widthMm, int heightMm, int alongOffsetMm, int upOffsetMm)
+        {
+            return PieceVertical(
+                ResolveVerticalGlbCode(heightMm, widthMm),
+                widthMm, heightMm, alongOffsetMm, upOffsetMm);
+        }
+
+        /// <summary>Panel tumbado nuevo: <paramref name="bandHeightMm"/> = alto de la banda; <paramref name="alongLengthMm"/> = largo en el muro.</summary>
+        internal static Modulo270PieceLayout CreateTumbadoPiece(int bandHeightMm, int alongLengthMm, int alongOffsetMm, int upOffsetMm)
+        {
+            var familyH = alongLengthMm <= 1200 ? 1200 : (alongLengthMm <= 2400 ? 2400 : 2700);
+            var piece = PieceTumbado(
+                ResolveVerticalGlbCode(familyH, bandHeightMm),
+                bandHeightMm, alongLengthMm, upOffsetMm);
+            piece.AlongOffsetMm = alongOffsetMm;
+            return piece;
         }
 
         private static string ResolveVerticalGlbCode(int heightMm, int widthMm)

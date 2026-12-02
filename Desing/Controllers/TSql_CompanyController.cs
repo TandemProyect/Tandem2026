@@ -265,6 +265,8 @@ namespace Desing.Controllers
                 return View(model);
             }
 
+            var plantillaChanged = company.LinPlantilla != model.LinPlantilla;
+
             company.AddLeter = model.AddLeter;
             company.TextLabel = model.TextLabel;
             company.TextDescription = model.TextDescription;
@@ -282,6 +284,22 @@ namespace Desing.Controllers
             company.AddLastDateChange = DateTime.UtcNow;
             company.Ntimeschanged = company.Ntimeschanged + 1;
             db.SaveChanges();
+
+            // Sin invalidar chrome, los empleados siguen con la plantilla antigua en cache (~5 min)
+            // y las cookies de logo/color no se actualizan aunque se limpie cache del navegador.
+            if (plantillaChanged)
+            {
+                InvalidateChromeForCompany(company.SysObjectID);
+                try
+                {
+                    var uid = User.Identity.GetUserId();
+                    InvalidateUserChromeCache(uid);
+                    WritePlantillaChromeFromUser(uid);
+                }
+                catch
+                {
+                }
+            }
 
             TempData["ToastType"] = "Act";
             TempData["ToastTitle"] = Company.ToastTitle_EditCompany;

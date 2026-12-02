@@ -36,8 +36,9 @@ assertEqual('puntal exterior conserva su color', formworkKeepsFactoryRole('prop'
 assertEqual('tubo interior del puntal conserva su color', formworkKeepsFactoryRole('prop-inner'), true);
 assertEqual('un panel no es puntal', formworkKeepsFactoryRole('frame'), false);
 assertEqual('sistema pinta panel vertical', formworkSystemPanelColorHex('#00FF00', 'Panel', 'Vertical'), 0x00ff00);
-assertEqual('suplemento tumbado no pinta', formworkSystemPanelColorHex('#00FF00', 'Panel', 'Tumbado'), null);
-assertEqual('panel sin orientación no pinta', formworkSystemPanelColorHex('#00FF00', 'Panel', ''), null);
+assertEqual('sistema pinta panel tumbado', formworkSystemPanelColorHex('#00FF00', 'Panel', 'Tumbado'), 0x00ff00);
+assertEqual('sistema pinta panel de esquina', formworkSystemPanelColorHex('#00FF00', 'Panel', 'LCorner'), 0x00ff00);
+assertEqual('sistema pinta panel sin orientación', formworkSystemPanelColorHex('#00FF00', 'Panel', ''), 0x00ff00);
 assertEqual('sistema vacío no pinta', formworkSystemPanelColorHex('', 'Panel', 'Vertical'), null);
 assertEqual('sistema inválido no pinta', formworkSystemPanelColorHex('verde', 'Panel', 'Vertical'), null);
 assertEqual('sistema no pinta grapa', formworkSystemPanelColorHex('#FF0000', 'Union', 'Vertical'), null);
@@ -74,4 +75,4 @@ assertEqual('sin muro el face-id marcado se acota', wallDimKindWithoutWall('face
 assertEqual('sin muro el face-id apagado no', wallDimKindWithoutWall('face-id', { 'face-id': false }), false);
 assertEqual('sin muro el face-id ausente no', wallDimKindWithoutWall('face-id', { panels: true }), false);
 
-console.log('OK formwork-panel-color 49 casos');
+console.log('OK formwork-panel-color 50 casos');

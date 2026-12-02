@@ -159,34 +159,89 @@ check('colores: al quitarlo vuelve al color de origen', panelFrame.material.colo
 const emptyView = await buildFaceGroup(Object.assign({}, view, { Elements: [] }));
 check('borde: vista sin piezas = solo la cara', emptyView.holders.length === 0 && emptyView.chains.horizontal.length === 0);
 
-/* ---------- plantas ---------- */
-const { buildPlanGroup } = await import('./desing2-assembly-plan.js');
-// Muro recto de 3 m (eje z = 0, grosor 300). Exterior mira a +Z de escena; interior a −Z, P1 enfrente del P2 exterior.
-const panel = { ArticleId: 10, Code: '27604207', X: 300, Y: 0, Z: 150, RotationZ: 0, IsPanel: true, NominalWidthMm: 600, NominalHeightMm: 2700, Color: '#FF0000' };
-const tie = { ArticleId: 11, Code: '230080', X: 1500, Y: 600, Z: 0, RotationZ: 0, Through: true };
-const ext = { FaceId: 1, FaceName: 'F-1 Exterior', FaceSide: 'Exterior', WallDbId: 7, P1X: 0, P1Z: 150, P2X: 3000, P2Z: 150, BaseY: 0, LengthMm: 3000, HeightMm: 2700, UX: 1, UZ: 0, NX: 0, NZ: 1, Elements: [panel, tie] };
-const int = { FaceId: 2, FaceName: 'F-2 Interior', FaceSide: 'Interior', WallDbId: 7, P1X: 3000, P1Z: -150, P2X: 0, P2Z: -150, BaseY: 0, LengthMm: 3000, HeightMm: 2700, UX: -1, UZ: 0, NX: 0, NZ: -1, Elements: [tie] };
-const planFormwork = new THREE.Group();
-planFormwork.add(scenePiece('PANEL_27604207_FRAME', panel, null, [600, 2700, 10]));
-window.maStlDesing2AssemblySceneGroups = function () { return { formwork: planFormwork, manual: new THREE.Group() }; };
-function planLabels(group) {
-    const out = [];
-    group.traverse(function (o) { if (o.userData && o.userData.assemblyDimLabel) out.push(o.userData.assemblyDimLabel); });
-    return out.sort().join(' ');
-}
-const wallsPlan = await buildPlanGroup([ext, int], 'walls');
-check('planta muros: sin piezas', wallsPlan.holders.length === 0);
-check('planta muros: largo de cada cara', planLabels(wallsPlan.group) === '3m 3m', planLabels(wallsPlan.group));
-let wallFill = null;
-wallsPlan.group.traverse(function (o) { if (o.isMesh && o.geometry && o.geometry.type === 'ShapeGeometry') wallFill = o; });
-const wb = wallFill ? new THREE.Box3().setFromObject(wallFill) : null;
-check('planta muros: muro de 3 m × 0,30 (Y de CAD = −Z)', wb && near(wb.min.x, 0) && near(wb.max.x, 3000) && near(wb.min.y, -150) && near(wb.max.y, 150));
-const formPlan = await buildPlanGroup([ext, int], 'formwork');
-check('planta: el tirante de las dos caras sale una vez', formPlan.holders.length === 2, formPlan.holders.length);
-check('planta: cotas de panel, leyendas F-n y largo de la cara sin paneles', planLabels(formPlan.group) === '0,6m 3m F-1 F-2', planLabels(formPlan.group));
-const pp = formPlan.holders[0].children[0].getWorldPosition(new THREE.Vector3());
-check('planta: el panel en X 300, Y de CAD −150, altura hacia arriba', near(pp.x, 300) && near(pp.y, -150) && pp.z > 0, [pp.x, pp.y, pp.z].join(','));
-check('borde: planta sin vistas', (await buildPlanGroup([], 'walls')).holders.length === 0);
+/* ---------- PDF a escala ---------- */
+const { paperSizeMm, pixelsPerMm, viewPdfDefinition, pdfFileName } = await import('./desing2-assembly-view-pdf.js');
+const p50 = paperSizeMm(5400, 2700, 50);
+check('escala 1:50: 5,4 × 2,7 m = 108 × 54 mm de papel', near(p50.width, 108) && near(p50.height, 54), p50.width + 'x' + p50.height);
+check('escala 1:20: 3 m = 150 mm', near(paperSizeMm(3000, 0, 20).width, 150));
+check('borde: escala no válida usa 1:50', near(paperSizeMm(5000, 0, 0).width, 100));
+check('8 px/mm en papel normal', pixelsPerMm(400, 200) === 8);
+check('borde: dibujo enorme baja a 8192 px de lado', near(pixelsPerMm(2000, 500) * 2000, 8192));
+const pdf = viewPdfDefinition({ dataUrl: 'data:image/png;base64,AA', paperWidthMm: 108, paperHeightMm: 54 }, 'F-1 Exterior', 50, {});
+const ptMm = 72 / 25.4;
+check('PDF: la imagen mide en papel lo que dice la escala', near(pdf.content[0].width, 108 * ptMm) && near(pdf.content[0].height, 54 * ptMm));
+check('PDF: barra de 1 m = 20 mm a 1:50', near(pdf.content[2].columns[0].canvas[0].w * 2, 20 * ptMm));
+check('PDF: rótulo con la escala', pdf.content[1].columns[1].text === 'Escala 1:50');
+check('PDF: página = dibujo + márgenes', near(pdf.pageSize.width, (108 + 20) * ptMm));
+check('nombre de archivo sin tildes ni espacios', pdfFileName(40021, 'Planta muros · F-1', 50) === 'Plano-montaje-40021-Planta-muros-F-1-1-50.pdf', pdfFileName(40021, 'Planta muros · F-1', 50));
+
+/* ---------- plano general A0–A3 ---------- */
+const S = await import('./desing2-assembly-sheet.js');
+const a3 = S.sheetLayout('A3');
+const a0 = S.sheetLayout('A0');
+check('A3 apaisado 420 × 297', a3.width === 420 && a3.height === 297);
+check('A0 apaisado 1189 × 841', a0.width === 1189 && a0.height === 841);
+check('borde: papel desconocido = A1', S.sheetLayout('A9').key === 'A1');
+check('A4 apaisado 297 × 210', S.sheetLayout('A4').width === 297 && S.sheetLayout('A4').height === 210);
+const dropped = S.dropPosition(200, 150, { width: 108, height: 70 });
+check('soltar: la vista queda centrada en el cursor', near(dropped.x, 146) && near(dropped.y, 115));
+check('cajetín: una sola escala', S.sheetScaleText([{ scale: 50 }, { scale: 50 }, { noScale: true, scale: 20 }], 'Varias') === '1/50');
+check('cajetín: escalas distintas = Varias', S.sheetScaleText([{ scale: 50 }, { scale: 20 }], 'Varias') === 'Varias');
+check('borde: cajetín sin vistas a escala = -', S.sheetScaleText([{ noScale: true }], 'Varias') === '-');
+const mixedDoc = S.sheetPdfDefinition({
+    layout: S.sheetLayout('A1'), scale: 50, texts: { various: 'Varias' }, designId: 1, date: '',
+    items: [
+        { title: 'F-1', dataUrl: 'x', x: 30, y: 30, width: 108, height: 70, scale: 50 },
+        { title: 'F-2', dataUrl: 'x', x: 200, y: 30, width: 270, height: 175, scale: 20 },
+    ],
+});
+const captions = mixedDoc.content.filter(function (c) { return Array.isArray(c.text); }).map(function (c) { return c.text[1]; });
+check('PDF: cada vista con su escala en el rótulo', captions[0] === 'F-1  ·  1/50' && captions[1] === 'F-2  ·  1/20', JSON.stringify(captions));
+check('dibujo a la izquierda de la columna', a3.draw.x + a3.draw.w < a3.column.x && a3.block.y + a3.block.h <= a3.frame.y + a3.frame.h + 1e-9);
+const faces4 = [1, 2, 3, 4].map(function (i) { return { id: 'f' + i, realWidthMm: 5400, realHeightMm: 3500 }; });
+const at50 = S.autoLayout(faces4, a3, 50);
+check('1:50 en A3: cara de 5,4 m = 108 mm', near(at50[0].width, 108) && near(at50[0].height, 70));
+check('1:50 en A3: caben las 4', at50.every(function (p) { return p.inside && S.placedInside(p, a3); }));
+check('1:50 en A3: dos en la primera fila', near(at50[1].y, at50[0].y) && at50[1].x > at50[0].x + 108);
+const at20 = S.autoLayout(faces4, a3, 20);
+check('1:20 en A3: no caben todas y las de fuera quedan a la derecha de la hoja', at20.some(function (p) { return !p.inside && p.x > a3.width; }));
+check('ajustar escala elige 1:50 en A3 y 1:20 en A0', S.fitScale(faces4, a3) === 50 && S.fitScale(faces4, a0) === 20, S.fitScale(faces4, a3) + ' ' + S.fitScale(faces4, a0));
+check('borde: muro enorme usa la escala mayor', S.fitScale([{ id: 'x', realWidthMm: 900000, realHeightMm: 3000 }], a3) === 200);
+const persp = S.itemPaperSize({ realWidthMm: 10000, realHeightMm: 5000, noScale: true }, 50, a3.draw);
+check('perspectiva sin escala: 40 % del ancho de dibujo', near(persp.width, a3.draw.w * 0.4));
+const legendRows = S.panelLegend([
+    { Elements: [{ IsPanel: true, NominalWidthMm: 600, NominalHeightMm: 2700, Color: 'FF0000', X: 1, Y: 0, Z: 0, Code: 'P60' }, { IsPanel: true, NominalWidthMm: 900, NominalHeightMm: 2700, X: 2, Y: 0, Z: 0, Code: 'P90' }, { Code: 'TIE', X: 0, Y: 0, Z: 0 }] },
+    { Elements: [{ IsPanel: true, NominalWidthMm: 600, NominalHeightMm: 2700, Color: 'FF0000', X: 1, Y: 0, Z: 0, Code: 'P60' }, { IsPanel: true, NominalWidthMm: 600, NominalHeightMm: 2700, X: 5, Y: 0, Z: 0, Code: 'P60' }] },
+]);
+check('leyenda: sin repetir piezas de dos caras', legendRows.length === 2 && legendRows.find(function (r) { return r.widthCm === 60; }).count === 2, JSON.stringify(legendRows));
+check('leyenda: color del maestro', legendRows.find(function (r) { return r.widthCm === 60; }).color === '#ff0000');
+const sheetDoc = S.sheetPdfDefinition({
+    layout: a3, scale: 50, legend: legendRows, designId: 40021, date: '01/12/2026', texts: {},
+    items: [Object.assign({ title: 'F-1', dataUrl: 'data:image/png;base64,AA' }, at50[0]), { title: 'fuera', dataUrl: 'data:image/png;base64,AA', x: 500, y: 10, width: 50, height: 50 }],
+});
+const imgs = sheetDoc.content.filter(function (c) { return c.image; });
+check('PDF hoja: tamaño A3 real', near(sheetDoc.pageSize.width, 420 * ptMm) && near(sheetDoc.pageSize.height, 297 * ptMm));
+check('PDF hoja: solo entran las vistas de dentro, en su sitio y a escala', imgs.length === 1 && near(imgs[0].absolutePosition.x, at50[0].x * ptMm) && near(imgs[0].width, 108 * ptMm));
+
+/* ---------- vistas 3D capturadas ---------- */
+const C = await import('./desing2-assembly-captures.js');
+check('primera captura: Vista 3D 1', C.nextCaptureName([], 'Vista 3D') === 'Vista 3D 1');
+check('borde: sigue al número más alto aunque se borren', C.nextCaptureName([{ name: 'Vista 3D 1' }, { name: 'Vista 3D 4' }, { name: 'Otra 9' }], 'Vista 3D') === 'Vista 3D 5');
+const wide = C.capturePdfDefinition({ name: 'Vista 3D 1', dataUrl: 'x', width: 2400, height: 1200 }, {}, 'A4');
+check('captura ancha en A4: ocupa los 277 mm útiles', near(wide.content[0].width, 277 * ptMm) && near(wide.content[0].height, 138.5 * ptMm));
+const tall = C.capturePdfDefinition({ name: 'Vista 3D 2', dataUrl: 'x', width: 1000, height: 2000 }, {}, 'A4');
+check('borde: captura alta en A4 limitada por el alto (180 mm)', near(tall.content[0].height, 180 * ptMm) && near(tall.content[0].width, 90 * ptMm));
+// Lienzo 1000 × 500 css capturado a 2000 × 1000 px.
+const crop = C.windowCropRect({ x: 600, y: 400 }, { x: 100, y: 100 }, 1000, 500, 2000, 1000);
+check('ventana: esquinas en cualquier orden, a px de la imagen', crop && crop.sx === 200 && crop.sy === 200 && crop.sw === 1000 && crop.sh === 600, JSON.stringify(crop));
+const clipped = C.windowCropRect({ x: -50, y: -20 }, { x: 1200, y: 300 }, 1000, 500, 2000, 1000);
+check('borde: ventana que sale del lienzo se recorta a él', clipped && clipped.sx === 0 && clipped.sy === 0 && clipped.sw === 2000 && clipped.sh === 600, JSON.stringify(clipped));
+check('borde: dos clics casi en el mismo punto = nada', C.windowCropRect({ x: 10, y: 10 }, { x: 14, y: 300 }, 1000, 500, 2000, 1000) === null);
+check('ventana pequeña: se captura más grande para que salga a 2400 px', C.captureLongFor(250, 1000, 2400, 6000) === 6000 && C.captureLongFor(800, 1000, 2400, 6000) === 3000);
+check('ventana grande: mínimo 2400', C.captureLongFor(1000, 1000, 2400, 6000) === 2400);
+// Lienzo de 1000 px de pantalla donde 1 px = 10 mm, capturado a 2500 px: cada px de imagen = 4 mm.
+check('con escala: mm reales por px de la imagen', near(C.capturedMmPerPx(10, 1000, 2500), 4));
+check('borde: sin datos de escala = 0 (sin escala)', C.capturedMmPerPx(0, 1000, 2500) === 0 && C.capturedMmPerPx(10, 0, 2500) === 0);
 
 console.log(failed === 0 ? 'OK desing2-assembly-plan' : 'FALLOS: ' + failed);
 process.exit(failed === 0 ? 0 : 1);

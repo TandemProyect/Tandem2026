@@ -13,7 +13,7 @@
 import {
     mountWallAiChat, maStlWallAiUiTexts, maStlWallAiCompactBackButton, maStlWallAiCompactTitle,
     maStlWallAiCompactArea, maStlWallAiCompactRect,
-} from './wall-ai-assistant.js?v=20261120g';
+} from './wall-ai-assistant.js?v=20261130q';
 
 export function mountWallEditForm(parent, options) {
     options = options || {};

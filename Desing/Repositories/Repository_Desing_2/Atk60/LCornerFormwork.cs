@@ -58,6 +58,8 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             }
 
             SumRematesAtCorner(outElements, runs);
+            StripClampsAboveShorterWall(outElements, runs);
+            ReplaceFixedClampOnRemate(outElements);
         }
 
         internal const int CornerAtStart = 1;
@@ -293,7 +295,31 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             }
 
             // Las grapas variables del canto común con el tablón de la esquina ya están.
-            AddMissing(items, built);
+            // El tirante y su placa se añaden siempre: a 25 mm de otra placa 10443020
+            // se perdía la tuerca y el agujero del panel quedaba vacío.
+            var boardTies = new List<Atk60ElementPaintItem>();
+            var boardRest = new List<Atk60ElementPaintItem>();
+            for (var i = 0; i < built.Count; i++)
+            {
+                var piece = built[i];
+                if (piece == null)
+                {
+                    continue;
+                }
+
+                var code = piece.ElementCode ?? string.Empty;
+                if (code == "10443020" || code.StartsWith("230", StringComparison.Ordinal))
+                {
+                    boardTies.Add(piece);
+                }
+                else
+                {
+                    boardRest.Add(piece);
+                }
+            }
+
+            AddMissing(items, boardRest);
+            items.AddRange(boardTies);
             StripFixedOnBoards(items, run, boardStart, boardStart, grow, grow);
         }
 
@@ -1794,6 +1820,150 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
         }
 
         /// <summary>
+        /// La fija que cae en la cara del tablón no une dos paneles.
+        /// En ese punto va la grapa de remate. La del tape, que une el angular, no se toca.
+        /// </summary>
+        private static void ReplaceFixedClampOnRemate(List<Atk60ElementPaintItem> items)
+        {
+            if (items == null)
+            {
+                return;
+            }
+
+            var woods = new List<Atk60ElementPaintItem>();
+            for (var i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                if (item != null && string.Equals(item.ElementCode, "REMATE_WOOD", StringComparison.OrdinalIgnoreCase))
+                {
+                    woods.Add(item);
+                }
+            }
+
+            if (woods.Count == 0)
+            {
+                return;
+            }
+
+            for (var i = items.Count - 1; i >= 0; i--)
+            {
+                var item = items[i];
+                if (item == null || !string.Equals(item.ElementCode, FixedCode, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (!FixedClampOnRemate(item, woods))
+                {
+                    continue;
+                }
+
+                if (!VariableClampNear(items, item.X, item.Y, item.Z))
+                {
+                    items.Add(CopyAsRemateClamp(item));
+                }
+
+                items.RemoveAt(i);
+            }
+        }
+
+        private static bool FixedClampOnRemate(Atk60ElementPaintItem clamp, List<Atk60ElementPaintItem> woods)
+        {
+            for (var w = 0; w < woods.Count; w++)
+            {
+                var wood = woods[w];
+                var nx = wood.NormalX;
+                var nz = wood.NormalZ;
+                var nLen = Math.Sqrt((nx * nx) + (nz * nz));
+                if (nLen < 1e-6)
+                {
+                    continue;
+                }
+
+                nx /= nLen;
+                nz /= nLen;
+                var sameFace = Math.Abs((clamp.NormalX * nx) + (clamp.NormalZ * nz)) > 0.7d;
+                if (!sameFace)
+                {
+                    continue;
+                }
+
+                var dx = clamp.X - wood.X;
+                var dz = clamp.Z - wood.Z;
+                var outward = (dx * nx) + (dz * nz);
+                var side = (dx * -nz) + (dz * nx);
+                var depth = wood.WallThicknessMm > 1d ? wood.WallThicknessMm : 120d;
+                var length = wood.PieceWidthMm > 1d ? wood.PieceWidthMm : 150d;
+                if (outward < -40d || outward > depth + 40d || Math.Abs(side) > length + 40d)
+                {
+                    continue;
+                }
+
+                var up = clamp.Y - wood.Y;
+                var height = wood.PieceHeightMm > 1d ? wood.PieceHeightMm : wood.WallHeightMm;
+                if (up >= -20d && up <= height + 20d)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool VariableClampNear(List<Atk60ElementPaintItem> items, double x, double y, double z)
+        {
+            for (var i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                if (item == null || !IsVariableClamp(item))
+                {
+                    continue;
+                }
+
+                var dx = item.X - x;
+                var dy = item.Y - y;
+                var dz = item.Z - z;
+                if ((dx * dx) + (dy * dy) + (dz * dz) <= 80d * 80d)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static Atk60ElementPaintItem CopyAsRemateClamp(Atk60ElementPaintItem source)
+        {
+            return new Atk60ElementPaintItem
+            {
+                IdWall = source.IdWall,
+                ElementType = "Union",
+                ElementCode = AdjustableCode,
+                Orientation = source.Orientation,
+                ImportPath = AdjustablePath,
+                Color = "zinc",
+                X = source.X,
+                Y = source.Y,
+                Z = source.Z,
+                RotX = source.RotX,
+                RotY = source.RotY,
+                RotZ = source.RotZ,
+                NormalX = source.NormalX,
+                NormalZ = source.NormalZ,
+                FaceSign = source.FaceSign,
+                IsMirrored = source.IsMirrored,
+                WallHeightMm = source.WallHeightMm,
+                WallThicknessMm = source.WallThicknessMm,
+                WallLengthMm = source.WallLengthMm,
+                PieceWidthMm = source.PieceWidthMm,
+                PieceHeightMm = source.PieceHeightMm,
+                LocalAlongMm = source.LocalAlongMm,
+                LocalUpMm = source.LocalUpMm,
+                UseStrictPose = true,
+            };
+        }
+
+        /// <summary>
         /// La grapa fija de la zona del tablón no une dos paneles.
         /// </summary>
         private static void StripUnionAtRemate(
@@ -1832,9 +2002,23 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
 
                 var along = (dx * alongX) + (dz * alongZ);
                 var across = (dx * leftX) + (dz * leftZ);
-                if (along < -margin || along > length + margin || across < -margin || across > depth + margin)
+                var inBoard = along >= -margin && along <= length + margin
+                    && across >= -margin && across <= depth + margin;
+                if (!inBoard)
                 {
-                    continue;
+                    // La fija de la cara, pegada al tablón, tampoco une dos paneles.
+                    // La del tape no se toca: su normal sale por el extremo y une el angular.
+                    var nAlong = (item.NormalX * alongX) + (item.NormalZ * alongZ);
+                    if (Math.Abs(nAlong) > 0.7d)
+                    {
+                        continue;
+                    }
+
+                    var wide = 220d;
+                    if (along < -wide || along > length + wide || across < -wide || across > depth + wide)
+                    {
+                        continue;
+                    }
                 }
 
                 items.RemoveAt(i);
@@ -2314,11 +2498,15 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                     var cornerHeightMm = Math.Max(owner.HeightMm, other.HeightMm);
                     var cornerOwner = AtCornerHeight(owner, cornerHeightMm);
                     var cornerOther = AtCornerHeight(other, cornerHeightMm);
-                    PlaceCorner(outElements, cornerOwner, ownerAtEnd, cornerOther, otherAtEnd);
+                    PlaceCorner(
+                        outElements, cornerOwner, ownerAtEnd, cornerOther, otherAtEnd,
+                        Math.Min(owner.HeightMm, other.HeightMm));
                     var cornerA = ReferenceEquals(owner, a) ? cornerOwner : cornerOther;
                     var cornerB = ReferenceEquals(owner, a) ? cornerOther : cornerOwner;
-                    PlaceEndClamps(outElements, cornerA, endsA[ia], b.ThicknessMm, intoBx, intoBz);
-                    PlaceEndClamps(outElements, cornerB, endsB[ib], a.ThicknessMm, intoAx, intoAz);
+                    // Por encima del muro más bajo no hay panel que unir: la grapa no sube con la esquina.
+                    var clampTopMm = Math.Min(a.HeightMm, b.HeightMm);
+                    PlaceEndClamps(outElements, a, endsA[ia], b.ThicknessMm, intoBx, intoBz, clampTopMm);
+                    PlaceEndClamps(outElements, b, endsB[ib], a.ThicknessMm, intoAx, intoAz, clampTopMm);
                     PlaceStiffenerIfStacked(outElements, cornerOwner, ownerAtEnd, cornerOther, otherAtEnd);
                 }
             }
@@ -2391,8 +2579,8 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
         }
 
         /// <summary>
-        /// Cabo de la fase siguiente. El angular cierra la esquina.
-        /// El módulo de 0,90 no se alarga por ese cabo: el tape queda a 0,15 m.
+        /// Cabo de la fase siguiente. El angular y el panel de esquina de esa cara sí se colocan.
+        /// El hueco recto (PlaceGap) no se alarga por el cabo: el tape queda a 0,15 m.
         /// </summary>
         private static bool IsPhaseExit(Run run)
         {
@@ -2447,7 +2635,8 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             Run owner,
             bool ownerAtEnd,
             Run other,
-            bool otherAtEnd)
+            bool otherAtEnd,
+            double clampTopMm = 0d)
         {
             var cornerType = CornerTypeAtVertex(owner, ownerAtEnd, other, otherAtEnd);
             var isUniversalCorner = IsUniversalCornerType(cornerType);
@@ -2529,12 +2718,15 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
 
             var ownerExit = IsPhaseExit(owner);
             var otherExit = IsPhaseExit(other);
-            var ownerCover = !ownerExit && PlaceExteriorCover(
+            /* El cabo (-exit) es el muro vertical de la fase siguiente. El panel de la
+               esquina sí va en esa cara. Lo que no se alarga es el hueco (PlaceGap):
+               si no, el tape se aleja y sale un panel de más. */
+            var ownerCover = PlaceExteriorCover(
                 outElements, owner, ownerAtEnd, ownerInside, other.ThicknessMm, cornerX, cornerZ,
-                ownerSuppressCornerUnion, ownerIsRegulated, isUniversalCorner);
-            var otherCover = !otherExit && PlaceExteriorCover(
+                ownerSuppressCornerUnion, ownerIsRegulated, isUniversalCorner, clampTopMm);
+            var otherCover = PlaceExteriorCover(
                 outElements, other, otherAtEnd, otherInside, owner.ThicknessMm, cornerX, cornerZ,
-                otherSuppressCornerUnion, otherIsRegulated, isUniversalCorner);
+                otherSuppressCornerUnion, otherIsRegulated, isUniversalCorner, clampTopMm);
             if (isUniversalCorner)
             {
                 PlaceCornerUnionHookAndPlate(
@@ -2884,7 +3076,8 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             double cornerZ,
             bool suppressCornerSeam = false,
             bool forceRegulated750 = false,
-            bool stackedSeamStiffeners = false)
+            bool stackedSeamStiffeners = false,
+            double clampTopMm = 0d)
         {
             int moduleMm;
             int remateMm;
@@ -2977,7 +3170,8 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                     showPrimary,
                     showOpposite,
                     true,
-                    forceRegulated750);
+                    forceRegulated750,
+                    clampTopMm);
             }
             PlaceLayoutUnions(outElements, run, panelAlong, layout, showPrimary, showOpposite);
             return true;
@@ -3239,12 +3433,13 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             bool showPrimary,
             bool showOpposite,
             bool includeTieColumn = true,
-            bool usePillarHardware = false)
+            bool usePillarHardware = false,
+            double clampTopMm = 0d)
         {
             var cornerAlong = atEnd ? run.LengthMm + moduleMm : -moduleMm;
             if (!usePillarHardware)
             {
-                PlaceUnionAlong(outElements, run, cornerAlong, showPrimary, showOpposite);
+                PlaceUnionAlong(outElements, run, cornerAlong, showPrimary, showOpposite, clampTopMm);
             }
             if (includeTieColumn)
             {
@@ -3266,7 +3461,9 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                     run.LengthMm,
                     showPrimary,
                     showOpposite);
-                AddMissing(outElements, tieColumn);
+                // La placa 10443020 no se filtra: otra placa cerca (grapa, rigidizador)
+                // la daba por repetida y el tirante salía sin tuerca.
+                outElements.AddRange(tieColumn);
             }
         }
 
@@ -3432,9 +3629,11 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             Run run,
             double alongMm,
             bool showPrimary = true,
-            bool showOpposite = true)
+            bool showOpposite = true,
+            double maxHeightMm = 0d)
         {
-            var bands = Bands(run.HeightMm);
+            var limit = maxHeightMm > 1d ? Math.Min(run.HeightMm, maxHeightMm) : run.HeightMm;
+            var bands = Bands(limit);
             var up = 0d;
             var clampYaw = Atk60FaceInsertion.NormalizeYawToRad(run.Anchor.RotY);
             for (var i = 0; i < bands.Count; i++)
@@ -3442,6 +3641,11 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 var heights = JointHeights(bands[i]);
                 for (var hi = 0; hi < heights.Length; hi++)
                 {
+                    if (up + heights[hi] > limit + 1d)
+                    {
+                        continue;
+                    }
+
                     Atk60FaceInsertion.BothFaces(
                         outElements, run.Anchor, run.Id, FixedPath,
                         alongMm, up + heights[hi], clampYaw, run.Ux, run.Uz, run.Anchor.FaceSign,
@@ -3641,16 +3845,21 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 run.LengthMm);
         }
 
+        /// <summary>
+        /// Agujero del tirante en el panel de la esquina, a 43,7 mm del canto.
+        /// El signo hacia dentro del muro lo metía en el tablón del remate.
+        /// </summary>
         private static double JointTieAlongOnPanel(double jointAlong, double wallLengthMm)
         {
+            var inset = FormTie.JointPanelHoleInsetMm;
             if (jointAlong <= 0d)
             {
-                return FormTie.JointPanelHoleInsetMm;
+                return -inset;
             }
 
             if (jointAlong >= wallLengthMm)
             {
-                return wallLengthMm - FormTie.JointPanelHoleInsetMm;
+                return wallLengthMm + inset;
             }
 
             return jointAlong;
@@ -3970,6 +4179,91 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
         }
 
         /// <summary>
+        /// En cada esquina, la grapa fija que queda por encima del muro más bajo no une ningún panel.
+        /// Se mira la posición en el espacio, no el canto del eje: el panel de esquina cae fuera de ese canto.
+        /// </summary>
+        private static void StripClampsAboveShorterWall(List<Atk60ElementPaintItem> items, List<Run> runs)
+        {
+            if (items == null || runs == null)
+            {
+                return;
+            }
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var ends = new[] { true, false };
+            for (var a = 0; a < runs.Count; a++)
+            {
+                for (var b = a + 1; b < runs.Count; b++)
+                {
+                    for (var ia = 0; ia < ends.Length; ia++)
+                    {
+                        for (var ib = 0; ib < ends.Length; ib++)
+                        {
+                            double vx;
+                            double vz;
+                            if (!EndsFormL(runs[a], ends[ia], runs[b], ends[ib], out vx, out vz)
+                                || !seen.Add(VertexKey(vx, vz)))
+                            {
+                                continue;
+                            }
+
+                            var overlap = Math.Min(runs[a].HeightMm, runs[b].HeightMm);
+                            var baseY = Math.Min(runs[a].Anchor.Y, runs[b].Anchor.Y);
+                            StripClampsAboveCorner(items, vx, vz, baseY, overlap);
+                        }
+                    }
+                }
+            }
+        }
+
+        private static void StripClampsAboveCorner(
+            List<Atk60ElementPaintItem> items,
+            double cornerX,
+            double cornerZ,
+            double baseY,
+            double overlapMm)
+        {
+            if (overlapMm < 1d)
+            {
+                return;
+            }
+
+            var limitUp = overlapMm + 40d;
+            var radius2 = 2200d * 2200d;
+            for (var i = items.Count - 1; i >= 0; i--)
+            {
+                var item = items[i];
+                if (item == null
+                    || !string.Equals(item.ElementCode, FixedCode, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(item.Orientation, "Horizontal", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var up = item.LocalUpMm;
+                var upFromY = item.Y - baseY;
+                if (upFromY > up)
+                {
+                    up = upFromY;
+                }
+
+                if (up <= limitUp)
+                {
+                    continue;
+                }
+
+                var dx = item.X - cornerX;
+                var dz = item.Z - cornerZ;
+                if ((dx * dx) + (dz * dz) > radius2)
+                {
+                    continue;
+                }
+
+                items.RemoveAt(i);
+            }
+        }
+
+        /// <summary>
         /// Grapa fija donde el panel recto se junta con el de la esquina.
         /// Si en la cara interior hay tablón, esa junta es de grapa variable:
         /// la fija no une dos paneles y no se pone.
@@ -3980,7 +4274,8 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             bool atEnd,
             double otherThicknessMm,
             double intoOtherX,
-            double intoOtherZ)
+            double intoOtherZ,
+            double maxHeightMm = 0d)
         {
             int moduleMm;
             int remateMm;
@@ -3990,7 +4285,7 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             var woodInside = remateMm > 10;
             var showPrimary = woodInside ? exteriorPrimary : true;
             var showOpposite = woodInside ? !exteriorPrimary : true;
-            PlaceClamps(outElements, run, atEnd, showPrimary, showOpposite);
+            PlaceClamps(outElements, run, atEnd, showPrimary, showOpposite, maxHeightMm);
         }
 
         private static void PlaceClamps(
@@ -3998,10 +4293,12 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             Run run,
             bool atEnd,
             bool showPrimary = true,
-            bool showOpposite = true)
+            bool showOpposite = true,
+            double maxHeightMm = 0d)
         {
             var along = atEnd ? run.LengthMm : 0d;
-            var bands = Bands(run.HeightMm);
+            var limit = maxHeightMm > 1d ? Math.Min(run.HeightMm, maxHeightMm) : run.HeightMm;
+            var bands = Bands(limit);
             var up = 0d;
             var yaw = Atk60FaceInsertion.NormalizeYawToRad(run.Anchor.RotY);
             for (var i = 0; i < bands.Count; i++)
@@ -4009,6 +4306,11 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 var heights = JointHeights(bands[i]);
                 for (var hi = 0; hi < heights.Length; hi++)
                 {
+                    if (up + heights[hi] > limit + 1d)
+                    {
+                        continue;
+                    }
+
                     Atk60FaceInsertion.BothFaces(
                         outElements, run.Anchor, run.Id, FixedPath,
                         along, up + heights[hi], yaw, run.Ux, run.Uz, run.Anchor.FaceSign,
@@ -4188,7 +4490,21 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 return new[] { 400d, 2000d };
             }
 
-            return new[] { 200d, 800d };
+            if (band >= 1000)
+            {
+                return new[] { 200d, 800d };
+            }
+
+            // Panel corto: dos uniones, dentro del canto. Una sola no vale.
+            var low = Math.Min(200d, band * 0.3);
+            var high = band - low;
+            if (high < low + 60d)
+            {
+                low = band * 0.3;
+                high = band * 0.7;
+            }
+
+            return new[] { low, high };
         }
 
         private static List<int> Bands(double heightMm)

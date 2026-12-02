@@ -3497,6 +3497,15 @@
     <Content Include="Web.Release.config">
       <DependentUpon>Web.config</DependentUpon>
     </Content>
+    <Content Include="Web.TDESINGEXTERNAL.config">
+      <DependentUpon>Web.config</DependentUpon>
+    </Content>
+    <Content Include="Web.TDESING_2027.config">
+      <DependentUpon>Web.config</DependentUpon>
+    </Content>
+    <Content Include="Web.Atenko.net.config">
+      <DependentUpon>Web.config</DependentUpon>
+    </Content>
     <Content Include="Views\Web.config" />
     <Content Include="Views\_ViewStart.cshtml" />
     <Content Include="Views\Shared\Error.cshtml" />
@@ -3584,6 +3593,10 @@
     <Content Include="Scripts\Desing2\desing2-assembly-plan.js" />
     <Content Include="Scripts\Desing2\desing2-assembly-view-frame.js" />
     <Content Include="Scripts\Desing2\desing2-assembly-view-dims.js" />
+    <Content Include="Scripts\Desing2\desing2-assembly-view-pdf.js" />
+    <Content Include="Scripts\Desing2\desing2-assembly-sheet.js" />
+    <Content Include="Scripts\Desing2\desing2-assembly-sheet-editor.js" />
+    <Content Include="Scripts\Desing2\desing2-assembly-captures.js" />
     <Content Include="Scripts\Desing2\desing2-phase-start.js" />
     <Content Include="Scripts\Desing2\desing2-phase-solve.js" />
     <Content Include="IA\tools\decrypt-wall-export.mjs" />

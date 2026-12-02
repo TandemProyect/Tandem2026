@@ -547,18 +547,25 @@
 </div>
 
 <style>
-    /* Plano de montaje: lista de vistas flotante y estrecha. No bloquea el diseño ni se cierra al elegir una cara. */
-    .desing2-assembly-views-panel { position: absolute; left: 3.25rem; top: 4.5rem; z-index: 43; width: 230px; max-width: calc(100% - 1rem); max-height: calc(100% - 5.5rem); display: flex; flex-direction: column; background: #fff; border: 1px solid #d5dbe3; border-radius: 0.7rem; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18); overflow: hidden; }
+    /* Plano de montaje: lista de vistas. El título cabe en una línea y el icono de cada fila queda en su columna. */
+    .desing2-assembly-views-panel { position: absolute; left: 3.25rem; top: 4.5rem; z-index: 43; width: 22rem; max-width: calc(100% - 1rem); max-height: calc(100% - 5.5rem); display: flex; flex-direction: column; background: #fff; border: 1px solid #d5dbe3; border-radius: 0.7rem; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18); overflow: hidden; }
     .desing2-assembly-views-panel[hidden] { display: none !important; }
     .desing2-assembly-views-panel .desing2-material-count__head { cursor: grab; }
     .desing2-assembly-views-panel .desing2-material-count__head.is-dragging { cursor: grabbing; }
+    .desing2-assembly-views-panel .desing2-material-count__title { white-space: nowrap; }
     .desing2-assembly-views-panel .desing2-assembly-views__search { padding: 0 0.7rem 0.45rem; }
     .desing2-assembly-views-panel .desing2-assembly-views__search input { width: 100%; font-size: 0.78rem; padding: 0.15rem 0.4rem; border: 1px solid #d5dbe3; border-radius: 0.3rem; }
     .desing2-assembly-views-panel .desing2-assembly-views__scroll { overflow-x: hidden; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
-    .desing2-assembly-views-panel table { font-size: 0.8rem; margin: 0; }
-    .desing2-assembly-views-panel td { vertical-align: middle; white-space: nowrap; padding: 0.3rem 0.7rem; }
-    .desing2-assembly-views-panel td.desing2-material-count__row-actions { width: 1%; text-align: right; }
+    .desing2-assembly-views-panel table { font-size: 0.8rem; margin: 0; table-layout: fixed; width: 100%; }
+    .desing2-assembly-views-panel td { vertical-align: middle; white-space: nowrap; padding: 0.3rem 0.7rem; overflow: hidden; text-overflow: ellipsis; }
+    .desing2-assembly-views-panel td.desing2-material-count__row-actions { width: 2.6rem; min-width: 2.6rem; max-width: 2.6rem; padding: 0.25rem 0.5rem 0.25rem 0; text-align: right; overflow: visible; }
     .desing2-assembly-views-panel tr.is-selected td { background: #fff3e0; font-weight: 600; }
+    .desing2-assembly-views-panel .desing2-assembly-views__pdf { display: flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.7rem; border-top: 1px solid #e5e9ef; font-size: 0.78rem; }
+    .desing2-assembly-views-panel .desing2-assembly-views__pdf select { flex: 1 1 auto; min-width: 0; font-size: 0.78rem; padding: 0.1rem 0.3rem; border: 1px solid #d5dbe3; border-radius: 0.3rem; }
+    .desing2-assembly-views-panel .desing2-assembly-views__pdf label { margin: 0; }
+    .desing2-assembly-capture-bar { position: absolute; left: 50%; bottom: 1.2rem; transform: translateX(-50%); z-index: 44; display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.8rem; background: #fff; border: 1px solid #d5dbe3; border-radius: 0.7rem; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22); font-size: 0.85rem; white-space: nowrap; }
+    .desing2-assembly-capture-pick { position: absolute; z-index: 43; cursor: crosshair; background: rgba(15, 23, 42, 0.04); }
+    .desing2-assembly-capture-band { position: absolute; border: 2px dashed #f59e0b; background: rgba(245, 158, 11, 0.08); pointer-events: none; }
 </style>
 <section id="desing2AssemblyViewsModal" class="desing2-assembly-views-panel" hidden="hidden" aria-hidden="true" role="dialog" aria-label="@MasterArticles.StlPreview_AssemblyViewsAria"
          data-view-url="@Url.Action("AssemblyView", "Desing_2")"
@@ -568,9 +575,63 @@
          data-status="@MasterArticles.StlPreview_AssemblyViewsStatus"
          data-approx="@MasterArticles.StlPreview_AssemblyViewsApprox"
          data-error="@MasterArticles.StlPreview_AssemblyViewsError"
-         data-plan-formwork="@MasterArticles.StlPreview_AssemblyViewsPlanFormwork"
-         data-plan-walls="@MasterArticles.StlPreview_AssemblyViewsPlanWalls"
-         data-plan-status="@MasterArticles.StlPreview_AssemblyViewsPlanStatus">
+         data-pdf-lib="@Url.Content("~/Scripts/datatables/pdfmake-0.1.36/pdfmake.min.js")"
+         data-pdf-fonts="@Url.Content("~/Scripts/datatables/pdfmake-0.1.36/vfs_fonts.js")"
+         data-pdf-view="@MasterArticles.StlPreview_AssemblyViewsPdfView"
+         data-pdf-scale="@MasterArticles.StlPreview_AssemblyViewsPdfScale"
+         data-pdf-empty="@MasterArticles.StlPreview_AssemblyViewsPdfEmpty"
+         data-pdf-done="@MasterArticles.StlPreview_AssemblyViewsPdfDone"
+         data-sheet-context="@Model.ContextSubtitleLine"
+         data-sheet-logo="@wallListLogoUrl"
+         data-sheet-title="@MasterArticles.StlPreview_AssemblySheetTitle"
+         data-sheet-heading="@MasterArticles.StlPreview_AssemblySheetHeading"
+         data-sheet-paper="@MasterArticles.StlPreview_AssemblySheetPaper"
+         data-sheet-close="@MasterArticles.StlPreview_AssemblySheetClose"
+         data-sheet-building="@MasterArticles.StlPreview_AssemblySheetBuilding"
+         data-sheet-outside="@MasterArticles.StlPreview_AssemblySheetOutside"
+         data-sheet-ready="@MasterArticles.StlPreview_AssemblySheetReady"
+         data-sheet-perspective="@MasterArticles.StlPreview_AssemblySheetPerspective"
+         data-sheet-legend="@MasterArticles.StlPreview_AssemblySheetLegend"
+         data-sheet-panel="@MasterArticles.StlPreview_AssemblySheetPanel"
+         data-sheet-filler="@MasterArticles.StlPreview_AssemblySheetFiller"
+         data-sheet-design="@MasterArticles.StlPreview_AssemblySheetDesign"
+         data-sheet-date="@MasterArticles.StlPreview_AssemblySheetDate"
+         data-sheet-drop="@MasterArticles.StlPreview_AssemblySheetDrop"
+         data-sheet-drag="@MasterArticles.StlPreview_AssemblySheetDrag"
+         data-sheet-remove="@MasterArticles.StlPreview_AssemblySheetRemove"
+         data-sheet-no-scale="@MasterArticles.StlPreview_AssemblySheetNoScale"
+         data-sheet-default-scale="@MasterArticles.StlPreview_AssemblySheetDefaultScale"
+         data-sheet-view-scale="@MasterArticles.StlPreview_AssemblySheetViewScale"
+         data-sheet-various="@MasterArticles.StlPreview_AssemblySheetVarious"
+         data-sheet-view-style="@MasterArticles.StlPreview_AssemblySheetViewStyle"
+         data-sheet-style-normal="@MasterArticles.StlPreview_AssemblySheetStyleNormal"
+         data-sheet-style-colors="@MasterArticles.StlPreview_AssemblySheetStyleColors"
+         data-sheet-style-lines="@MasterArticles.StlPreview_AssemblySheetStyleLines"
+         data-sheet-fit="@MasterArticles.StlPreview_AssemblySheetFit"
+         data-sheet-nav="@MasterArticles.StlPreview_AssemblySheetNav"
+         data-sheet-undo="@MasterArticles.StlPreview_AssemblySheetUndo"
+         data-sheet-hide-controls="@MasterArticles.StlPreview_AssemblySheetHideControls"
+         data-sheet-show-controls="@MasterArticles.StlPreview_AssemblySheetShowControls"
+         data-sheet-rename="@MasterArticles.StlPreview_AssemblySheetRename"
+         data-sheet-resize="@MasterArticles.StlPreview_AssemblySheetResize"
+         data-sheet-redo="@MasterArticles.StlPreview_AssemblySheetRedo"
+         data-sheet-pdf-building="@MasterArticles.StlPreview_AssemblySheetPdfBuilding"
+         data-sheet-rendering="@MasterArticles.StlPreview_AssemblySheetRendering"
+         data-capture-hint="@MasterArticles.StlPreview_AssemblyCaptureBarHint"
+         data-capture-shoot="@MasterArticles.StlPreview_AssemblyCaptureShoot"
+         data-capture-cancel="@MasterArticles.StlPreview_AssemblyCaptureCancel"
+         data-capture-name="@MasterArticles.StlPreview_AssemblyCaptureName"
+         data-capture-done="@MasterArticles.StlPreview_AssemblyCaptureDone"
+         data-capture-failed="@MasterArticles.StlPreview_AssemblyCaptureFailed"
+         data-capture-delete="@MasterArticles.StlPreview_AssemblyCaptureDelete"
+         data-capture-confirm="@MasterArticles.StlPreview_AssemblyCaptureConfirm"
+         data-capture-first="@MasterArticles.StlPreview_AssemblyCaptureFirst"
+         data-capture-second="@MasterArticles.StlPreview_AssemblyCaptureSecond"
+         data-capture-saving="@MasterArticles.StlPreview_AssemblyCaptureSaving"
+         data-capture-small="@MasterArticles.StlPreview_AssemblyCaptureSmall"
+         data-capture-hint-scaled="@MasterArticles.StlPreview_AssemblyCaptureScaledBarHint"
+         data-capture-name-scaled="@MasterArticles.StlPreview_AssemblyCaptureScaledName"
+         data-capture-real="@MasterArticles.StlPreview_AssemblyCaptureReal">
     @* US «Generar plano de montaje»: lista de vistas por cara (desing2-assembly-plan.js). Se mueve por la cabecera; al elegir una cara sigue abierta y la cara se ve en el visor del recuento (#desing2-article-stl). *@
     <div class="desing2-material-count__head" id="desing2AssemblyViewsHead">
         <span class="desing2-material-count__title">@MasterArticles.StlPreview_AssemblyViewsTitle</span>
@@ -585,6 +646,26 @@
         <table class="table table-sm table-hover w-100" cellspacing="0">
             <tbody id="desing2AssemblyViewsBody"></tbody>
         </table>
+    </div>
+    <div class="desing2-assembly-views__pdf">
+        <label for="desing2AssemblyViewsScale">@MasterArticles.StlPreview_AssemblyViewsPdfScale</label>
+        <select id="desing2AssemblyViewsScale"></select>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="desing2AssemblyViewsPdf" disabled="disabled" title="@MasterArticles.StlPreview_AssemblyViewsPdfTitle">
+            <i class="icon-base ri ri-file-pdf-2-line" aria-hidden="true"></i> PDF
+        </button>
+    </div>
+    <div class="desing2-assembly-views__pdf">
+        <button type="button" class="btn btn-sm btn-outline-primary flex-fill" id="desing2AssemblyViewsCapture" title="@MasterArticles.StlPreview_AssemblyCaptureHint">
+            <i class="icon-base ri ri-camera-line" aria-hidden="true"></i> @MasterArticles.StlPreview_AssemblyCaptureTitle
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-primary flex-fill" id="desing2AssemblyViewsCaptureScaled" title="@MasterArticles.StlPreview_AssemblyCaptureScaledHint">
+            <i class="icon-base ri ri-ruler-2-line" aria-hidden="true"></i> @MasterArticles.StlPreview_AssemblyCaptureScaledTitle
+        </button>
+    </div>
+    <div class="desing2-assembly-views__pdf">
+        <button type="button" class="btn btn-sm btn-primary w-100" id="desing2AssemblyViewsSheet" title="@MasterArticles.StlPreview_AssemblySheetHint">
+            <i class="icon-base ri ri-file-pdf-2-line" aria-hidden="true"></i> @MasterArticles.StlPreview_AssemblySheetTitle
+        </button>
     </div>
 </section>
 
@@ -702,11 +783,11 @@
     <script src="@Url.Content("~/Scripts/Desing2/desing2-map-building-import.js")"></script>
     <script type="module" src="@masterArticleViewerUrl"></script>
     <script type="module" src="@cadBlockPreviewUrl"></script>
-    <script src="@Url.Content("~/Scripts/Desing2/desing2-stl-viewer-toolbar-wiring.js")?v=20261119h"></script>
+    <script src="@Url.Content("~/Scripts/Desing2/desing2-stl-viewer-toolbar-wiring.js")?v=20261130a"></script>
     <script src="@Url.Content("~/Scripts/Desing2/desing2-wall-exchange.js")?v=20261029a"></script>
     <script src="@Url.Content("~/Scripts/Desing2/desing2-dwg-import.js")?v=20261112d"></script>
-    <script type="module" src="@Url.Content("~/Scripts/Desing2/desing2-assembly-plan.js")?v=20261125n"></script>
-    <script type="module" src="@Url.Content("~/Scripts/Desing2/desing2-phase-start.js")?v=20261030i"></script>
+    <script type="module" src="@Url.Content("~/Scripts/Desing2/desing2-assembly-plan.js")?v=20261202g"></script>
+    <script type="module" src="@Url.Content("~/Scripts/Desing2/desing2-phase-start.js")?v=20261130a"></script>
     <script type="module" src="@Url.Content("~/Scripts/Desing2/desing2-material-count-panel-name.js")?v=20261120a"></script>
     <script src="@Url.Content("~/Scripts/Desing2/desing2-dim-kinds.js")?v=20261116a"></script>
     <script src="@Url.Content("~/Scripts/Desing2/desing2-connection-test.js")"></script>

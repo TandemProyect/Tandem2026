@@ -280,6 +280,12 @@
                         aria-label="@HttpUtility.HtmlAttributeEncode(maStr("StlPreview_AssemblyViewsColorsTitle", "Pintar en colores"))">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M12 3a9 9 0 1 0 0 18c1.2 0 1.7-1 1.2-1.9-.5-1 0-2.1 1.2-2.1H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11.5" r="1.4" fill="currentColor"/><circle cx="10" cy="7.2" r="1.4" fill="currentColor"/><circle cx="15" cy="7.6" r="1.4" fill="currentColor"/></svg>
                 </button>
+                @* Misma vista del plano: las piezas en aristas, el paño y las cotas siguen. *@
+                <button type="button" class="plugin-blocks__tool" id="plugin-blocks-tool-lines" data-tool="lines" style="display:none" aria-pressed="false"
+                        title="@HttpUtility.HtmlAttributeEncode(maStr("StlPreview_AssemblyViewsLinesTitle", "Ver en líneas"))"
+                        aria-label="@HttpUtility.HtmlAttributeEncode(maStr("StlPreview_AssemblyViewsLinesTitle", "Ver en líneas"))">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M4 16l6-8 4 5 2-3 4 6"/><path fill="none" stroke="currentColor" stroke-width="1.8" d="M4 19h16"/></svg>
+                </button>
             </div>
             <div class="plugin-blocks__viewer">
                 <div class="plugin-blocks__viewer-host" id="plugin-blocks-viewer" data-article-preview="1"></div>
@@ -311,6 +317,10 @@
                         <input type="range" id="plugin-blocks-clip-x" min="0" max="1000" value="1000" step="1" aria-label="@MasterArticles.StlPreview_ClipXAria" />
                     </div>
                 </div>
+            </div>
+            <div class="desing2-article-stl__busy" id="desing2-article-stl-busy" hidden="hidden">
+                <div class="spinner-border text-primary" role="status" aria-hidden="true"></div>
+                <div class="desing2-article-stl__busy-text" id="desing2-article-stl-busy-text"></div>
             </div>
             <div class="desing2-article-stl__status" id="desing2-article-stl-status">@MasterArticles.StlPreview_StatusInitial</div>
             <div class="desing2-article-stl__resize" id="desing2-article-stl-resize" aria-hidden="true"></div>
@@ -1795,7 +1805,9 @@
 
     function hideAssemblyColorsTool() {
         var colorsTool = document.getElementById('plugin-blocks-tool-colors');
+        var linesTool = document.getElementById('plugin-blocks-tool-lines');
         if (colorsTool) colorsTool.style.display = 'none';
+        if (linesTool) linesTool.style.display = 'none';
         if (typeof window.maStlDesing2AssemblyShowFaces === 'function') window.maStlDesing2AssemblyShowFaces(false, null);
     }
 
@@ -1809,6 +1821,8 @@
             box.hidden = true;
             box.setAttribute('aria-hidden', 'true');
         }
+        var busyEl = document.getElementById('desing2-article-stl-busy');
+        if (busyEl) busyEl.hidden = true;
         setArticleStlScreen(false);
         var buttons = panel.querySelectorAll('[data-count-action="stl"]');
         for (var i = 0; i < buttons.length; i++) {
@@ -1865,10 +1879,18 @@
             if (box) {
                 box.hidden = false;
                 box.setAttribute('aria-hidden', 'false');
+                ensureAssemblyBoxWidth(box);
             }
             if (titleEl) titleEl.textContent = title || '';
             window.Desing2ArticleStlBox.status(status);
             return document.getElementById('plugin-blocks-viewer');
+        },
+        busy: function (on, text) {
+            var el = document.getElementById('desing2-article-stl-busy');
+            var label = document.getElementById('desing2-article-stl-busy-text');
+            if (!el) return;
+            if (label) label.textContent = text || '';
+            el.hidden = !on;
         },
         status: function (text) {
             var statusEl = document.getElementById('desing2-article-stl-status');
@@ -1881,7 +1903,8 @@
         hide: hideCountStl
     };
 
-    var ARTICLE_STL_RATIO = 320 / 300;
+    var ARTICLE_STL_MIN_W = 440;
+    var ARTICLE_STL_RATIO = 380 / 440;
     var ARTICLE_STL_COOKIE = 'ma_stl_desing2_article_stl_box';
 
     function readArticleStlCookie() {
@@ -1944,6 +1967,18 @@
         var rect = box.getBoundingClientRect();
         if (rect.width < 40) return null;
         return { x: rect.left - host.left, y: rect.top - host.top, w: rect.width };
+    }
+
+    function ensureAssemblyBoxWidth(box) {
+        if (!box || box.classList.contains('is-screen')) return;
+        var geom = currentArticleStlGeom(box);
+        if (!geom) {
+            box.style.width = ARTICLE_STL_MIN_W + 'px';
+            box.style.height = Math.round(ARTICLE_STL_MIN_W * ARTICLE_STL_RATIO) + 'px';
+            return;
+        }
+        if (geom.w >= ARTICLE_STL_MIN_W) return;
+        applyArticleStlBox({ x: geom.x, y: geom.y, w: ARTICLE_STL_MIN_W }, true);
     }
 
     function restoreArticleStlBox() {
@@ -2581,5 +2616,22 @@
             setOpen(false);
         });
     }
+
+    /* IA del diseño: abrir el recuento sin el toggle del botón (si ya está abierto, recarga). */
+    window.maStlDesing2OpenMaterialCount = function (opts) {
+        var reload = !(opts && opts.reload === false);
+        if (openBtn.classList.contains('d-none')) {
+            return { ok: false, why: 'no-formwork' };
+        }
+        var already = !panel.hidden && panel.classList.contains('is-open');
+        setStatus('');
+        if (reload || !already) resetTable();
+        setOpen(true, already && !reload);
+        return { ok: true, opened: true, already: already };
+    };
+    window.maStlDesing2CloseMaterialCount = function () {
+        setOpen(false);
+        return { ok: true };
+    };
 })();
 </script>

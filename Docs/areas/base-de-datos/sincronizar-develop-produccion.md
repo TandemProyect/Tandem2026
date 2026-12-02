@@ -8,6 +8,10 @@ Ficha completa para el agente de BD. No hace falta leer más para crear tablas o
 |---------|----------|------|--------|
 | **Develop local** (donde trabaja Juan; la usa la web en localhost) | `NUCBOXG5\SQLEXPRESS` | `TdesingDevelop` | Windows, `-E` |
 | Producción remota | `SQL5113.site4now.net` | `db_a197cd_desingproducction` | usuario SQL, en el `Web.config` de Juan (comentado) |
+| Export remota (copia completa de develop, 27/11/2026) | `sql8020.site4now.net` | `db_a197cd_tdesingexport` | usuario SQL, cadena comentada en `Desing/Web.config` |
+| Atenko staging (copia de producción, 27/11/2026; reservada) | `sql5113.site4now.net` | `db_a197cd_atenkostagingnet` | no la usa ninguna publicación ahora |
+| Atenko (sitio site6) | `SQL5113.site4now.net` | `db_a197cd_desingproducction` | perfil `Atenko.net` + `Web.Atenko.net.config` |
+| tdesing.net (copia de External, 27/11/2026) | `sql5113.site4now.net` | `db_a197cd_tdesingnet` | perfil `TDESING_2027` + `Web.TDESING_2027.config` |
 | Develop remota | `SQL5085.site4now.net` | `db_a197cd_desingdevelop` | la contraseña de `DAL/App.config` ya no vale (16/11/2026) |
 
 - En local solo hay `TdesingDevelop` (17/11/2026: renombrada desde `db_a197cd_desingproducction`; las demás bases locales se borraron).

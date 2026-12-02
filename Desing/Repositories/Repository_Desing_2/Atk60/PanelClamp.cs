@@ -63,6 +63,8 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                     }
 
                     var alongMm = moduleBaseAlongMm + localJoint;
+                    // De pie: estaciones del panel (1,20 → 200/800), no del hormigón
+                    // más bajo. Capar al muro dejaba las grapas abajo, como tumbado.
                     var heights = VerticalHeightsMm(piece.PieceHeightMm);
                     for (var hi = 0; hi < heights.Length; hi++)
                     {
@@ -76,7 +78,9 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 }
                 else
                 {
-                    if (piece.UpOffsetMm > 1d)
+                    // Sin panel debajo no hay junta: la grapa no se deja en el canto libre.
+                    var panelBelow = piece.UpOffsetMm > 1d && PieceBelow(pieces, piece);
+                    if (panelBelow)
                     {
                         // El lado largo es el ancho: 2,70, 2,40 o 1,20. Mismas estaciones que de pie.
                         var seamAlong = VerticalHeightsMm(piece.PieceWidthMm);
@@ -246,6 +250,41 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             }
         }
 
+        private static bool PieceBelow(List<Modulo270PieceLayout> pieces, Modulo270PieceLayout piece)
+        {
+            if (pieces == null || piece == null)
+            {
+                return false;
+            }
+
+            var bottom = piece.UpOffsetMm;
+            var start = piece.AlongOffsetMm;
+            var end = start + piece.PieceWidthMm;
+            for (var i = 0; i < pieces.Count; i++)
+            {
+                var other = pieces[i];
+                if (other == null || ReferenceEquals(other, piece))
+                {
+                    continue;
+                }
+
+                var otherTop = other.UpOffsetMm + other.PieceHeightMm;
+                if (Math.Abs(otherTop - bottom) > 25d)
+                {
+                    continue;
+                }
+
+                var otherStart = other.AlongOffsetMm;
+                var otherEnd = otherStart + other.PieceWidthMm;
+                if (otherEnd > start + 25d && otherStart < end - 25d)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private static bool IsInternalJoint(
             List<Modulo270PieceLayout> pieces,
             int pieceIndex,
@@ -303,7 +342,26 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 return new[] { 200d, 800d };
             }
 
-            return new[] { Math.Max(50d, pieceHeightMm * 0.5) };
+            // Por debajo de 1,20 también dos: una cerca del pie y otra de la cabeza.
+            return TwoUnions(pieceHeightMm);
+        }
+
+        private static double[] TwoUnions(double heightMm)
+        {
+            if (heightMm < 80d)
+            {
+                return new[] { Math.Max(20d, heightMm * 0.5) };
+            }
+
+            var low = Math.Min(200d, heightMm * 0.3);
+            var high = heightMm - low;
+            if (high < low + 60d)
+            {
+                low = heightMm * 0.3;
+                high = heightMm * 0.7;
+            }
+
+            return new[] { low, high };
         }
 
         private static double[] EndFillerHeightsMm(double wallHeightMm)

@@ -22,6 +22,27 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0" />
     <title>@(ViewBag.Title ?? ViewBag.PlantillaBrandText ?? Common.App_BrandFallback)</title>
+    @* Cookies ma_stl_* por diseño / dt_* antiguas hinchan la cabecera Cookie → HTTP 400 en Home y estáticos.
+       Purga inline (antes de otros scripts) para auto-recuperar sin borrar la sesión a mano. *@
+    <script>
+        (function () {
+            try {
+                var raw = document.cookie || '';
+                if (!raw) return;
+                var parts = raw.split(';');
+                for (var i = 0; i < parts.length; i++) {
+                    var name = (parts[i].split('=')[0] || '').trim();
+                    if (!name) continue;
+                    var drop = false;
+                    if (name.indexOf('dt_') === 0 || name.indexOf('dtq_') === 0) drop = true;
+                    else if (name === 'ma_stl_desing2_viewer_state') drop = true;
+                    else if (name.indexOf('ma_stl_desing2_viewer_state_o') === 0) drop = true;
+                    if (!drop) continue;
+                    document.cookie = name + '=;path=/;expires=Thu, 01 Jan 1970 00:00:01 GMT;SameSite=Lax';
+                }
+            } catch (e) { /* noop */ }
+        })();
+    </script>
 
     @{
         var faviconPath = (ViewBag.PlantillaFavicon as string) ?? Desing.Helpers.PluginCadDeviceHelper.DefaultMarkVirtualPath;
@@ -51,7 +72,7 @@
     <link rel="stylesheet" href="@Url.Content("~/assets/materio/vendor/libs/perfect-scrollbar/perfect-scrollbar.css")" />
 
     <!-- Site CSS -->
-    <link rel="stylesheet" href="@Url.Content("~/assets/materio/css/site.css?v=20261120a")" />
+    <link rel="stylesheet" href="@Url.Content("~/assets/materio/css/site.css?v=20261126a")" />
 
     @if (!skipIntranetDataTables)
     {

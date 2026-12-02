@@ -9,10 +9,10 @@ import { GLTFLoader } from '../Design/jsm/loaders/GLTFLoader.js';
 import { createDesing2WorkerTool } from './desing2-worker-tool.js?v=20261022-worker2d';
 import { createDesing2PillarTool } from './desing2-pillar-tool.js';
 import { mountWallEditForm } from './wall-edit-form.js?v=20261120g';
-import { mountWallAiChat, maStlWallAiUiTexts, maStlWallAiBootstrapCompact, maStlWallAiCompactTitle } from './wall-ai-assistant.js?v=20261120g';
-import { maStlDesignAiInit } from './design-ai-assistant.js?v=20261122b';
-import { formworkArticleColorHex, formworkColorModePaints, formworkKeepsFactoryRole, formworkMeshColorHex, formworkModeClickAction, formworkResolveSystemPanelColor, formworkSystemPanelColorHex, wallDimKindWithoutWall } from '../Desing2/formwork-panel-color.js?v=20261120a';
-import { buildDesignWallFaces } from '../Desing2/desing2-wall-faces.js?v=20261120c';
+import { mountWallAiChat, maStlWallAiUiTexts, maStlWallAiBootstrapCompact, maStlWallAiCompactTitle } from './wall-ai-assistant.js?v=20261130q';
+import { maStlDesignAiInit } from './design-ai-assistant.js?v=20261130q';
+import { formworkArticleColorHex, formworkColorModePaints, formworkKeepsFactoryRole, formworkMeshColorHex, formworkModeClickAction, formworkResolveSystemPanelColor, formworkSystemPanelColorHex, wallDimKindWithoutWall } from '../Desing2/formwork-panel-color.js?v=20261130a';
+import { buildDesignWallFaces } from '../Desing2/desing2-wall-faces.js?v=20261127a';
 import { assignCorrelativeWallCornerIds } from '../Desing2/desing2-wall-corner-ids.js?v=20261120a';
 import { mountWallBulkList } from './wall-bulk-list.js?v=20261026p';
 import { mountDesignGroups } from './design-groups.js?v=20261023j';
@@ -3123,6 +3123,35 @@ function maStlWriteCookie(name, value, maxAgeSec) {
     return maStlReadCookie(name) === value;
 }
 
+/** Borra una cookie de path=/ (legado por diseño hincha la cabecera hasta HTTP 400). */
+function maStlDeleteCookie(name) {
+    if (!name) return;
+    try {
+        document.cookie = name + '=; path=/; max-age=0; SameSite=Lax';
+        document.cookie = name + '=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT; SameSite=Lax';
+    } catch (_e) { /* noop */ }
+}
+
+/**
+ * Solo debe quedar la cookie global. Las antiguas por oferta/diseño
+ * (`ma_stl_desing2_viewer_state_o…_d…`) acumulan ~4 KB cada una y provocan
+ * «Bad Request - Request Too Long» en toda la intranet (Home incluido).
+ */
+function maStlDesing2PruneLegacyViewerCookies() {
+    const raw = document.cookie || '';
+    if (!raw) return;
+    const parts = raw.split(';');
+    for (let i = 0; i < parts.length; i++) {
+        const name = (parts[i].split('=')[0] || '').trim();
+        if (!name) continue;
+        if (name === MA_STL_DESING2_VIEWER_COOKIE_GLOBAL) continue;
+        if (name === MA_STL_DESING2_VIEWER_COOKIE_LEGACY_BASE ||
+            name.indexOf(MA_STL_DESING2_VIEWER_COOKIE_LEGACY_BASE + '_o') === 0) {
+            maStlDeleteCookie(name);
+        }
+    }
+}
+
 /**
  * @returns {object|null}
  */
@@ -3142,15 +3171,21 @@ function maStlDesing2ReadConfigFromCookie() {
  * @returns {object|null}
  */
 function maStlDesing2ReadViewerStateFromCookie() {
+    /* Global primero; por diseño solo legado (se purga al guardar / en el layout). */
     const perDesign = maStlDesing2PerDesignViewerCookieName();
-    const names = [perDesign, MA_STL_DESING2_VIEWER_COOKIE_GLOBAL, MA_STL_DESING2_VIEWER_COOKIE_LEGACY_BASE].filter(
+    const names = [MA_STL_DESING2_VIEWER_COOKIE_GLOBAL, perDesign, MA_STL_DESING2_VIEWER_COOKIE_LEGACY_BASE].filter(
         Boolean
     );
+    let found = null;
     for (let i = 0; i < names.length; i++) {
         const parsed = maStlDesing2ParseViewerStateCookie(maStlReadCookie(names[i]));
-        if (parsed) return parsed;
+        if (parsed) {
+            found = parsed;
+            break;
+        }
     }
-    return null;
+    maStlDesing2PruneLegacyViewerCookies();
+    return found;
 }
 
 function maStlDesing2ViewerStateBootEl() {
@@ -3557,6 +3592,7 @@ function bootMasterArticleDetailsStlViewer() {
     let maStlWall3dConcreteTextureLoading = false;
     /** @type {null|function(Error|null): void} */
     let maStlWall3dPendingMapCallback = null;
+    let maStlPhasePourToken = 0;
     let maStlWall3dConcreteMapActive = false;
     /** Desing_2 — boceto desde imagen (TANDEM_ANALIZAR_IMAGEN / DetectarEsquinasImagen). */
     let maStlImageSketchToolActive = false;
@@ -6103,15 +6139,19 @@ function bootMasterArticleDetailsStlViewer() {
     }
 
     function maStlDesing2ShowPouredPhases(formPhase) {
+        const token = ++maStlPhasePourToken;
         const want = Number(formPhase) || 0;
         const apply = function () {
+            if (token !== maStlPhasePourToken) return;
             if (!maStlWall3dMeshesGroup) return;
             const byWall = window.desing2PhaseStartPlan && window.desing2PhaseStartPlan.byWall;
             if (want > 1) maStlWall3dMeshesGroup.visible = true;
             maStlWall3dMeshesGroup.traverse(function (obj) {
                 if (!obj.isMesh || !obj.userData || !obj.userData.maStlWall3dGenerated) return;
                 if (obj.userData.maStlWall3dKind === 'pillar') return;
-                if (maStlWall3dConcreteMapActive && !obj.userData.maStlPhasePoured) return;
+                // Con el mapa de hormigón, la fase en curso se oculta. Al salir (want < 2) hay que
+                // volver a enseñar ese tramo: si no, queda el hueco y el encofrado viejo lo tapa.
+                if (want > 1 && maStlWall3dConcreteMapActive && !obj.userData.maStlPhasePoured) return;
                 const phases = maStlDesing2PhasesOnMesh(obj, byWall);
                 const inCurrent = want > 1 && phases.some(function (phaseNo) { return phaseNo === want; });
                 const poured = want > 1 && phases.length > 0 && phases.every(function (phaseNo) { return phaseNo < want; });
@@ -7414,6 +7454,16 @@ function bootMasterArticleDetailsStlViewer() {
             scene.traverse(function (obj) {
                 if (!obj || !obj.userData || typeof obj.userData !== 'object') return;
                 const attrs = obj.userData;
+                // Los paneles ATK-60 no son muros. Si se cuelan, Encofrar manda solo ese tramo.
+                let hop = obj;
+                let atkPiece = false;
+                while (hop) {
+                    const ud = hop.userData;
+                    if (ud && (ud.maStlAtk60Element || ud.maStlAtk60SamplePlaced)) { atkPiece = true; break; }
+                    if (hop.name === 'maStlAtk60Samples' || hop.name === 'maStlWallAiTempFormwork') { atkPiece = true; break; }
+                    hop = hop.parent;
+                }
+                if (atkPiece) return;
                 const typeMesh = String(attrs._TypeMesh || attrs.TypeMesh || '').toLowerCase();
                 if (typeMesh !== 'wall') return;
                 if (maStlDesing2WallIsSpecial(attrs)) return;
@@ -8847,7 +8897,6 @@ function bootMasterArticleDetailsStlViewer() {
             const ud = child.userData || {};
             if (!ud.maStlAtk60Element) continue;
             if (String(ud.maStlAtk60ElementType || '').toLowerCase() !== 'panel') continue;
-            if (String(ud.maStlAtk60ElementOrientation || '').toLowerCase() !== 'vertical') continue;
             maStlDesing2ApplyAtk60PanelColors(child);
         }
     }
@@ -9204,6 +9253,10 @@ function bootMasterArticleDetailsStlViewer() {
     }
 
     function maStlDesing2ClearAtk60Visuals() {
+        window.maStlDesing2FormworkEpoch = (window.maStlDesing2FormworkEpoch || 0) + 1;
+        window.maStlDesing2AiSelectedArticleId = null;
+        window.maStlDesing2AiSelectedArticleIds = null;
+        if (typeof window.desing2AssemblyReset === 'function') window.desing2AssemblyReset();
         maStlWallAiClearTempFormwork();
         maStlDesing2ShowPouredPhases(0);
         maStlDesing2LastAtk60PaintPayload = { walls: [], elements: [] };
@@ -9227,7 +9280,32 @@ function bootMasterArticleDetailsStlViewer() {
         const options = opts && typeof opts === 'object' ? opts : {};
         const clearPrevious = options.clearPrevious === true;
         const drawDebugProxy = options.drawDebugProxy === true;
-        maStlDesing2LastAtk60PaintPayload.elements = sourceElements.slice();
+        const paintEpoch = options.epoch != null ? options.epoch : null;
+        function formworkPaintStale() {
+            return paintEpoch != null && paintEpoch !== (window.maStlDesing2FormworkEpoch || 0);
+        }
+        function dropStaleFormworkPaint() {
+            for (let c = sampleGroup.children.length - 1; c >= 0; c--) {
+                const child = sampleGroup.children[c];
+                if (child && child.userData && child.userData.maStlFormworkEpoch === paintEpoch) {
+                    sampleGroup.remove(child);
+                }
+            }
+            if (maStlDesing2LastAtk60PaintPayload.elements === paintedElements) {
+                maStlDesing2LastAtk60PaintPayload = { walls: [], elements: [] };
+                maStlDesing2SyncMaterialCountButton();
+                maStlSyncDesing2ModeToolbarUi();
+            }
+        }
+        function tagPainted(node) {
+            if (!node || paintEpoch == null) return node;
+            if (!node.userData) node.userData = {};
+            node.userData.maStlFormworkEpoch = paintEpoch;
+            return node;
+        }
+        if (formworkPaintStale()) return { inserted: 0, aborted: true };
+        const paintedElements = sourceElements.slice();
+        maStlDesing2LastAtk60PaintPayload.elements = paintedElements;
         maStlDesing2SyncMaterialCountButton();
         maStlDesing2SyncWorkerVisibility();
 
@@ -9248,6 +9326,10 @@ function bootMasterArticleDetailsStlViewer() {
         }
         notifyAtk60PaintProgress(0);
         for (let i = 0; i < sourceElements.length; i++) {
+            if (formworkPaintStale()) {
+                dropStaleFormworkPaint();
+                return { inserted: inserted, aborted: true };
+            }
             const item = sourceElements[i] || {};
             const x = maStlDesing2ToFiniteNumber(item.X);
             const y = maStlDesing2ToFiniteNumber(item.Y);
@@ -9261,7 +9343,7 @@ function bootMasterArticleDetailsStlViewer() {
 
             if (drawDebugProxy) {
                 const proxy = maStlDesing2CreateAtk60ElementDebugProxy(item, x, y, z, rotY);
-                sampleGroup.add(proxy);
+                sampleGroup.add(tagPainted(proxy));
             }
 
             try {
@@ -9281,7 +9363,7 @@ function bootMasterArticleDetailsStlViewer() {
                         maStlAtk60Element: true,
                         maStlAtk60ElementCode: elementCode
                     };
-                    sampleGroup.add(mark);
+                    sampleGroup.add(tagPainted(mark));
                     inserted++;
                     continue;
                 }
@@ -9311,7 +9393,7 @@ function bootMasterArticleDetailsStlViewer() {
                         maStlAtk60SampleWallId: item.IdWall != null ? String(item.IdWall) : null,
                         maStlAtk60StrictPose: true,
                     });
-                    sampleGroup.add(remate);
+                    sampleGroup.add(tagPainted(remate));
                     inserted++;
                     continue;
                 }
@@ -9453,7 +9535,7 @@ function bootMasterArticleDetailsStlViewer() {
                         maStlAtk60FaceSign: maStlDesing2ToFiniteNumber(item.FaceSign),
                         maStlAtk60StrictPose: true,
                     };
-                    sampleGroup.add(unionClone);
+                    sampleGroup.add(tagPainted(unionClone));
                     if (elementCode === '1920811') {
                         const hookInsert = new THREE.Mesh(
                             new THREE.SphereGeometry(12, 16, 12),
@@ -9486,20 +9568,21 @@ function bootMasterArticleDetailsStlViewer() {
                 };
                 maStlDesing2ApplyAtk60PanelColors(clone);
                 const paintColor = item.Color != null ? String(item.Color).toLowerCase() : '';
+                /* Con color de sistema ya pintado, no pisar con el amarillo de fábrica / angular. */
                 if (!systemPanelColor && paintColor === 'phenolic') {
                     clone.traverse(function (obj) {
                         if (obj && obj.isMesh) {
                             maStlDesing2ApplyAtk60MeshMaterial(obj, MA_STL_DESING2_ATK60_COLOR_PHENOLIC_HEX, false);
                         }
                     });
-                } else if (elementCode === '27000000' || elementCode === '24000000' || elementCode === '12000000') {
+                } else if (!systemPanelColor && (elementCode === '27000000' || elementCode === '24000000' || elementCode === '12000000')) {
                     const angleHex = paintColor === 'frame-corner' ? 0xd4a20a : MA_STL_DESING2_ATK60_COLOR_FRAME_HEX;
                     clone.traverse(function (obj) {
                         if (obj && obj.isMesh) {
                             maStlDesing2ApplyAtk60MeshMaterial(obj, angleHex, true);
                         }
                     });
-                } else if (paintColor === 'frame-corner') {
+                } else if (!systemPanelColor && paintColor === 'frame-corner') {
                     clone.traverse(function (obj) {
                         if (obj && obj.isMesh && maStlDesing2Atk60IsFrameMesh(obj)) {
                             maStlDesing2ApplyAtk60MeshMaterial(obj, 0xd4a20a, true);
@@ -9612,7 +9695,7 @@ function bootMasterArticleDetailsStlViewer() {
                                             if (window.maStlFormworkColorMode === true || systemPanelColor) {
                                                 maStlDesing2ApplyAtk60PanelColors(clone);
                                             }
-                    sampleGroup.add(clone);
+                    sampleGroup.add(tagPainted(clone));
                     inserted++;
                     continue;
                 }
@@ -9713,7 +9796,7 @@ function bootMasterArticleDetailsStlViewer() {
                                     if (window.maStlFormworkColorMode === true || systemPanelColor) {
                                         maStlDesing2ApplyAtk60PanelColors(clone);
                                     }
-                sampleGroup.add(clone);
+                sampleGroup.add(tagPainted(clone));
                 inserted++;
             } catch (err) {
                 const msg = err && err.message ? err.message : String(err || 'Error GLB');
@@ -9745,6 +9828,9 @@ function bootMasterArticleDetailsStlViewer() {
         maStlDesing2AfterAtk60SceneChange();
         maStlDesing2ReapplyCountArticleOpacity();
         maStlSyncDesing2ModeToolbarUi();
+        if (!formworkPaintStale() && typeof window.desing2AssemblyNoteScene === 'function') {
+            window.desing2AssemblyNoteScene();
+        }
         return {
             inserted: inserted,
             requested: sourceElements.length,
@@ -11092,6 +11178,12 @@ let maStlWallApplyAllHeightMm = 0;
         return true;
     }
 
+    /** Caras F-n de los muros en pantalla, las mismas que las etiquetas. */
+    window.maStlDesing2AssemblyFaces = function () {
+        maStlWallFacesEnsureCache();
+        return maStlWallFacesCache;
+    };
+
     function maStlWallFacesHeightMm(axisId) {
         for (let i = 0; i < maStlWallFacesLastInputs.length; i++) {
             if (String(maStlWallFacesLastInputs[i].id) === String(axisId)) {
@@ -12108,6 +12200,9 @@ let maStlWallApplyAllHeightMm = 0;
     function maStlDesing2SetModelModeLines() {
         maStlDesing2ModelMode = 'lines';
         if (maStlPillarGuideGroup) maStlPillarGuideGroup.visible = true;
+        // Líneas no conserva el encofrado de una fase: si se deja oculto, al volver a 3D
+        // reaparece solo en el tramo que estaba encofrado.
+        maStlDesing2ClearAtk60Visuals();
         maStlDesing2SyncAtk60SampleVisibility();
         maStlDesing2SetWallModelRenderingVisible(false);
         if (maStlIsWall3dToolActive()) maStlStopWall3dToolModesToolbar(false);
@@ -36093,6 +36188,38 @@ let maStlWallApplyAllHeightMm = 0;
         if (maStlWallFormApi && maStlWallFormApi.resetAi) maStlWallFormApi.resetAi(null);
     }
 
+    /** Si el formulario abierto es del eje `axisId`, actualiza largo / espesor / alto en los inputs. */
+    function maStlWallInspectSyncOpenFormDims(axisId) {
+        const st = maStlWallInspectFormState;
+        if (!st || !st.root || st.root.style.display === 'none' || axisId == null) return false;
+        const line = st.selectedLine || (st.selectedUd ? maStlWallInspectFindLineFromUd(st.selectedUd) : null);
+        const axis = line ? maStlWall2dToolEditableAxisLineForDimension(line) : null;
+        if (!axis) return false;
+        const ud = axis.userData && axis.userData.maStlUserPlanLine;
+        if (!ud || String(ud.id) !== String(axisId)) return false;
+        const info = maStlDesignAiAxisInfo(axis);
+        if (!info) return false;
+        if (st.lengthInput) {
+            st.lengthInput.value = Number.isFinite(info.lengthMm)
+                ? maStlDesing2DimEditableMetersInputDisplayFromMm(info.lengthMm)
+                : '';
+        }
+        if (st.widthInput) {
+            st.widthInput.value = Number.isFinite(info.thicknessMm)
+                ? maStlDesing2DimEditableMetersInputDisplayFromMm(info.thicknessMm)
+                : '';
+        }
+        if (st.heightInput) {
+            const hM = Number.isFinite(info.heightMm) && info.heightMm > 0
+                ? maStlRoundMeters3(info.heightMm / 1000)
+                : maStlRoundMeters3(MA_STL_WALL3D_DEFAULT_HEIGHT_MM / 1000);
+            st.heightInput.value = String(hM);
+        }
+        st.selectedLine = axis;
+        st.selectedUd = ud;
+        return true;
+    }
+
     /**
      * Contexto del muro recto para el Asistente IA (pestaña del popup «Modificar muro»).
      * Fase 2: el intérprete lo recibe en `maStlWallAiHandleMessage(wallCtx, text)`.
@@ -41225,7 +41352,12 @@ let maStlWallApplyAllHeightMm = 0;
             maStlSaveWallConnectionsNow({ force: true, reason: 'design-ai-edit-wall' });
             if (maStlWallDimToolActive) maStlWallDimRefreshScanAndDraw();
             res.wall = maStlDesignAiFindWall(id);
+            try { maStlWallInspectSyncOpenFormDims(id); } catch (_eSync) { /* ok */ }
             return res;
+        },
+        /** Si el formulario «Modificar muro» está abierto para ese eje, refresca largo/espesor/alto. */
+        refreshWallForm: function (id) {
+            return maStlWallInspectSyncOpenFormDims(id);
         },
         /** «Muéstrame los id»: Cotas con solo el ID de cada muro (on=false lo quita). */
         showWallIds: function (on) {
@@ -41311,6 +41443,115 @@ let maStlWallApplyAllHeightMm = 0;
         /** Índice de IDs de artículo por muro y búsqueda de uno («7.3») para órdenes futuras. */
         articleIds: maStlAtk60PanelIdSummary,
         findArticle: maStlAtk60FindPanelById,
+        /**
+         * Selecciona uno o varios artículos («5.5», «5.5 5.6 5.7»): esos a opacidad plena, el resto al 20 %.
+         * @param {string|string[]} rawIds
+         */
+        selectArticles: function (rawIds) {
+            const list = (Array.isArray(rawIds) ? rawIds : [rawIds]).map(function (x) { return String(x || '').trim(); })
+                .filter(Boolean);
+            if (!list.length) return { ok: false, why: 'missing' };
+            const founds = [];
+            const missing = [];
+            list.forEach(function (raw) {
+                const f = maStlAtk60FindPanelById(raw);
+                if (f) founds.push(f);
+                else missing.push(raw);
+            });
+            if (!founds.length) return { ok: false, why: 'missing', missing: missing };
+            const grp = maStlDesing2Atk60SampleGroup;
+            if (!grp || !grp.children || !grp.children.length) {
+                return { ok: false, why: 'no-formwork', ids: founds.map(function (f) { return f.id; }) };
+            }
+            const keepMesh = new Set();
+            const addRoot = function (root) {
+                if (!root) return;
+                root.traverse(function (c) {
+                    if (c && c.isMesh) keepMesh.add(c);
+                });
+            };
+            const addBySpan = function (found) {
+                (found.meshes || []).forEach(addRoot);
+                if (found.meshes && found.meshes.length) return;
+                const along0 = Number(found.alongMm);
+                const len = Number(found.widthMm);
+                const wallKey = String(found.wallKey || '');
+                grp.traverse(function (o) {
+                    const ud = o && o.userData;
+                    if (!ud || ud.maStlAtk60SampleWallId == null) return;
+                    if (String(ud.maStlAtk60SampleWallId) !== wallKey) return;
+                    const a = Number(ud.maStlAtk60LocalAlongMm);
+                    if (!Number.isFinite(a) || !Number.isFinite(along0) || !Number.isFinite(len)) return;
+                    if (a < along0 - 1 || a >= along0 + len - 1) return;
+                    const code = String(ud.maStlAtk60ElementCode || '').toUpperCase();
+                    const type = String(ud.maStlAtk60ElementType || '').toLowerCase();
+                    if (type === 'union' || type === 'remate' || code === 'REMATE_WOOD' || /^E\d/.test(code)) return;
+                    addRoot(o);
+                });
+            };
+            founds.forEach(addBySpan);
+            if (!keepMesh.size) {
+                return { ok: false, why: 'no-meshes', ids: founds.map(function (f) { return f.id; }) };
+            }
+            const OP = 0.2;
+            grp.traverse(function (child) {
+                if (!child || !child.isMesh) return;
+                maStlDesing2FadeMesh(child, !keepMesh.has(child), OP);
+            });
+            const ids = founds.map(function (f) { return f.id; });
+            window.maStlDesing2AiSelectedArticleIds = ids.slice();
+            window.maStlDesing2AiSelectedArticleId = ids[0] || null;
+            return {
+                ok: true,
+                id: ids[0],
+                ids: ids,
+                count: ids.length,
+                missing: missing,
+                walls: founds.map(function (f) { return f.wall; }),
+                meshes: keepMesh.size,
+                articles: founds,
+            };
+        },
+        selectArticle: function (rawId) {
+            return this.selectArticles([rawId]);
+        },
+        /** Quita la selección de artículo (todos a opacidad normal). */
+        clearArticleSelection: function () {
+            const had = !!(window.maStlDesing2AiSelectedArticleId
+                || (window.maStlDesing2AiSelectedArticleIds && window.maStlDesing2AiSelectedArticleIds.length));
+            const grp = maStlDesing2Atk60SampleGroup;
+            if (grp) {
+                grp.traverse(function (child) {
+                    if (child && child.isMesh) maStlDesing2FadeMesh(child, false);
+                });
+            }
+            window.maStlDesing2AiSelectedArticleId = null;
+            window.maStlDesing2AiSelectedArticleIds = null;
+            return { ok: had || !!(grp && grp.children && grp.children.length), cleared: had };
+        },
+        /**
+         * Acceso al encofrado de un muro (previewWall / applyWall / _PanelReplace) para la IA del diseño.
+         * Misma API que el asistente del muro.
+         */
+        formworkForWall: function (wallKey) {
+            const key = wallKey != null ? String(wallKey) : '';
+            if (!key) return null;
+            const lines = maStlDesing2FindAxisLinesByWallKey(key);
+            let axisMm = null;
+            for (let i = 0; i < lines.length; i++) {
+                const ud = lines[i] && lines[i].userData && lines[i].userData.maStlUserPlanLine;
+                if (ud && ud.p1Mm && ud.p2Mm) { axisMm = { p1: ud.p1Mm, p2: ud.p2Mm }; break; }
+            }
+            const keys = [key];
+            for (let i = 0; i < lines.length; i++) {
+                const ud = lines[i] && lines[i].userData && lines[i].userData.maStlUserPlanLine;
+                if (!ud) continue;
+                [ud.id, ud._idObject, ud.wallDbId, ud.WallDbId, ud.wallId, ud.wallGroupId].forEach(function (k) {
+                    if (k != null && k !== '' && keys.indexOf(String(k)) < 0) keys.push(String(k));
+                });
+            }
+            return maStlWallAiFormworkAccess(keys, axisMm);
+        },
         /** Desplazar (herramienta Desplazar): dx/dz en mm. */
         moveWall: function (id, dx, dz) {
             const line = maStlWall2dToolFindLineByPlanId(id);
@@ -41336,6 +41577,20 @@ let maStlWallApplyAllHeightMm = 0;
             if (!line) return { ok: false, why: 'missing' };
             if (maStlUserFloorLineSelected) maStlClearUserFloorLineSelection();
             return { ok: !!maStlCommitUserFloorLinesAndStlMeshesDelete([line], []) };
+        },
+        /** Borrar todos los muros del plano (un solo Deshacer). */
+        deleteAllWalls: function () {
+            const walls = maStlDesignAiWalls();
+            if (!walls.length) return { ok: false, why: 'none', count: 0 };
+            const lines = [];
+            for (let i = 0; i < walls.length; i++) {
+                const line = walls[i].line || maStlWall2dToolFindLineByPlanId(walls[i].id);
+                if (line && lines.indexOf(line) < 0) lines.push(line);
+            }
+            if (!lines.length) return { ok: false, why: 'missing', count: 0 };
+            if (maStlUserFloorLineSelected) maStlClearUserFloorLineSelection();
+            const ok = !!maStlCommitUserFloorLinesAndStlMeshesDelete(lines, []);
+            return { ok: ok, count: walls.length };
         },
         /** Alargar (herramienta Alargar) hasta el primer muro que encuentra; end 'p1' | 'p2'. */
         extendWall: function (id, end) {
@@ -41493,6 +41748,86 @@ let maStlWallApplyAllHeightMm = 0;
         /** Muro seleccionado en verde en 3D (sólidos teñidos), para pruebas. */
         selectedTint3d: function () { return Array.from(maStlWall3dSelTintSnapshots.keys()).length; },
         hasFormwork: function () { return typeof window.maStlDesing2HasFormworkPanels === 'function' && !!window.maStlDesing2HasFormworkPanels(); },
+        /**
+         * Abre el panel «Recuento de materiales» del diseño (mismo que el botón de la barra).
+         * Requiere encofrado pintado; no hace toggle (si ya está abierto, recarga).
+         */
+        showMaterialCount: function () {
+            if (typeof window.maStlDesing2OpenMaterialCount === 'function') {
+                return window.maStlDesing2OpenMaterialCount({ reload: true });
+            }
+            const btn = document.getElementById('ma-stl-material-count');
+            if (!btn || btn.classList.contains('d-none') || btn.disabled) {
+                return { ok: false, why: 'no-formwork' };
+            }
+            try { btn.click(); } catch (_e) { return { ok: false, why: 'click' }; }
+            const panel = document.getElementById('desing2-material-count');
+            const opened = !!(panel && !panel.hidden && panel.classList.contains('is-open'));
+            return { ok: opened, opened: opened, why: opened ? undefined : 'closed' };
+        },
+        /**
+         * Guarda el diseño (mismo flujo que #ma-stl-save-viewer-state): muros, foto y vista.
+         * Sin confirmación. Promesa { ok, needDesign?, photoOk?, photoFailed?, viewFailed?, count? }.
+         */
+        saveDesign: function () {
+            const designId = maStlDesing2CurrentDesignId();
+            if (!designId) return Promise.resolve({ ok: false, why: 'need-design', needDesign: true });
+            if (typeof maStlDesing2SaveDesignWallsToServer !== 'function') {
+                return Promise.resolve({ ok: false, why: 'no-save' });
+            }
+            const saveStateBtn = document.getElementById('ma-stl-save-viewer-state');
+            let viewerState = null;
+            try { viewerState = maStlDesing2BuildViewerStateSnapshot(); } catch (_eVs) { viewerState = null; }
+            return maStlDesing2SaveDesignWallsToServer()
+                .then(function (wallsResult) {
+                    const afterView = function (viewResult) {
+                        const wr = wallsResult || {};
+                        if (wr.ok && saveStateBtn) {
+                            try { maStlDesing2FlashSaveViewFeedback(saveStateBtn); } catch (_eF) { /* ok */ }
+                        }
+                        if (wr.ok && wr.photoFailed && typeof maStlDesing2ShowSaveViewToast === 'function') {
+                            try {
+                                maStlDesing2ShowSaveViewToast(
+                                    wr.photoMessage || 'No se pudo guardar la foto del diseño',
+                                    true
+                                );
+                            } catch (_eT) { /* ok */ }
+                        } else if (wr.ok && wr.photoOk && saveStateBtn && typeof maStlDesing2ShowSaveViewToast === 'function') {
+                            try {
+                                maStlDesing2ShowSaveViewToast(
+                                    saveStateBtn.getAttribute('data-ma-stl-save-walls-photo-toast')
+                                        || 'Muros guardados. La foto se ha guardado en el servidor.'
+                                );
+                            } catch (_eT2) { /* ok */ }
+                        } else if (wr.ok && saveStateBtn && typeof maStlDesing2ShowSaveViewToast === 'function') {
+                            try {
+                                maStlDesing2ShowSaveViewToast(
+                                    saveStateBtn.getAttribute('data-ma-stl-save-walls-toast')
+                                        || saveStateBtn.getAttribute('data-ma-stl-save-view-toast')
+                                        || ''
+                                );
+                            } catch (_eT3) { /* ok */ }
+                        }
+                        return {
+                            ok: !!wr.ok,
+                            needDesign: !!wr.needDesign,
+                            why: wr.ok ? undefined : (wr.needDesign ? 'need-design' : 'fail'),
+                            count: wr.count,
+                            photoOk: !!wr.photoOk,
+                            photoFailed: !!wr.photoFailed,
+                            photoMessage: wr.photoMessage || '',
+                            viewFailed: !!(viewResult && viewResult.failed),
+                            viewMessage: (viewResult && viewResult.message) || '',
+                        };
+                    };
+                    if (typeof maStlDesing2SaveCurrentViewerState !== 'function') {
+                        return afterView(null);
+                    }
+                    return maStlDesing2SaveCurrentViewerState(viewerState).then(afterView, function () {
+                        return afterView({ failed: true });
+                    });
+                });
+        },
         /** Cierra el asistente del muro si está en modo compacto (un solo asistente a la derecha). */
         closeWallAi: function () {
             let closed = false;
@@ -41508,6 +41843,220 @@ let maStlWallApplyAllHeightMm = 0;
                 if (inst) { inst.hide(); closed = true; }
             }
             return closed;
+        },
+        /** Cierra el popup «Modificar muro» si está visible. */
+        closeWallForm: function () {
+            const st = maStlWallInspectFormState;
+            const wasOpen = !!(st && st.root && st.root.style.display !== 'none');
+            if (wasOpen) maStlWallInspectClosePopup();
+            return { ok: wasOpen, closed: wasOpen };
+        },
+        /**
+         * Abre el formulario (si hace falta) y muestra la pestaña `tab`
+         * ('muro'|'tapes'|'props'|'dim'|'ai').
+         */
+        showWallFormTab: function (tab, wallOrId) {
+            const st = maStlWallInspectFormState;
+            const open = !!(st && st.root && st.root.style.display !== 'none');
+            let wall = wallOrId && typeof wallOrId === 'object' && wallOrId.id != null
+                ? wallOrId
+                : (wallOrId != null ? maStlDesignAiFindWall(wallOrId) : null);
+            if (!wall) wall = maStlDesignAiSelectedWall();
+            if (!open) {
+                if (!wall) return { ok: false, why: 'no-wall' };
+                const opened = this.openWallForm(wall);
+                if (!opened || !opened.ok) return { ok: false, why: 'open' };
+                wall = opened.wall || wall;
+            }
+            if (!maStlWallFormApi || typeof maStlWallFormApi.showTab !== 'function') {
+                return { ok: false, why: 'api' };
+            }
+            const which = String(tab || 'muro').toLowerCase();
+            const allowed = { muro: 1, tapes: 1, props: 1, dim: 1, ai: 1 };
+            maStlWallFormApi.showTab(allowed[which] ? which : 'muro');
+            return { ok: true, tab: which, wall: wall || maStlDesignAiSelectedWall() };
+        },
+        /**
+         * Activa/desactiva ménsula, rigidizador o puntal en el muro (sin forzar modo 2D).
+         * Si hay encofrado, lo recalcula en el modo actual para ver el cambio al momento.
+         * keyOrKeys: una clave o varias (ambas caras). bracketIn|bracketOut|stiffIn|…|propOutInf
+         */
+        setWallFormOption: function (keyOrKeys, on, wallOrId) {
+            const flagByKey = {
+                bracketIn: '_CHeckBracketInside',
+                bracketOut: '_CHeckBracketOutside',
+                stiffIn: '_CHeckRijiInside',
+                stiffOut: '_CHeckRijiOutside',
+                propIn: '_CHeckPropInside',
+                propOut: '_CHeckPropOutside',
+                propInInf: '_CHeckPropInsideInf',
+                propOutInf: '_CHeckPropOutsideInf',
+            };
+            const fieldByKey = {
+                bracketIn: 'bracketInCheckbox',
+                bracketOut: 'bracketOutCheckbox',
+                stiffIn: 'stiffInCheckbox',
+                stiffOut: 'stiffOutCheckbox',
+                propIn: 'propInCheckbox',
+                propOut: 'propOutCheckbox',
+                propInInf: 'propInInfCheckbox',
+                propOutInf: 'propOutInfCheckbox',
+            };
+            const keys = (Array.isArray(keyOrKeys) ? keyOrKeys : [keyOrKeys])
+                .map(function (x) { return String(x || ''); })
+                .filter(function (k) { return !!flagByKey[k]; });
+            if (!keys.length) return { ok: false, why: 'key' };
+
+            let wall = wallOrId && typeof wallOrId === 'object' && wallOrId.id != null
+                ? wallOrId
+                : (wallOrId != null ? maStlDesignAiFindWall(wallOrId) : null);
+            if (!wall) wall = maStlDesignAiSelectedWall();
+            if (!wall) return { ok: false, why: 'no-wall' };
+
+            let line = wall.line || null;
+            if (!line) line = maStlWall2dToolFindLineByPlanId(wall.id);
+            if (!line && wall.id != null && maStlUserLinesGroup) {
+                const ch = maStlUserLinesGroup.children;
+                for (let i = 0; i < ch.length; i++) {
+                    const ln = ch[i];
+                    if (!maStlIsUserFloorPlanLineObject(ln)) continue;
+                    const u = ln.userData && ln.userData.maStlUserPlanLine;
+                    if (u && u.wallRole === 'axis' && String(u.id) === String(wall.id)) {
+                        line = ln;
+                        break;
+                    }
+                }
+            }
+            const ud = line && line.userData ? line.userData.maStlUserPlanLine : null;
+            if (!ud) return { ok: false, why: 'missing' };
+
+            const targets = maStlWallInspectCollectTargetLines(line, ud, false);
+            if (!targets.length) targets.push(line);
+            const want = !!on;
+            for (let ti = 0; ti < targets.length; ti++) {
+                const ln = targets[ti];
+                const u = ln && ln.userData ? ln.userData.maStlUserPlanLine : null;
+                if (!u) continue;
+                if (u.p1Mm && u.p2Mm) maStlWallLineEnsureAttrs(u);
+                for (let ki = 0; ki < keys.length; ki++) {
+                    u[flagByKey[keys[ki]]] = want;
+                }
+            }
+
+            /* Si el formulario de ese muro está abierto, sincroniza las casillas (sin cambiar de pestaña ni modo). */
+            const st = maStlWallInspectFormState;
+            const open = !!(st && st.root && st.root.style.display !== 'none');
+            if (open && st.selectedUd && String(st.selectedUd.id) === String(ud.id)) {
+                for (let fi = 0; fi < keys.length; fi++) {
+                    const field = fieldByKey[keys[fi]];
+                    if (field && st[field]) st[field].checked = want;
+                }
+            }
+
+            maStlSaveWallConnectionsNow({ force: true, reason: 'design-ai-wall-form-option' });
+
+            const hadFormwork = typeof window.maStlDesing2HasFormworkPanels === 'function'
+                && window.maStlDesing2HasFormworkPanels();
+            if (!hadFormwork) {
+                return { ok: true, keys: keys, key: keys[0], on: want, wall: wall, reformed: false };
+            }
+
+            /* Reencofrar sin pasar a líneas: el modelo sigue en wall3d / encofrado. */
+            if (typeof window.maStlDesing2ClearAtk60Visuals === 'function') {
+                window.maStlDesing2ClearAtk60Visuals();
+            }
+            const formBtn = document.getElementById('ma-stl-mode-formwork');
+            if (!formBtn || formBtn.disabled) {
+                return { ok: true, keys: keys, key: keys[0], on: want, wall: wall, reformed: false };
+            }
+            return new Promise(function (resolve) {
+                let done = false;
+                let quiet = 0;
+                let timer = null;
+                const finish = function (reformed) {
+                    if (done) return;
+                    done = true;
+                    document.removeEventListener('desing2-formwork-settled', onSettled);
+                    if (timer) window.clearInterval(timer);
+                    resolve({ ok: true, keys: keys, key: keys[0], on: want, wall: wall, reformed: !!reformed });
+                };
+                const onSettled = function (ev) {
+                    const det = ev && ev.detail ? ev.detail : {};
+                    finish(det.ok !== false);
+                };
+                document.addEventListener('desing2-formwork-settled', onSettled);
+                try { formBtn.click(); } catch (_eFw) {
+                    finish(false);
+                    return;
+                }
+                /* Fase / cancelación: si no arranca, no dejar la promesa colgada. */
+                timer = window.setInterval(function () {
+                    const overlay = document.getElementById('ma-stl-formwork-render-overlay');
+                    const working = formBtn.disabled
+                        || !!document.querySelector('.modal.show')
+                        || !!(overlay && !overlay.classList.contains('d-none'));
+                    quiet = working ? 0 : quiet + 1;
+                    if (quiet >= 4) finish(false);
+                }, 1000);
+            });
+        },
+        /**
+         * Abre el popup «Modificar muro» con todas las pestañas (igual que el doble clic en Muro 3D).
+         * Acepta el id del eje o un objeto muro del puente (`{ id, line }`).
+         */
+        openWallForm: function (idOrWall) {
+            const planId = idOrWall && typeof idOrWall === 'object' && idOrWall.id != null
+                ? idOrWall.id
+                : idOrWall;
+            let line = idOrWall && typeof idOrWall === 'object' && idOrWall.line
+                ? idOrWall.line
+                : null;
+            if (!line) line = maStlWall2dToolFindLineByPlanId(planId);
+            /* ud.id a veces es number y a veces string: la igualdad estricta falla. */
+            if (!line && planId != null && maStlUserLinesGroup) {
+                const ch = maStlUserLinesGroup.children;
+                for (let i = 0; i < ch.length; i++) {
+                    const ln = ch[i];
+                    if (!maStlIsUserFloorPlanLineObject(ln)) continue;
+                    const u = ln.userData && ln.userData.maStlUserPlanLine;
+                    if (u && u.wallRole === 'axis' && String(u.id) === String(planId)) {
+                        line = ln;
+                        break;
+                    }
+                }
+            }
+            if (!line) return { ok: false, why: 'missing' };
+            const ud = line.userData && line.userData.maStlUserPlanLine;
+            if (!ud) return { ok: false, why: 'missing' };
+            if (maStlWallFormApi && maStlWallFormApi.isAiCompact && maStlWallFormApi.isAiCompact()) {
+                try { maStlWallFormApi.exitAiCompact(false); } catch (_eExitAi) { /* sigue abriendo */ }
+            }
+            const mode = maStlDesing2ModelMode === 'wall3d' ? 'wall3d' : (maStlDesing2ModelMode || 'lines');
+            const opened = maStlWallInspectOpenPopup({
+                ud: ud,
+                axisLine: line,
+                mode: mode,
+            }, 40, 80);
+            const root = maStlWallInspectFormState.root;
+            if (root) {
+                /* Fuerza formulario completo visible (por encima del panel IA del diseño). */
+                if (maStlWallFormApi && maStlWallFormApi.isAiCompact && maStlWallFormApi.isAiCompact()) {
+                    try { maStlWallFormApi.exitAiCompact(false); } catch (_e2) { /* */ }
+                }
+                root.style.display = 'block';
+                root.style.zIndex = '2147483300';
+                root.removeAttribute('data-ma-stl-wall-ai-compact');
+                if (maStlWallFormApi && typeof maStlWallFormApi.showTab === 'function') {
+                    try { maStlWallFormApi.showTab('muro'); } catch (_eTab) { /* */ }
+                }
+            }
+            const ok = !!(opened && root && root.style.display !== 'none');
+            if (ok) {
+                const faces = maStlWall2dToolFindFaceLinesForCenterId(ud.id);
+                const sel = faces.length ? faces[0] : line;
+                try { maStlSelectUserFloorLine(sel); } catch (_eSel) { /* sin selección */ }
+            }
+            return { ok: ok, wall: maStlDesignAiFindWall(ud.id) || maStlDesignAiAxisInfo(line) };
         },
         toast: function (msg) { maStlDesing2ShowSaveViewToast(msg); },
     };
@@ -41771,8 +42320,9 @@ let maStlWallApplyAllHeightMm = 0;
         }
     }
 
-    function maStlCaptureDesignPngDataUrl() {
+    function maStlCaptureDesignPngDataUrl(maxLongOpt, camOverride) {
         if (!renderer) return '';
+        var maxLong = maxLongOpt > 0 ? maxLongOpt : 1280;
         var canvas = renderer.domElement;
         var prevSize = new THREE.Vector2();
         renderer.getSize(prevSize);
@@ -41785,12 +42335,13 @@ let maStlWallApplyAllHeightMm = 0;
         if (!(cssW > 0) || !(cssH > 0)) return '';
         if (renderer.shadowMap) renderer.shadowMap.enabled = false;
         if (keyLight) keyLight.castShadow = false;
-        maStlCaptureDesignPngFitBuffer(canvas, cssW, cssH, prevRatio, 1280);
-        if (Math.max(canvas.width || 0, canvas.height || 0) > 1280) {
+        // El plano de montaje pide más resolución: deja subir el ratio por encima del de pantalla.
+        maStlCaptureDesignPngFitBuffer(canvas, cssW, cssH, maxLongOpt > 0 ? Math.max(prevRatio, maxLong / Math.max(cssW, cssH)) : prevRatio, maxLong);
+        if (!(maxLongOpt > 0) && Math.max(canvas.width || 0, canvas.height || 0) > 1280) {
             maStlCaptureDesignPngFitBuffer(canvas, cssW, cssH, prevRatio, 960);
         }
         try {
-            return maStlCaptureDesignPngFromBuffer();
+            return maStlCaptureDesignPngFromBuffer(maxLongOpt > 0 ? maxLong : 0, camOverride);
         } finally {
             if (keyLight) keyLight.castShadow = prevCast;
             if (renderer.shadowMap) renderer.shadowMap.enabled = prevShadow;
@@ -41814,9 +42365,9 @@ let maStlWallApplyAllHeightMm = 0;
         return small;
     }
 
-    function maStlCaptureDesignPngFromBuffer() {
+    function maStlCaptureDesignPngFromBuffer(keepLong, camOverride) {
         if (!renderer) return '';
-        var camMain = activeCamera();
+        var camMain = camOverride || activeCamera();
         if (controls && !maStlIsRulerAnchorPickModeActive()) controls.update();
         maStlCameraHeadLight.position.copy(camMain.position);
         maStlCameraHeadLight.visible = maStlDesing2ModelMode === 'wall3d';
@@ -41846,9 +42397,44 @@ let maStlWallApplyAllHeightMm = 0;
             imageData.data.set(pixels.subarray(src, src + rowBytes), y * rowBytes);
         }
         ctx2.putImageData(imageData, 0, 0);
-        var encoded = Math.max(w, h) > 1280 ? maStlDownscaleCanvasToLongSide(out, 960) : out;
+        var encoded = keepLong > 0 ? out : (Math.max(w, h) > 1280 ? maStlDownscaleCanvasToLongSide(out, 960) : out);
         return encoded.toDataURL('image/png');
     }
+
+    /** Plano de montaje: foto de la vista 3D actual a `maxLong` px de lado largo (por defecto 2400). */
+    window.maStlDesing2CaptureViewPng = function (maxLong) {
+        return maStlCaptureDesignPngDataUrl(maxLong > 0 ? maxLong : 2400);
+    };
+
+    /**
+     * Plano de montaje, captura a escala: misma posición y dirección que la cámara, pero ortogonal, con el alto
+     * de imagen que ve la perspectiva en el punto al que mira (controls.target). Escena en mm.
+     * Devuelve { dataUrl, mmPerCssPx } (mm reales por px de pantalla del lienzo) o null.
+     */
+    window.maStlDesing2CaptureViewScaledPng = function (maxLong) {
+        if (!renderer) return null;
+        var cam = activeCamera();
+        var cssH = renderer.domElement.clientHeight;
+        var cssW = renderer.domElement.clientWidth;
+        if (!(cssH > 0) || !(cssW > 0)) return null;
+        var halfY;
+        if (cam.isPerspectiveCamera) {
+            var tgt = controls && controls.target ? controls.target : new THREE.Vector3();
+            var dist = cam.position.distanceTo(tgt);
+            if (!(dist > 0)) return null;
+            halfY = dist * Math.tan((cam.fov * Math.PI / 180) / 2) / (cam.zoom || 1);
+        } else {
+            halfY = (cam.top - cam.bottom) / 2 / (cam.zoom || 1);
+        }
+        var aspect = cssW / cssH;
+        var ortho = new THREE.OrthographicCamera(-halfY * aspect, halfY * aspect, halfY, -halfY, 1, Math.max(cam.far || 0, 1e6));
+        ortho.position.copy(cam.position);
+        ortho.quaternion.copy(cam.quaternion);
+        ortho.updateProjectionMatrix();
+        ortho.updateMatrixWorld(true);
+        var dataUrl = maStlCaptureDesignPngDataUrl(maxLong > 0 ? maxLong : 2400, ortho);
+        return dataUrl ? { dataUrl: dataUrl, mmPerCssPx: (2 * halfY) / cssH } : null;
+    };
 
     function maStlDownloadDesignScreenshot() {
         var dataUrl = maStlCaptureDesignPngDataUrl();
@@ -42261,17 +42847,14 @@ let maStlWallApplyAllHeightMm = 0;
     function maStlDesing2SaveViewerStateToCookie(state) {
         if (!maStlDesingV2Viewer || maStlDesing2RestoringViewerState) return false;
         try {
+            /* Una sola cookie global (docs/visor-funciones). No escribir por diseño. */
+            maStlDesing2PruneLegacyViewerCookies();
             const json = JSON.stringify(state || maStlDesing2BuildViewerStateSnapshot());
-            const perDesign = maStlDesing2PerDesignViewerCookieName();
-            const perDesignOk = perDesign
-                ? maStlWriteCookie(perDesign, json, MA_STL_DESING2_VIEWER_COOKIE_MAX_AGE_SEC)
-                : false;
-            const globalOk = maStlWriteCookie(
+            return maStlWriteCookie(
                 MA_STL_DESING2_VIEWER_COOKIE_GLOBAL,
                 json,
                 MA_STL_DESING2_VIEWER_COOKIE_MAX_AGE_SEC
             );
-            return perDesignOk || globalOk;
         } catch (_e) {
             return false;
         }

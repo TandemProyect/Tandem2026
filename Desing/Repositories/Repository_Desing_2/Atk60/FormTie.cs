@@ -6,9 +6,10 @@ using System.Collections.Generic;
 namespace Desing.Repositories.Repository_Desing_2.Atk60
 {
     /// <summary>
-    /// Tirante completo: placa y barra Dywidag.
+    /// Tirante completo: placa, tuerca y barra Dywidag.
     /// La placa va en el agujero, a 120 mm de la cara. La barra cruza por el centro del muro.
-    /// En cada franja tumbada el tirante va en el borde alto, a los dos lados.
+    /// El panel tumbado del que nace el encofrado lleva el tirante en el canto de abajo,
+    /// con la placa de ala y la tuerca. El agujero de arriba de ese 1,20 no existe.
     /// </summary>
     internal static class FormTie
     {
@@ -100,22 +101,47 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             {
                 if (IsTumbado(piece))
                 {
-                    // El agujero alto es el mismo canto que en vertical: 43,7 mm
-                    // bajo el borde superior de esta franja, no el de la de abajo.
+                    var below = Touching(layout.Pieces, piece, true);
+                    var above = Touching(layout.Pieces, piece, false);
+                    var belowTumbado = below != null && IsTumbado(below);
+                    var aboveTumbado = above != null && IsTumbado(above);
+                    var belowVertical = below != null && !IsTumbado(below);
                     var topHole = piece.PieceHeightMm - HoleInsetMm;
-                    if (topHole < 1d)
+                    var rows = new List<double>();
+                    var wing = false;
+                    if (belowTumbado)
+                    {
+                        // Junta con el tumbado de abajo: un tirante en el canto bajo.
+                        rows.Add(HoleInsetMm);
+                    }
+                    else if (aboveTumbado && !belowVertical && piece.UpOffsetMm >= 1d)
                     {
                         continue;
                     }
+                    else
+                    {
+                        // El que nace en el suelo: canto de abajo, con placa de ala y tuerca.
+                        rows.Add(HoleInsetMm);
+                        wing = piece.UpOffsetMm < 1d;
+                    }
 
-                    var alongInset = TumbadoAlongInsetMm(piece.PieceWidthMm);
+                    // Los dos de arriba, en el canto alto junto a los postes.
+                    // A 350 mm el 1,20 no tiene agujero.
+                    if (above == null && topHole > HoleInsetMm + 1d)
+                    {
+                        rows.Add(topHole);
+                    }
+
+                    var alongInset = piece.PieceWidthMm < 2000
+                        ? HoleInsetMm
+                        : TumbadoAlongInsetMm(piece.PieceWidthMm);
                     var pieceTop = piece.UpOffsetMm + piece.PieceHeightMm;
                     var heightLimit = wallHeightMm > pieceTop ? wallHeightMm : pieceTop;
                     PlaceRow(
                         outElements, anchor, idWall, moduleBaseAlongMm + piece.AlongOffsetMm,
                         piece.UpOffsetMm, new[] { alongInset, piece.PieceWidthMm - alongInset },
-                        new[] { topHole },
-                        false, yawRad, ux, uz, faceSign,
+                        rows.ToArray(),
+                        wing, yawRad, ux, uz, faceSign,
                         heightLimit, wallThicknessMm, wallLengthMm, piece.PieceWidthMm, tiesBeyondWall, trimStartTie, trimEndTie, trimStartJointMm, trimEndJointMm);
                     continue;
                 }
@@ -143,18 +169,10 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                     alongs.Add(piece.PieceWidthMm - HoleInsetMm);
                 }
 
-                // Panel apilado de módulo estrecho (muro curvo: 2,70 + 1,20 para 3,00): asoma por encima
-                // del muro y sus tirantes (350 / 850 del 1,20) quedaban por encima de la altura y se
-                // perdían. Como en la franja tumbada, el límite es el borde alto del panel.
-                var verticalLimit = wallHeightMm;
-                if (stackedPanelTies)
-                {
-                    var verticalTop = piece.UpOffsetMm + piece.PieceHeightMm;
-                    if (verticalTop > verticalLimit)
-                    {
-                        verticalLimit = verticalTop;
-                    }
-                }
+                // Panel de pie más alto que el hormigón (muro 0,60 con panel 1,20; o apilado
+                // curvo): tirantes 350/850 al borde del panel. Capar a wallHeightMm borraba el 850.
+                var verticalTop = piece.UpOffsetMm + piece.PieceHeightMm;
+                var verticalLimit = wallHeightMm > verticalTop ? wallHeightMm : verticalTop;
 
                 PlaceRow(
                     outElements, anchor, idWall, moduleBaseAlongMm + piece.AlongOffsetMm,
@@ -366,6 +384,34 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
         {
             return piece != null
                 && string.Equals(piece.Orientation, "Tumbado", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static Modulo270PieceLayout Touching(
+            IList<Modulo270PieceLayout> pieces,
+            Modulo270PieceLayout piece,
+            bool below)
+        {
+            var boundary = below
+                ? piece.UpOffsetMm
+                : piece.UpOffsetMm + piece.PieceHeightMm;
+            for (var i = 0; i < pieces.Count; i++)
+            {
+                var other = pieces[i];
+                if (other == null || ReferenceEquals(other, piece))
+                {
+                    continue;
+                }
+
+                var otherEdge = below
+                    ? other.UpOffsetMm + other.PieceHeightMm
+                    : other.UpOffsetMm;
+                if (Math.Abs(otherEdge - boundary) < 25d)
+                {
+                    return other;
+                }
+            }
+
+            return null;
         }
 
         private static List<double> WallJointTieHeights(double wallHeightMm)

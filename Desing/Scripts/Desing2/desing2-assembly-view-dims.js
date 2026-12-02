@@ -167,11 +167,19 @@ export function buildAssemblyDims(THREE, chains, box) {
     const rightX = Math.max(length, Number(box.rightX) || 0);
     const chainY = topY + 2.2 * t;
     const totalY = chainY + 2.2 * t;
+    const totalRowY = chains.horizontal && chains.horizontal.length ? totalY : chainY;
     horizontalRow(chains.horizontal || [], chainY, topY);
-    horizontalRow(chains.total ? [chains.total] : [], chains.horizontal && chains.horizontal.length ? totalY : chainY, topY);
+    horizontalRow(chains.total ? [chains.total] : [], totalRowY, topY);
     const vChainX = leftX - 2.2 * t;
     verticalRow(chains.vertical || [], vChainX, leftX);
     if (chains.verticalTotal) verticalRow([chains.verticalTotal], vChainX - 2.2 * t, leftX);
+
+    const viewName = box && box.title ? String(box.title).trim() : '';
+    if (viewName) {
+        const nameMesh = textMesh(THREE, viewName, t * 1.7);
+        nameMesh.position.set(length / 2, totalRowY + 2.6 * t, z);
+        group.add(nameMesh);
+    }
 
     if (pts.length) {
         const geometry = new THREE.BufferGeometry();
@@ -195,70 +203,4 @@ export function buildAssemblyDims(THREE, chains, box) {
     ground.userData.assemblyGround = true;
     group.add(ground);
     return group;
-}
-
-/** Ángulo de texto legible (nunca boca abajo) para una dirección (ux, uy). */
-export function readableAngle(ux, uy) {
-    let a = Math.atan2(uy, ux);
-    if (a > Math.PI / 2 + 1e-9) a -= Math.PI;
-    if (a <= -Math.PI / 2 + 1e-9) a += Math.PI;
-    return a;
-}
-
-/**
- * Cotas alineadas en planta (plano XY, Z hacia quien mira).
- * @param {Array<{ax:number, ay:number, ux:number, uy:number, nx:number, ny:number, offset:number, stops:number[], labels:string[]}>} rows
- *   Cada fila: origen a, dirección u y normal n (unitarias), distancia de la línea de cota y puntos a lo largo de u.
- * @param {number} t tamaño del texto (mm). @param {number} z altura del dibujo.
- */
-export function buildPlanDims(THREE, rows, t, z) {
-    const group = new THREE.Group();
-    group.name = 'assemblyPlanDims';
-    const pts = [];
-    function seg(x1, y1, x2, y2) { pts.push(x1, y1, z, x2, y2, z); }
-    for (let r = 0; r < (rows || []).length; r++) {
-        const row = rows[r];
-        const stops = row.stops || [];
-        if (stops.length < 2) continue;
-        const off = row.offset;
-        function at(s, d) { return { x: row.ax + row.ux * s + row.nx * d, y: row.ay + row.uy * s + row.ny * d }; }
-        const first = at(stops[0], off);
-        const last = at(stops[stops.length - 1], off);
-        seg(first.x, first.y, last.x, last.y);
-        for (let i = 0; i < stops.length; i++) {
-            const from = at(stops[i], 0.3 * t);
-            const to = at(stops[i], off + 0.4 * t);
-            seg(from.x, from.y, to.x, to.y);
-            const c = at(stops[i], off);
-            const tx = (row.ux + row.nx) * 0.35 * t;
-            const ty = (row.uy + row.ny) * 0.35 * t;
-            seg(c.x - tx, c.y - ty, c.x + tx, c.y + ty);
-        }
-        const angle = readableAngle(row.ux, row.uy);
-        for (let i = 0; i + 1 < stops.length; i++) {
-            const label = (row.labels || [])[i];
-            if (!label) continue;
-            const mesh = textMesh(THREE, label, t);
-            const p = at((stops[i] + stops[i + 1]) / 2, off + 0.75 * t);
-            mesh.position.set(p.x, p.y, z);
-            mesh.rotation.z = angle;
-            group.add(mesh);
-        }
-    }
-    if (pts.length) {
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-        const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: DIM_HEX, transparent: true, depthTest: false }));
-        lines.renderOrder = 20;
-        group.add(lines);
-    }
-    return group;
-}
-
-/** Etiqueta F-n en planta, del color de la cara. */
-export function planFaceLabel(THREE, text, colorHex, t, x, y, z) {
-    const css = '#' + ('000000' + ((Number(colorHex) >>> 0) & 0xffffff).toString(16)).slice(-6);
-    const mesh = textMesh(THREE, text, t * 1.2, css, '#ffffff');
-    mesh.position.set(x, y, z);
-    return mesh;
 }

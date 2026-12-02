@@ -2429,8 +2429,8 @@ html.tandem-intranet-chrome body.desing2-stl-fullpage .layout-content-navbar .co
     top: 0.75rem;
     right: 0.75rem;
     z-index: 41;
-    width: 300px;
-    height: 320px;
+    width: 440px;
+    height: 380px;
     max-width: calc(100% - 1.5rem);
     display: flex;
     flex-direction: column;
@@ -2494,12 +2494,13 @@ html.tandem-intranet-chrome body.desing2-stl-fullpage .layout-content-navbar .co
 
 .desing2-article-stl .plugin-blocks__tools {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 4px;
     margin: 0;
     padding: 6px 8px 0;
     border-bottom: 0;
+    overflow: visible;
 }
 
 /* Fondos blancos fijos para los menús de herramientas del visor STL (también en modo oscuro). */
@@ -2706,6 +2707,25 @@ html.tandem-intranet-chrome body.desing2-stl-fullpage .layout-content-navbar .co
 }
 
 .desing2-article-stl .plugin-blocks__clip-x input { width: 100%; }
+
+.desing2-article-stl__busy {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    background: rgba(255, 255, 255, 0.82);
+    color: #1e3a5f;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.desing2-article-stl__busy[hidden] {
+    display: none !important;
+}
 
 .desing2-article-stl__status {
     flex: 0 0 auto;

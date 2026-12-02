@@ -442,12 +442,14 @@ namespace Desing.Repositories.RepositoryDesing2
             depth = (x - P1X) * NX + (z - P1Z) * NZ;
         }
 
-        public const double AlongToleranceMm = 400d;
+        public const double AlongToleranceMm = 1100d;
         public const double MaxFrontMm = 4000d;
 
         /// <summary>
-        /// La pieza está sobre esta cara: a lo largo dentro de la cara (± 400 mm) y en profundidad entre
-        /// la otra cara del muro y 4 m por delante (puntales). Fuera = encofrado de muros que ya no existen.
+        /// La pieza está sobre esta cara: a lo largo dentro de la cara (± 1100 mm) y en profundidad entre
+        /// la otra cara del muro y 4 m por delante (puntales). El panel de esquina (módulo de fuera)
+        /// arranca antes del eje, hasta un módulo de 1200: con ± 400 se quedaba fuera de F-n Exterior.
+        /// Fuera de este margen = encofrado de muros que ya no existen.
         /// </summary>
         public bool Holds(double x, double z, double thicknessMm, out double depth)
         {

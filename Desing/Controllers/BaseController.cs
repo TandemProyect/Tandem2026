@@ -385,6 +385,87 @@ namespace Desing.Controllers
             }
         }
 
+        /// <summary>
+        /// Quita la plantilla (y la default) de HttpRuntime.Cache para que el siguiente
+        /// request relea logo/colores desde BD. Sin esto, un Edit deja el logo viejo ~15 min.
+        /// </summary>
+        protected void InvalidatePlantillaCache(long? plantillaId = null)
+        {
+            try
+            {
+                if (plantillaId.HasValue && plantillaId.Value > 0)
+                    HttpRuntime.Cache.Remove(PlantillaCacheKeyPrefix + plantillaId.Value);
+                HttpRuntime.Cache.Remove(PlantillaDefaultCacheKey);
+            }
+            catch
+            {
+            }
+        }
+
+        /// <summary>
+        /// Invalida el chrome de todos los empleados de una empresa (p. ej. al cambiar LinPlantilla).
+        /// </summary>
+        protected void InvalidateChromeForCompany(long companyId)
+        {
+            if (companyId <= 0) return;
+            try
+            {
+                var userIds = db.TSql_Employee
+                    .AsNoTracking()
+                    .Where(e => e.LinCompany == companyId && !e.AttIsDeleted)
+                    .Select(e => e.LinAspNetUsert)
+                    .Distinct()
+                    .ToList();
+                foreach (var uid in userIds)
+                    InvalidateUserChromeCache(uid);
+            }
+            catch
+            {
+            }
+        }
+
+        /// <summary>
+        /// Invalida el chrome de empleados cuyas empresas usan la plantilla indicada.
+        /// </summary>
+        protected void InvalidateChromeForPlantilla(long plantillaId)
+        {
+            if (plantillaId <= 0) return;
+            try
+            {
+                var companyIds = db.TSql_Company
+                    .AsNoTracking()
+                    .Where(c => !c.BitIsDeleted && c.LinPlantilla == plantillaId)
+                    .Select(c => c.SysObjectID)
+                    .ToList();
+                foreach (var companyId in companyIds)
+                    InvalidateChromeForCompany(companyId);
+            }
+            catch
+            {
+            }
+        }
+
+        /// <summary>
+        /// Tras Create/Edit/Delete de plantilla: limpia caches y reescribe cookies del navegador actual.
+        /// </summary>
+        protected void RefreshPlantillaAfterMutation(long plantillaId)
+        {
+            InvalidatePlantillaCache(plantillaId);
+            InvalidateChromeForPlantilla(plantillaId);
+            try
+            {
+                if (User != null && User.Identity != null && User.Identity.IsAuthenticated)
+                {
+                    var uid = User.Identity.GetUserId();
+                    InvalidateUserChromeCache(uid);
+                    WritePlantillaChromeFromUser(uid);
+                }
+            }
+            catch
+            {
+            }
+        }
+
         private static void TraceStartupTiming(string label, long elapsedMs)
         {
             if (!string.Equals(ConfigurationManager.AppSettings["TandemStartupTiming"], "true", StringComparison.OrdinalIgnoreCase))
@@ -472,6 +553,38 @@ namespace Desing.Controllers
             ViewBag.PlantillaLinkColor = string.IsNullOrWhiteSpace(plantilla.LinkColor)
                 ? ""
                 : plantilla.LinkColor.Trim();
+
+            // Si cookies de marca van atrasadas respecto a la plantilla resuelta (p. ej. tras Edit),
+            // las reescribimos para Login/Account y siguientes requests sin BD.
+            try { SyncPlantillaBrandCookiesIfStale(plantilla); }
+            catch { }
+        }
+
+        private void SyncPlantillaBrandCookiesIfStale(PlantillaViewData row)
+        {
+            if (row == null) return;
+
+            var expectedLogo = row.IsDefault || !IsSafeBrandPath(row.Logo)
+                ? PluginCadDeviceHelper.DefaultWordmarkVirtualPath
+                : row.Logo.Trim();
+            var expectedColor = NormalizeHexCookie(row.Color, MaterioDefaultColor);
+            var currentId = ReadCookieValue(PlantillaCookieName);
+            var currentLogo = ReadCookieValue(PlantillaLogoCookieName);
+            var currentColor = ReadCookieValue(PlantillaColorCookieName);
+
+            var idOk = string.Equals(currentId, row.Id.ToString(), StringComparison.Ordinal);
+            var logoOk = string.Equals(currentLogo, expectedLogo, StringComparison.OrdinalIgnoreCase);
+            var colorOk = string.Equals(currentColor, expectedColor, StringComparison.OrdinalIgnoreCase);
+            if (idOk && logoOk && colorOk) return;
+
+            var cookie = new HttpCookie(PlantillaCookieName, row.Id.ToString())
+            {
+                Expires = DateTime.UtcNow.AddYears(1),
+                HttpOnly = true,
+                Path = "/"
+            };
+            Response.Cookies.Set(cookie);
+            WritePlantillaBrandCookies(row);
         }
 
         private void WritePlantillaBrandCookies(PlantillaViewData row)

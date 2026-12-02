@@ -31,7 +31,7 @@ Icono **Plano de montaje** (`ri-draft-line`) en la barra flotante de modos del v
 2. Pone `NumberFaceId` a las piezas de la última tanda (`QueryLatestActive`) que no tienen una cara válida.
 3. Pasa a borrado lógico las vistas anteriores del diseño y crea una vista por cara con sus piezas.
 
-El icono **solo se ve con Encofrar o Colores activos** (los materiales están en pantalla). Al pulsarlo: 1) si los muros de pantalla tienen cambios sin guardar, los guarda; 2) si el recuento falta o es anterior a los muros (`MaterialCountState`), guarda el encofrado de pantalla (como Guardar del recuento); 3) genera (forzado si guardó algo).
+El icono **solo se ve con Encofrar o Colores activos** (los materiales están en pantalla). Al terminar de pintar, cada pieza guarda su F-n (`maStlAssemblyFaceId`) y queda una lista en el visor (`desing2AssemblyNoteScene`). El clic lee esa lista y abre las vistas al momento: no guarda el recuento ni llama a `GenerateAssemblyViews`. El POST del servidor sigue existiendo para el plano guardado, pero el visor ya no lo espera.
 
 Si las vistas guardadas son posteriores al último cambio de los muros y de las piezas del diseño (altas, cambios y borrados, ± 0,5 s), no se regeneran: `DesignAssemblyViewRepository.LoadCurrent` las devuelve (`reused = true`, aviso «Sin cambios en el diseño»). Si algo cambió, `Generate` **borra de verdad** (DELETE, solo este diseño; lo pidió Juan) las vistas y sus piezas, recalcula la cara de todas las piezas sin fiarse del `NumberFaceId` guardado (lo reescribe, o lo pone a NULL si la pieza ya no está sobre ningún muro) y crea las vistas nuevas.
 
@@ -41,19 +41,44 @@ Tras generar sale el panel flotante **Vistas del plano de montaje** (`#desing2As
 
 1. `GET Desing_2/AssemblyView?designId=N&faceId=F` devuelve la cara (P1/P2, base, largo, alto, `UX/UZ`, `NX/NZ`) y sus piezas con posición, giros, `LocalX/LocalY/Depth` y STL (`DesignWallArticleRepository.ResolveStlPair`, igual que el recuento).
 2. `Scripts/Desing2/desing2-assembly-plan.js` (módulo) monta la cara: plano gris semitransparente de largo × alto y las piezas, pasadas a la cara vista de frente con `desing2-assembly-view-frame.js` (X a lo largo desde P1, Y altura, Z hacia quien mira).
-3. La pinta en **el mismo visor del recuento** (`#desing2-article-stl`, `TandemCadBlockPreview.loadScene`): ampliar, zoom, encuadrar, fondo oscuro, corte X/Y, ejes, cubo de vistas, orto/iso, pantalla completa, mover y redimensionar. Abre en FRONT.
+3. La pinta en **el mismo visor del recuento** (`#desing2-article-stl`, `TandemCadBlockPreview.loadScene`): ampliar, zoom, encuadrar, fondo oscuro, corte X/Y, ejes, cubo de vistas, orto/iso, pantalla completa, mover y redimensionar. Abre en FRONT **ajustada al visor con un 6 % de margen** (`fitTight` en `plugin-cad-block-preview.js`: centra lo que se ve desde la dirección de la cámara; en ortogonal usa `camera.zoom`, en perspectiva acerca la cámara). Lo mismo al cambiar de cara con el cubo y al pulsar Encuadrar, que en estas escenas no vuelve a la isométrica.
 4. **Cotas** (`desing2-assembly-view-dims.js`, como el plano de referencia): arriba la cadena de paneles y remates de la fila de abajo y, encima, el largo total de la cara; a la izquierda las alturas de panel (y la total si hay varias filas). Se miden con la caja de cada pieza ya colocada; el texto usa la medida nominal del maestro si encaja (±30 mm), si no la medida a 5 mm. Formato «0,6m». Debajo, la **línea de tierra**.
 5. Botón **Pintar en colores** (paleta, `#plugin-blocks-tool-colors`, solo con una vista abierta): el bastidor de cada panel vertical con el color del maestro (`TextColor1`, igual que «Colores» del visor); el fenólico, los tumbados y el resto no cambian. Se mantiene al cambiar de vista.
+6. Botón **Ver en líneas** (`#plugin-blocks-tool-lines`, al lado): las mismas piezas pasan a aristas. Un relleno del color del fondo escribe profundidad, así que las aristas que quedan detrás no se dibujan. El paño gris y las cotas siguen. Colores y líneas no van a la vez: al pulsar uno se apaga el otro. También en la planta de encofrado.
 
 `AssemblyView` clasifica cada pieza en el servidor (`DesignAssemblyPieceKind`): panel si el maestro trae ancho y alto de panel (sin maestro, por el código 27…, E27…, 12…, 24…, 3120…), remate si empieza por REMATE, tumbado si `RotationX` = 90; y devuelve ancho, alto y color nominales.
 
 Origen de cada pieza, por orden: copia exacta del encofrado pintado en la escena (código + posición ±1 mm; cada objeto se usa una vez, con su fenólico) → artículo manual cargado con el diseño (`maStlManualArticleId`) → su STL con el giro guardado → cubo rojo si no hay STL. Si alguna no es exacta, el estado lo dice: «N aproximadas: encofra para verlas exactas».
 
-**Plantas** (dos filas fijas arriba de la lista, `buildPlanGroup(views, mode)` en `desing2-assembly-plan.js`; se montan en el cliente con las vistas ya guardadas, sin tabla nueva):
+Las plantas automáticas («Planta» y «Planta muros») se quitaron el 01/12/2026 a petición de Juan: las vistas de conjunto se hacen ahora con **Capturar** (con o sin escala).
 
-- **Planta** (`formwork`): todo el diseño visto desde arriba con todas las piezas (las que pasan por dos caras, una vez), la leyenda F-n de cada cara y, por fuera de cada cara, su cadena de paneles (la misma que su vista); una cara sin paneles muestra su largo. Admite «Pintar en colores».
-- **Planta muros** (`walls`): solo el contorno relleno de cada muro (P1/P2 exterior + P1/P2 interior) y el largo de cada cara con su F-n.
-- Mundo girado X +90° (planta = x, Y de CAD = −Z de escena, altura hacia la cámara) y abre en FRONT. Las vistas se piden con `fetchView` y se guardan en caché hasta regenerar.
+**PDF a escala** (pie del panel: selector `#desing2AssemblyViewsScale` 1:10…1:200, por defecto 1:50, y botón `#desing2AssemblyViewsPdf`, activo con una vista o planta abierta). `Scripts/Desing2/desing2-assembly-view-pdf.js`:
+
+- `renderViewAtScale(THREE, group, scale)`: clona el grupo de la vista abierta y lo pinta de frente con cámara ortogonal en un WebGL aparte. La escena está en mm, así que en papel mide medida real / escala (`paperSizeMm`). Usa 8 px por mm de papel (≈ 200 ppp), bajando si un lado pasa de 8192 px; el tamaño en papel no cambia. Es la pieza que usará el plano general para colocar vistas a escala.
+- `viewPdfDefinition`: página = dibujo + 10 mm de margen, imagen a su tamaño exacto en papel, rótulo «VISTA: … · Escala 1:N» y barra de 1 m. Se descarga como `Plano-montaje-<diseño>-<vista>-1-<N>.pdf`.
+- PDF con `pdfmake` 0.1.36 (`Scripts/datatables/pdfmake-0.1.36`, cargado solo al pulsar). Es imagen, no vectorial.
+
+**Vistas capturadas** (dos botones al pie del panel: «Sin escala» `#desing2AssemblyViewsCapture` y «Con escala» `#desing2AssemblyViewsCaptureScaled`; `desing2-assembly-captures.js`):
+
+- Al pulsar uno se cierra el visor de la vista, se oculta el panel y las etiquetas F-n, y sale abajo una barra flotante con Capturar y Cancelar. Mientras, el diseño se mueve con normalidad.
+- Capturar pide la **ventana por dos puntos**: una capa con cursor en cruz sobre el lienzo; primer clic = esquina, se ve el rectángulo, segundo clic = esquina opuesta (Esc vuelve a navegar). La foto (sin sombras) se hace a la resolución justa para que la ventana salga a unos 2400 px (`captureLongFor`, tope 6000) y se recorta (`windowCropRect`, `cropDataUrl`). La foto normal del visor sigue igual.
+- **Sin escala**: `window.maStlDesing2CaptureViewPng(n)`, lo que se ve (perspectiva). Nombre «Vista 3D n», icono de cámara. PDF en A4 apaisado, sin escala (`capturePdfDefinition`).
+- **Con escala**: `window.maStlDesing2CaptureViewScaledPng(n)`. El visor de Desing_2 siempre está en perspectiva (FOV 40), así que la foto se hace con una cámara **ortogonal** en la misma posición y dirección, con el alto de imagen que ve la perspectiva en `controls.target`. Devuelve `mmPerCssPx`; la captura guarda `mmPerPx` (mm reales por px de la imagen, `capturedMmPerPx`). Nombre «Vista a escala n», icono de regla; el visor dice su medida real. El PDF usa el selector de escala, como las caras. En el plano general entra a escala. Mejor encuadrar de frente o desde arriba: en una vista oblicua la escala es la del plano que pasa por el punto mirado.
+- Las capturas se guardan en **IndexedDB** del navegador (`desing2-assembly` / `captures`, por diseño), salen en la lista antes de las caras (con papelera) y se abren en el visor como una lámina con la imagen. Todavía no están en la base de datos: en otro navegador u ordenador no se ven.
+
+**Generar PDF: plano general A0–A4** (botón «Generar PDF» al pie del panel, `#desing2AssemblyViewsSheet`). Es como el boceto de Juan del 02/12/2026:
+
+- Pantalla completa (`desing2-assembly-sheet-editor.js`). A la **izquierda**, la hoja con el selector **Formato** debajo (A0, A1, A2, A3, A4; por defecto A1). A la **derecha**, una columna con desplazamiento con las **miniaturas de todas las vistas** (perspectiva, capturas y caras con piezas) y el selector **Escala por defecto** debajo (1/20…1/200, por defecto 1/50).
+- **Escala por vista**: cada vista colocada lleva debajo su selector de escala (placed[id].scale); cambiarla no mueve su esquina de arriba a la izquierda. Una vista nueva entra con la escala por defecto; si se vuelve a arrastrar, conserva la suya. El rótulo del PDF lleva la escala de cada vista y el cajetín pone la escala común o «Varias» (sheetScaleText).
+- **Estilo por vista**: junto a la escala, cada vista pintada (caras y perspectiva) tiene **Normal / Colores / Líneas** (placed[id].style, por defecto Normal). Colores = bastidor con el color del maestro; Líneas = aristas sin las de detrás (pplyAssemblyColors / pplyAssemblyLines vía opts.style(holders, modo)). Cada estilo se pinta una vez al elegirlo y se guarda en memoria; las capturas no tienen estilo (son la imagen tal cual).
+- **Zoom y desplazamiento** por la hoja: rueda = zoom centrado en el cursor (0,3× a 25×); arrastrar el papel (fuera de las vistas) o botón central = mover; «Encuadrar» (junto a Formato) vuelve a la hoja entera. Se hace con 	ransform sobre el escenario, así que arrastrar y soltar dividen por k × zoom. Cambiar de formato vuelve a encuadrar.
+- **Cargador**: al pulsar «Generar PDF» sale el cargador del visor mientras se piden las vistas; dentro, un cargador (setLoading) tapa hoja y miniaturas mientras se pintan («Preparando vistas n/N»), al cambiar el estilo de una vista («Pintando la vista…») y al generar el PDF («Generando el PDF…», se quita con el callback de download). setLoading espera a un fotograma para que se vea antes del trabajo pesado.
+- **Quitar y deshacer**: una vista se quita con la × (arriba a la izquierda, se ve al pasar el ratón o con la vista seleccionada), con Supr/Retroceso sobre la seleccionada o con «Quitar de la hoja» en su miniatura de la derecha (sirve aunque la vista se salga de la hoja por la escala). Botones **Deshacer / Rehacer** (y Ctrl+Z, Ctrl+Y o Ctrl+Mayús+Z) sobre colocar, mover, escala, estilo y quitar; historial de 100 pasos en memoria (emember antes de cada cambio de store.placed).
+- **Tamaño, nombre y hoja limpia**: las vistas sin escala se dimensionan con el tirador azul de abajo a la derecha (mantiene la proporción; placed[id].w en mm de papel). El nombre («VISTA: …») se cambia con doble clic sobre él (Intro guarda, Esc cancela; placed[id].title, vacío = nombre original) y sale así en el PDF. El botón del ojo de la barra oculta selectores, × y tiradores para ver la hoja limpia (store.hideControls). Todo entra en deshacer/rehacer.
+- La hoja empieza vacía. Las miniaturas se **arrastran a la hoja** (arrastrar y soltar del navegador). La vista queda centrada donde se suelta (`dropPosition`) y en la hoja mide medida real / escala. Las vistas sin escala (perspectiva, capturas sin escala) ocupan como mucho el 40 % del ancho del dibujo. En la hoja se mueven con el ratón y se quitan con la × (al pasar el ratón). Las miniaturas ya colocadas salen atenuadas. Lo que se sale del dibujo se marca en rojo y no entra en el PDF.
+- `desing2-assembly-sheet.js` (funciones puras): `sheetLayout` (marco, zona de dibujo a la izquierda y columna a la derecha con la leyenda arriba y el cajetín abajo), `itemPaperSize`, `placedInside`, `dropPosition`, `panelLegend` y `sheetPdfDefinition` (hoja a tamaño real con posiciones absolutas). `autoLayout` y `fitScale` ya no los usa la pantalla, pero se mantienen.
+- Cada vista que no es captura se pinta una vez (`renderView`, 0,4 px por mm real, como mucho 4096 px).
+- Formato, escala y posiciones se guardan en `localStorage` (`desing2-assembly-sheet:<diseño>`, `placed`). Todavía no van a la base de datos.- Cajetín: logo de la plantilla, «PLANO DE MONTAJE», `ContextSubtitleLine` (obra — oferta — diseño), diseño, fecha, escala y papel.
 
 Enganches: `window.maStlDesing2AssemblySceneGroups` (visor principal) y `window.Desing2ArticleStlBox` (script del recuento en `_Desing2StlViewerWorkspace.cshtml`).
 
@@ -68,7 +93,7 @@ Enganches: `window.maStlDesing2AssemblySceneGroups` (visor principal) y `window.
 
 ## Pieza → cara
 
-`DesignAssemblyViewRepository.Generate`: cada pieza va a una cara solo si está encima (`DesignWallFaceFrame.Holds`: a lo largo dentro de la cara ± 400 mm, en profundidad entre la otra cara del muro y 4 m por delante). Orden: su `NumberFaceId` guardado → la cara de su muro (`LinkDesignWall`; si apunta a una línea de cara, su eje) → la cara más cercana de cualquier muro. Si no está sobre ninguna, es encofrado de muros que ya no existen: no entra en las vistas y el aviso lo cuenta (`outside`). Cada vez que se genera, las vistas anteriores pasan a borrado lógico.
+`DesignAssemblyViewRepository.Generate`: cada pieza va a una cara solo si está encima (`DesignWallFaceFrame.Holds`: a lo largo dentro de la cara ± 1100 mm, en profundidad entre la otra cara del muro y 4 m por delante). El margen cubre el panel de esquina, que arranca antes del eje. Orden: su `NumberFaceId` guardado → la cara de su muro (`LinkDesignWall`; si apunta a una línea de cara, su eje) → la cara más cercana de cualquier muro. Si no está sobre ninguna, es encofrado de muros que ya no existen: no entra en las vistas y el aviso lo cuenta (`outside`). Cada vez que se genera, las vistas anteriores pasan a borrado lógico.
 
 El lado (exterior / interior) lo decide `DesignWallFaceAssigner` por la distancia con signo al eje.
 
@@ -100,6 +125,7 @@ Scripts: `Desing/Scripts/TemporalScript/2026-11-25_create_TSql_DesignAssemblyVie
 
 ## Pendiente
 
+- **Plano general** (siguiente): guardar capturas 3D y composición en la base de datos (hoy IndexedDB y `localStorage`), notas y cajetín completo (cliente, sector, sistema, nº de plano y revisión), varias hojas y PDF vectorial.
 - Plano imprimible (PDF/DWG) con planta, perspectiva y vistas laterales acotadas, leyendo estas tablas y eligiendo la vista por `NumberWallAngleDeg`. Rótulo «VISTA: …» como en el plano de referencia.
 - Opcional: borrar del recuento las piezas de muros eliminados al encofrar/guardar (hoy solo se excluyen de las vistas).
 - Muros curvos y pilares: sin caras todavía.

@@ -83,6 +83,21 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 wallHeightMm, wallThicknessMm, wallLengthMm,
                 showPrimary, showOpposite, uprightOnOppositeFace);
 
+            // El agujero no está en la madera: 43,7 mm dentro de cada panel, con su placa.
+            var inset = FormTie.JointPanelHoleInsetMm;
+            FormTie.PlaceJointColumn(
+                outElements, anchor, idWall,
+                startAlongMm - inset,
+                yawRad, ux, uz, faceSign,
+                wallHeightMm, wallThicknessMm, wallLengthMm,
+                showPrimary, showOpposite);
+            FormTie.PlaceJointColumn(
+                outElements, anchor, idWall,
+                startAlongMm + fillerLengthMm + inset,
+                yawRad, ux, uz, faceSign,
+                wallHeightMm, wallThicknessMm, wallLengthMm,
+                showPrimary, showOpposite);
+
             return outElements;
         }
 

@@ -9,16 +9,14 @@ using System.Runtime.CompilerServices;
 namespace Desing.Repositories.Repository_Desing_2.Atk60
 {
     /// <summary>
-    /// Paneles concretos que el usuario cambia por otros (Asistente IA, «de 13 paneles de 0,90 solo tengo 10»).
-    /// Llega en el atributo del muro <c>_PanelReplace</c>, una lista de reglas:
-    /// [ { "alongMm": 5400, "upMm": 0, "pieceWidthMm": 900, "pieceHeightMm": 2700, "orientation": "Vertical", "useMm": [600, 300] } ].
-    /// alongMm/upMm/pieceWidthMm/pieceHeightMm/orientation son los del panel que devuelve el servidor
-    /// (LocalAlongMm, LocalUpMm, PieceWidthMm, PieceHeightMm, Orientation). useMm = anchos de los paneles nuevos,
-    /// en orden desde el inicio del panel (de pie: a lo largo del muro; tumbado: de abajo arriba). Deben sumar
-    /// el ancho del panel que se cambia. Se cambian las dos caras a la vez (el tirante ata las dos), y las grapas,
-    /// rigidizadores y tirantes se recalculan con el módulo nuevo.
-    /// Sin el atributo, o si una regla no casa con ningún panel, el encofrado sale igual que antes.
-    /// Solo afecta a los paneles del tramo recto (no esquinas, cara E, tapes ni curvo).
+    /// Paneles concretos que el usuario cambia por otros (Asistente IA).
+    /// Atributo del muro <c>_PanelReplace</c>, lista de reglas:
+    /// <list type="bullet">
+    /// <item>Una pieza: { alongMm, upMm, pieceWidthMm, pieceHeightMm, orientation, useMm:[600,300] } — parte ese panel.</item>
+    /// <item>Vano (varios paneles contiguos): { alongMm, upMm, spanMm, pieceHeightMm, orientation:"Vertical",
+    ///   useOrientation:"Vertical"|"Tumbado", useMm:[...] }.
+    ///   Vertical: useMm suma spanMm (anchos de pie). Tumbado: useMm suma pieceHeightMm (altos de banda) y cada uno abarca spanMm.</item>
+    /// </list>
     /// </summary>
     internal sealed class Atk60PanelReplace
     {
@@ -37,8 +35,14 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             internal int PieceWidthMm;
             internal int PieceHeightMm;
             internal string Orientation;
+            /// <summary>Si &gt; 0, sustituye todos los paneles de pie del vano [AlongMm, AlongMm+SpanMm).</summary>
+            internal int SpanMm;
+            /// <summary>Orientación de las piezas nuevas del vano (Vertical o Tumbado). Por defecto Vertical.</summary>
+            internal string UseOrientation;
             internal readonly List<int> UseMm = new List<int>();
             internal int Applied;
+
+            internal bool IsSpan { get { return SpanMm > 0; } }
         }
 
         /// <summary>Reglas del muro, o null si el muro no trae <c>_PanelReplace</c> válido.</summary>
@@ -64,11 +68,17 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 return layout;
             }
 
+            var spanHit = ApplySpanRules(layout, moduleBaseAlongMm);
+            if (spanHit != null)
+            {
+                return spanHit;
+            }
+
             List<Modulo270PieceLayout> pieces = null;
             for (var i = 0; i < layout.Pieces.Count; i++)
             {
                 var piece = layout.Pieces[i];
-                var rule = piece != null ? Match(piece, moduleBaseAlongMm + piece.AlongOffsetMm) : null;
+                var rule = piece != null ? MatchPiece(piece, moduleBaseAlongMm + piece.AlongOffsetMm) : null;
                 if (rule == null)
                 {
                     if (pieces != null)
@@ -106,11 +116,154 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             return new Modulo270Layout { CatalogHeightMm = layout.CatalogHeightMm, Pieces = pieces };
         }
 
-        private Rule Match(Modulo270PieceLayout piece, double alongMm)
+        /// <summary>Aplica reglas de vano (span). Null si ninguna toca este módulo.</summary>
+        private Modulo270Layout ApplySpanRules(Modulo270Layout layout, double moduleBaseAlongMm)
+        {
+            List<Modulo270PieceLayout> pieces = null;
+            var removed = new bool[layout.Pieces.Count];
+            var any = false;
+
+            for (var r = 0; r < Rules.Count; r++)
+            {
+                var rule = Rules[r];
+                if (rule == null || !rule.IsSpan)
+                {
+                    continue;
+                }
+
+                var spanStart = rule.AlongMm;
+                var spanEnd = rule.AlongMm + rule.SpanMm;
+                var matched = 0;
+                for (var i = 0; i < layout.Pieces.Count; i++)
+                {
+                    if (removed[i])
+                    {
+                        continue;
+                    }
+
+                    var piece = layout.Pieces[i];
+                    if (piece == null || !SpanPieceMatch(rule, piece, moduleBaseAlongMm + piece.AlongOffsetMm))
+                    {
+                        continue;
+                    }
+
+                    removed[i] = true;
+                    matched++;
+                }
+
+                if (matched == 0)
+                {
+                    continue;
+                }
+
+                any = true;
+                if (pieces == null)
+                {
+                    pieces = new List<Modulo270PieceLayout>();
+                }
+
+                var along0 = (int)Math.Round(spanStart - moduleBaseAlongMm);
+                var useTumbado = string.Equals(rule.UseOrientation, "Tumbado", StringComparison.OrdinalIgnoreCase);
+                if (useTumbado)
+                {
+                    var up = rule.UpMm;
+                    for (var u = 0; u < rule.UseMm.Count; u++)
+                    {
+                        pieces.Add(Modulo270HeightPanelCatalog.CreateTumbadoPiece(
+                            rule.UseMm[u], rule.SpanMm, along0, up));
+                        up += rule.UseMm[u];
+                    }
+                }
+                else
+                {
+                    var along = along0;
+                    for (var u = 0; u < rule.UseMm.Count; u++)
+                    {
+                        pieces.Add(Modulo270HeightPanelCatalog.CreateVerticalPiece(
+                            rule.UseMm[u], rule.PieceHeightMm, along, rule.UpMm));
+                        along += rule.UseMm[u];
+                    }
+                }
+
+                rule.Applied++;
+            }
+
+            if (!any)
+            {
+                return null;
+            }
+
+            for (var i = 0; i < layout.Pieces.Count; i++)
+            {
+                if (removed[i])
+                {
+                    continue;
+                }
+
+                var piece = layout.Pieces[i];
+                if (piece == null)
+                {
+                    continue;
+                }
+
+                /* Pieza suelta (sin vano): sigue la regla de una pieza si casa. */
+                var single = MatchPiece(piece, moduleBaseAlongMm + piece.AlongOffsetMm);
+                if (single != null)
+                {
+                    var offset = 0;
+                    for (var u = 0; u < single.UseMm.Count; u++)
+                    {
+                        pieces.Add(Modulo270HeightPanelCatalog.ResizePanelPiece(piece, single.UseMm[u], offset));
+                        offset += single.UseMm[u];
+                    }
+
+                    single.Applied++;
+                }
+                else
+                {
+                    pieces.Add(piece);
+                }
+            }
+
+            pieces.Sort(delegate (Modulo270PieceLayout a, Modulo270PieceLayout b)
+            {
+                if (a == null && b == null) return 0;
+                if (a == null) return -1;
+                if (b == null) return 1;
+                var c = a.AlongOffsetMm.CompareTo(b.AlongOffsetMm);
+                return c != 0 ? c : a.UpOffsetMm.CompareTo(b.UpOffsetMm);
+            });
+            return new Modulo270Layout { CatalogHeightMm = layout.CatalogHeightMm, Pieces = pieces };
+        }
+
+        private static bool SpanPieceMatch(Rule rule, Modulo270PieceLayout piece, double alongMm)
+        {
+            if (string.Equals(piece.Orientation ?? "Vertical", "Tumbado", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (Math.Abs(rule.UpMm - piece.UpOffsetMm) > 2
+                || rule.PieceHeightMm != piece.PieceHeightMm)
+            {
+                return false;
+            }
+
+            var mid = alongMm + (piece.PieceWidthMm * 0.5);
+            return mid >= rule.AlongMm - AlongToleranceMm
+                && mid <= rule.AlongMm + rule.SpanMm + AlongToleranceMm;
+        }
+
+        private Rule MatchPiece(Modulo270PieceLayout piece, double alongMm)
         {
             for (var r = 0; r < Rules.Count; r++)
             {
                 var rule = Rules[r];
+                if (rule.IsSpan)
+                {
+                    continue;
+                }
+
                 if (Math.Abs(rule.AlongMm - alongMm) <= AlongToleranceMm
                     && Math.Abs(rule.UpMm - piece.UpOffsetMm) <= 2
                     && rule.PieceWidthMm == piece.PieceWidthMm
@@ -178,17 +331,21 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 UpMm = (int)Math.Round(Num(obj["upMm"], 0d)),
                 PieceWidthMm = (int)Math.Round(Num(obj["pieceWidthMm"], 0d)),
                 PieceHeightMm = (int)Math.Round(Num(obj["pieceHeightMm"], 0d)),
+                SpanMm = (int)Math.Round(Num(obj["spanMm"], 0d)),
                 Orientation = obj["orientation"] != null && obj["orientation"].Type == JTokenType.String
                     ? obj["orientation"].Value<string>()
                     : "Vertical",
+                UseOrientation = obj["useOrientation"] != null && obj["useOrientation"].Type == JTokenType.String
+                    ? obj["useOrientation"].Value<string>()
+                    : "Vertical",
             };
-            if (double.IsNaN(rule.AlongMm) || rule.PieceWidthMm <= 0 || rule.PieceHeightMm <= 0)
+            if (double.IsNaN(rule.AlongMm) || rule.PieceHeightMm <= 0)
             {
                 return null;
             }
 
             var use = obj["useMm"] as JArray;
-            if (use == null || use.Count < 2)
+            if (use == null || use.Count < 1)
             {
                 return null;
             }
@@ -204,6 +361,33 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
 
                 rule.UseMm.Add(mm);
                 sum += mm;
+            }
+
+            if (rule.IsSpan)
+            {
+                if (rule.SpanMm < 300)
+                {
+                    return null;
+                }
+
+                var useTumbado = string.Equals(rule.UseOrientation, "Tumbado", StringComparison.OrdinalIgnoreCase);
+                var need = useTumbado ? rule.PieceHeightMm : rule.SpanMm;
+                if (sum != need || rule.UseMm.Count < 1)
+                {
+                    return null;
+                }
+
+                if (rule.PieceWidthMm <= 0)
+                {
+                    rule.PieceWidthMm = rule.SpanMm;
+                }
+
+                return rule;
+            }
+
+            if (rule.PieceWidthMm <= 0 || rule.UseMm.Count < 2)
+            {
+                return null;
             }
 
             var tumbado = string.Equals(rule.Orientation, "Tumbado", StringComparison.OrdinalIgnoreCase);

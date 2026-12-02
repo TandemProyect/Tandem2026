@@ -53,6 +53,7 @@ Desde el 14/11/2026 (`?v=20261114i`), el botón **IA** (`#ma-stl-mode-ia`, el pr
 | `setDims(id, { lengthMm, thicknessMm, heightM })` | `maStlCommitWallAxisLengthMm`, `maStlCommitWallAxisThicknessMm`, `_DataHeight` en el eje y en sus caras (como «Modificar muro» con «solo este muro») | 1 paso para todo |
 | `moveWall(id, dx, dz)` / `copyWall(id, dx, dz)` | `maStlCopyToolCommitMoveMm` / `maStlCopyToolCommitDuplicateMm` con una selección temporal (la del usuario se restaura) | 1 paso |
 | `deleteWall(id)` | `maStlCommitUserFloorLinesAndStlMeshesDelete` | 1 paso |
+| `deleteAllWalls()` | `maStlCommitUserFloorLinesAndStlMeshesDelete` (todos los ejes) | 1 paso |
 | `extendWall(id, 'p1' \| 'p2')` | `maStlLineEditToolExtendWallEnd` (herramienta Alargar: hasta el primer muro que encuentra) | 1 paso |
 | `walls()`, `findWall(id)`, `selectedWall()` | Ejes del plano (`wallRole 'axis'`): id, número, p1/p2, largo, espesor, alto, grupo | — |
 | `ensureLinesMode()`, `modelMode()` | `maStlActivateDesing2ModeToolbarMode('lines')` | — |
@@ -93,11 +94,11 @@ Desde fuera del módulo también se puede añadir: `window.registerDesignAiComma
 
 | Comando | Qué hace | Ejemplos (con faltas y dictado) |
 |---------|----------|---------------------------------|
-| **Dibujar muro** (`wall.draw`) | Muro 2D de un largo, en una dirección, con espesor y alto. Si no se dicen, el espesor y el alto salen de Configuración. Por defecto **sigue** al último muro de la IA o al seleccionado; si no hay ninguno, empieza en el origen | «dibuja un muro de 5 m hacia la derecha» · «otro de 3 metros girando a la izquierda» · «haz un muro de 4 m hacia arriba de 20 de espesor y 3 de alto» · «dibuja un muro de 6 m desde el origen a 45 grados» · «traza un muro de dos setenta desde 2;3 hacia la izquierda» · «dibuja un muro de 3 m desde el final del muro 4 hacia abajo» · «dibujq un muor de 4 metros asia la izquierda» · «draw a 5 m wall to the right» |
+| **Dibujar muro** (`wall.draw`) | Muro 2D de un largo, en una dirección, con espesor y alto. **Insertar** en punto (`en 0,0` / `0,0,0`) con `L × e × h`. **Continuar** hereda espesor/alto del anterior (arriba=90°, abajo=270°, derecha=0°, izquierda=180°). Sin medidas dichas, Configuración; por defecto sigue al último de la IA | «Inserta un muro en 0,0 de 10 x 0,30 x 4» · «Continua para arriba 10 mts» · «dibuja un muro de 5 m hacia la derecha» · «draw a 5 m wall to the right» |
 | **Cambiar medidas** (`wall.edit`) | Largo, espesor o alto, absolutos o relativos, de un muro seleccionado, por número o el último de la IA. Varias medidas en una orden cuentan como un paso | «cambia el largo del muro 4 a 6 m» · «ponle 25 de espesor» · «alto 3» · «el muro seleccionado de 3 m de alto» · «alarga el muro 2 en 50 cm» · «acorta 1 m» · «dale 2 cm más de espesor» · «change the height of wall 2 to 3 m» · «make it 3 high» |
 | **Desplazar** (`wall.move`) | Mueve el muro una distancia en una dirección | «mueve el muro 3 dos metros a la derecha» · «desplaza el seleccionado 50 cm hacia arriba» · «muvee el muro 3 un metro a la derecha» · «move wall 3 two meters up» |
 | **Copiar / copia en paralelo** (`wall.copy`) | Copia desplazada; «en paralelo» la mueve perpendicular al muro, hacia el lado que se diga | «copia el muro 2 tres metros hacia arriba» · «haz una copia en paralelo del muro 5 a 4 m» → «¿hacia qué lado?» → «hacia abajo» |
-| **Borrar** (`wall.delete`) | Borra el muro con sus caras. **Siempre pide confirmación** (Sí/No, escrito o dictado) | «borra el muro 7» → «¿Borro el muro 7 (largo…)?» → «sí» · «elimina el seleccionado» |
+| **Borrar** (`wall.delete`) | Borra un muro o **todos** (con caras). Sin confirmación | «borra el muro 7» · «borra todos los muros» |
 | **Alargar hasta el siguiente** (`wall.extend`) | Herramienta Alargar: hasta el primer muro en la prolongación. Prueba primero por el final y luego por el inicio. «hasta el muro N» comprueba que llega a ese muro; si no llega, lo deshace | «alarga el muro 3 hasta el siguiente muro» · «prolonga el seleccionado por el inicio» · «extiende el muro 2 hasta el muro 5» |
 | **Listar / señalar** (`wall.list`) | Tabla con número, largo, espesor y alto de cada muro; con número, señala ese muro | «lista los muros» · «¿cuántos muros hay?» · «señala el muro 4» · «list the walls» |
 | **Deshacer / rehacer** | El Deshacer del visor (un paso por orden) | «deshaz» · «rehaz» · «undo» |

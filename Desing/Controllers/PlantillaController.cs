@@ -283,6 +283,7 @@ namespace Desing.Controllers
 
             db.TSql_Plantilla.Add(plantilla);
             db.SaveChanges();
+            RefreshPlantillaAfterMutation(plantilla.SysObjectID);
 
             TempData["ToastType"] = "Act";
             TempData["ToastTitle"] = Plantilla.ToastTitle_CreatePlantilla;
@@ -419,6 +420,7 @@ namespace Desing.Controllers
             entity.AttLastModification = now;
             entity.SysUpdateNumber = entity.SysUpdateNumber + 1;
             db.SaveChanges();
+            RefreshPlantillaAfterMutation(entity.SysObjectID);
 
             TempData["ToastType"] = "Editar";
             TempData["ToastTitle"] = Plantilla.ToastTitle_EditPlantilla;
@@ -459,6 +461,11 @@ namespace Desing.Controllers
             }
 
             db.SaveChanges();
+            RefreshPlantillaAfterMutation(id);
+            if (defaultId.HasValue)
+                InvalidatePlantillaCache(defaultId);
+            foreach (var comp in afectados)
+                InvalidateChromeForCompany(comp.SysObjectID);
 
             return Json(new
             {
@@ -491,7 +498,7 @@ namespace Desing.Controllers
                 .Select(p => (long?)p.SysObjectID)
                 .FirstOrDefault();
 
-            var afectados = db.TSql_Company.Where(c => !c.BitIsDeleted && c.LinPlantilla == Id);
+            var afectados = db.TSql_Company.Where(c => !c.BitIsDeleted && c.LinPlantilla == Id).ToList();
             foreach (var comp in afectados)
             {
                 comp.LinPlantilla = defaultId;
@@ -503,6 +510,11 @@ namespace Desing.Controllers
             entity.AttLastModification = DateTime.UtcNow;
             entity.SysUpdateNumber = entity.SysUpdateNumber + 1;
             db.SaveChanges();
+            RefreshPlantillaAfterMutation(Id);
+            if (defaultId.HasValue)
+                InvalidatePlantillaCache(defaultId);
+            foreach (var comp in afectados)
+                InvalidateChromeForCompany(comp.SysObjectID);
 
             TempData["ToastType"] = "Act";
             TempData["ToastTitle"] = Plantilla.ToastTitle_DeletePlantilla;

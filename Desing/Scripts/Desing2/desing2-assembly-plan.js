@@ -9,8 +9,11 @@
 import * as THREE from 'three';
 import { STLLoader } from '@masterarticles/STLLoader';
 import { assemblyFaceMatrix } from './desing2-assembly-view-frame.js?v=20261125a';
-import { assemblyDimChains, buildAssemblyDims, buildPlanDims, formatMeters, planFaceLabel } from './desing2-assembly-view-dims.js?v=20261125b';
-import { DESIGN_FACE_COLORS } from './desing2-wall-faces.js?v=20261120c';
+import { assemblyDimChains, buildAssemblyDims } from './desing2-assembly-view-dims.js?v=20261126a';
+import { ASSEMBLY_SCALES, DEFAULT_SCALE, renderViewAtScale, viewPdfDefinition, pdfFileName, loadPdfMake } from './desing2-assembly-view-pdf.js?v=20261201b';
+import { pieceKey } from './desing2-assembly-sheet.js?v=20261202b';
+import { openSheetEditor } from './desing2-assembly-sheet-editor.js?v=20261202g';
+import { listCaptures, addCapture, deleteCapture, nextCaptureName, imageSize, capturePdfDefinition, windowCropRect, captureLongFor, cropDataUrl, capturedMmPerPx } from './desing2-assembly-captures.js?v=20261201e';
 
 const FRAME_HEX = 0xefb608;
 const PHENOLIC_HEX = 0x1a1816;
@@ -115,6 +118,222 @@ function sceneIndex() {
     }
     return index;
 }
+
+/* Vistas listas al pintar: cada pieza lleva su F-n y la lista se lee al pulsar el icono, sin guardar el recuento. */
+const ASSEMBLY_ALONG_MM = 1100;
+const ASSEMBLY_FRONT_MM = 4000;
+const ASSEMBLY_THROUGH_MM = 15;
+let liveAssembly = null;
+
+function resetLiveAssembly() {
+    liveAssembly = null;
+}
+
+function faceFrameOf(face) {
+    let nx = Number(face.nx) || 0;
+    let nz = Number(face.nz) || 0;
+    const nlen = Math.hypot(nx, nz) || 1;
+    nx /= nlen;
+    nz /= nlen;
+    let p1 = face.p1;
+    let p2 = face.p2;
+    if (((p2.x - p1.x) * nz) + ((p2.z - p1.z) * -nx) < 0) {
+        const swap = p1;
+        p1 = p2;
+        p2 = swap;
+    }
+    const length = Math.hypot(p2.x - p1.x, p2.z - p1.z) || 1;
+    return {
+        p1: p1,
+        p2: p2,
+        nx: nx,
+        nz: nz,
+        ux: (p2.x - p1.x) / length,
+        uz: (p2.z - p1.z) / length,
+        length: length,
+    };
+}
+
+function holdOnFace(frame, x, z, thickness, corner) {
+    const localX = ((x - frame.p1.x) * frame.ux) + ((z - frame.p1.z) * frame.uz);
+    const depth = ((x - frame.p1.x) * frame.nx) + ((z - frame.p1.z) * frame.nz);
+    // La esquina interior queda al otro lado del espesor; el margen de un panel recto no llega.
+    const behind = (thickness > 1 ? thickness : 300) + (corner ? 400 : 60);
+    if (localX < -ASSEMBLY_ALONG_MM || localX > frame.length + ASSEMBLY_ALONG_MM) return null;
+    if (depth < -behind || depth > ASSEMBLY_FRONT_MM) return null;
+    return { localX: localX, depth: depth };
+}
+
+function faceOwnsWall(face, wallKey) {
+    if (!wallKey) return false;
+    return String(face.axisId) === wallKey || String(face.wallId) === wallKey;
+}
+
+function axisDistance(face, x, z) {
+    const a = face.axisP1;
+    const b = face.axisP2;
+    if (!a || !b) return Infinity;
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const len = Math.hypot(dx, dz) || 1;
+    return Math.abs((((x - a.x) * -dz) + ((z - a.z) * dx)) / len);
+}
+
+function elementFromScene(obj, local) {
+    const ud = obj.userData || {};
+    const code = ud.maStlAtk60ElementCode != null ? String(ud.maStlAtk60ElementCode) : '';
+    const type = String(ud.maStlAtk60ElementType || '').toLowerCase();
+    const orient = String(ud.maStlAtk60ElementOrientation || '').toLowerCase();
+    return {
+        Code: code,
+        X: obj.position.x,
+        Y: obj.position.y,
+        Z: obj.position.z,
+        RotationX: obj.rotation && Math.abs(obj.rotation.x) > 0.2 ? 90 : 0,
+        RotationZ: obj.rotation && Number.isFinite(obj.rotation.y) ? (obj.rotation.y * 180 / Math.PI) : 0,
+        IsPanel: type === 'panel' || /^panel/i.test(code),
+        IsFiller: type.indexOf('filler') >= 0 || type.indexOf('wood') >= 0 || /tablon/i.test(code),
+        Lying: orient.indexOf('tumbado') >= 0,
+        Corner: orient.indexOf('lcorner') >= 0,
+        NominalWidthMm: Number(ud.maStlAtk60PieceWidthMm) || 0,
+        NominalHeightMm: Number(ud.maStlAtk60PieceHeightMm) || 0,
+        Color: ud.maStlAtk60ArticleColor != null ? String(ud.maStlAtk60ArticleColor) : '',
+        LocalX: local.localX,
+        LocalY: obj.position.y,
+        Depth: local.depth,
+    };
+}
+
+function wallAngleOf(face) {
+    const a = face.axisP1;
+    const b = face.axisP2;
+    if (!a || !b) return 0;
+    let deg = Math.atan2(-(b.z - a.z), b.x - a.x) * 180 / Math.PI;
+    deg = ((deg % 360) + 360) % 360;
+    if (deg >= 180) deg -= 180;
+    return Math.round(deg * 1000) / 1000;
+}
+
+/** Recorre el encofrado ya pintado, escribe el F-n en cada pieza y deja las vistas en memoria. */
+function syncLiveFromScene() {
+    const faces = typeof window.maStlDesing2AssemblyFaces === 'function' ? (window.maStlDesing2AssemblyFaces() || []) : [];
+    const index = sceneIndex();
+    const frames = new Map();
+    const buckets = new Map();
+    for (let i = 0; i < faces.length; i++) {
+        const face = faces[i];
+        if (!face) continue;
+        frames.set(face.id, faceFrameOf(face));
+        buckets.set(face.id, []);
+    }
+    for (let i = 0; i < index.formwork.length; i++) {
+        const obj = index.formwork[i] && index.formwork[i].obj;
+        if (!obj) continue;
+        const ud = obj.userData || {};
+        const x = obj.position.x;
+        const z = obj.position.z;
+        const wallKey = ud.maStlAtk60SampleWallId != null ? String(ud.maStlAtk60SampleWallId).replace(/-exit$/i, '') : '';
+        const cornerPiece = String(ud.maStlAtk60ElementOrientation || '').toLowerCase().indexOf('lcorner') >= 0;
+        if (cornerPiece) {
+            const hits = [];
+            for (let f = 0; f < faces.length; f++) {
+                const frame = frames.get(faces[f].id);
+                if (!frame) continue;
+                const hit = holdOnFace(frame, x, z, faces[f].thicknessMm, true);
+                if (!hit) continue;
+                hits.push({ face: faces[f], hit: hit });
+            }
+            if (!hits.length) {
+                ud.maStlAssemblyFaceId = 0;
+                continue;
+            }
+            let stamp = hits[0];
+            for (let h = 0; h < hits.length; h++) {
+                const ownHit = faceOwnsWall(hits[h].face, wallKey);
+                const stampOwn = faceOwnsWall(stamp.face, wallKey);
+                if (ownHit && !stampOwn) stamp = hits[h];
+                else if (ownHit === stampOwn && Math.abs(hits[h].hit.depth) < Math.abs(stamp.hit.depth)) stamp = hits[h];
+            }
+            ud.maStlAssemblyFaceId = stamp.face.id;
+            for (let h = 0; h < hits.length; h++) {
+                buckets.get(hits[h].face.id).push(elementFromScene(obj, hits[h].hit));
+            }
+            continue;
+        }
+        let chosen = null;
+        function consider(face) {
+            const frame = frames.get(face.id);
+            if (!frame) return;
+            const hit = holdOnFace(frame, x, z, face.thicknessMm, false);
+            if (!hit) return;
+            if (!chosen || Math.abs(hit.depth) < Math.abs(chosen.hit.depth)) chosen = { face: face, hit: hit };
+        }
+        for (let f = 0; f < faces.length; f++) {
+            if (faceOwnsWall(faces[f], wallKey)) consider(faces[f]);
+        }
+        const own = !!chosen;
+        if (!chosen) {
+            for (let f = 0; f < faces.length; f++) consider(faces[f]);
+        }
+        if (!chosen) {
+            ud.maStlAssemblyFaceId = 0;
+            continue;
+        }
+        ud.maStlAssemblyFaceId = chosen.face.id;
+        buckets.get(chosen.face.id).push(elementFromScene(obj, chosen.hit));
+        if (own && axisDistance(chosen.face, x, z) <= ASSEMBLY_THROUGH_MM) {
+            for (let f = 0; f < faces.length; f++) {
+                const other = faces[f];
+                if (!other || other.id === chosen.face.id || String(other.axisId) !== String(chosen.face.axisId)) continue;
+                const frame = frames.get(other.id);
+                const hit = frame ? holdOnFace(frame, x, z, other.thicknessMm) : null;
+                if (!hit) continue;
+                buckets.get(other.id).push(elementFromScene(obj, hit));
+            }
+        }
+    }
+    const views = [];
+    const byId = new Map();
+    for (let i = 0; i < faces.length; i++) {
+        const face = faces[i];
+        const frame = frames.get(face.id);
+        if (!face || !frame) continue;
+        const elements = (buckets.get(face.id) || []).slice().sort(function (a, b) {
+            return a.LocalX - b.LocalX || a.LocalY - b.LocalY;
+        });
+        const side = face.side === 'interior' ? 'Interior' : 'Exterior';
+        const view = {
+            FaceId: face.id,
+            FaceName: face.idText + ' ' + side,
+            WallId: face.wallId,
+            WallAngleDeg: wallAngleOf(face),
+            P1X: frame.p1.x,
+            P1Z: frame.p1.z,
+            P2X: frame.p2.x,
+            P2Z: frame.p2.z,
+            NX: frame.nx,
+            NZ: frame.nz,
+            BaseY: 0,
+            LengthMm: frame.length,
+            HeightMm: face.heightMm || 2700,
+            Elements: elements,
+            ElementCount: elements.length,
+        };
+        views.push(view);
+        byId.set(face.id, view);
+    }
+    liveAssembly = { views: views, byId: byId, pieceCount: index.formwork.length };
+    return liveAssembly;
+}
+
+function readyLiveAssembly() {
+    const n = sceneIndex().formwork.length;
+    if (!liveAssembly || liveAssembly.pieceCount !== n) syncLiveFromScene();
+    return liveAssembly;
+}
+
+window.desing2AssemblyReset = resetLiveAssembly;
+window.desing2AssemblyNoteScene = syncLiveFromScene;
 
 /** Objetos de la escena de esta pieza: uno de bastidor y, si hay, uno de fenólico. Cada objeto se usa una vez (piezas repetidas). */
 function formworkMatches(index, el) {
@@ -301,6 +520,15 @@ function addElement(holder, el, index, result) {
     });
 }
 
+/** La esquina interior vive al otro lado del muro. En el alzado de fuera se adelanta al paño para que se vea en el extremo. */
+function bringCornerToSheet(holder, view) {
+    const el = holder.userData.assemblyElement;
+    if (!el || !el.Corner || !(Number(el.Depth) < -20)) return;
+    const lift = -Number(el.Depth) + 40;
+    holder.position.x += (Number(view.NX) || 0) * lift;
+    holder.position.z += (Number(view.NZ) || 0) * lift;
+}
+
 function buildFaceGroup(view) {
     const index = sceneIndex();
     const world = new THREE.Group();
@@ -317,6 +545,7 @@ function buildFaceGroup(view) {
         if (job) stlJobs.push(job);
     }
     return Promise.all(stlJobs).then(function () {
+        for (let i = 0; i < holders.length; i++) bringCornerToSheet(holders[i], view);
         world.applyMatrix4(assemblyFaceMatrix(THREE, view));
         const group = new THREE.Group();
         group.add(world);
@@ -356,6 +585,7 @@ function buildFaceGroup(view) {
             rightX: rightX,
             zFront: all.isEmpty() ? 300 : all.max.z,
             zBack: all.isEmpty() ? -300 : all.min.z,
+            title: view.FaceName || ('F-' + view.FaceId),
         }));
         return { group: group, result: result, holders: holders, chains: chains };
     });
@@ -372,7 +602,7 @@ function applyAssemblyColors(holders, on) {
         const match = /^#?([0-9a-fA-F]{6})$/.exec(String(el.Color || '').trim());
         const paintHex = on && el.IsPanel && !el.Lying && match ? parseInt(match[1], 16) : null;
         holders[i].traverse(function (mesh) {
-            if (!mesh || !mesh.isMesh || mesh.userData.assemblyPart !== 'frame') return;
+            if (!mesh || !mesh.isMesh || mesh.material === lineFillMaterial || mesh.userData.assemblyPart !== 'frame') return;
             const target = paintHex != null ? paintHex : mesh.userData.assemblyBaseHex;
             if (target == null) return;
             const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -385,142 +615,100 @@ function applyAssemblyColors(holders, on) {
     return painted;
 }
 
-export { buildFaceGroup, applyAssemblyColors };
+const ASSEMBLY_EDGE_DEG = 28;
 
-/* ---------- plantas ---------- */
-
-const WALL_HEX = 0xb0b6bd;
-const WALL_EDGE_HEX = 0x2f3740;
-
-/** Escena (x, y arriba, z) → planta (x, Y de CAD = −z, altura hacia quien mira). */
-function planPoint(x, z) {
-    return { x: x, y: -z };
-}
-
-function faceColorHex(view) {
-    const horizontal = Math.abs(Number(view.UX) || 0) >= Math.abs(Number(view.UZ) || 0);
-    const interior = String(view.FaceSide || '').toLowerCase() === 'interior';
-    if (horizontal) return interior ? DESIGN_FACE_COLORS.horizontalInterior : DESIGN_FACE_COLORS.horizontalExterior;
-    return interior ? DESIGN_FACE_COLORS.verticalInterior : DESIGN_FACE_COLORS.verticalExterior;
-}
-
-/** Planta del muro: exterior P1 → P2 y, enfrente, interior P1 → P2 (mismo extremo que el P2 exterior). */
-function wallPolygons(views, z) {
-    const byWall = new Map();
-    for (let i = 0; i < views.length; i++) {
-        const v = views[i];
-        const key = String(v.WallDbId);
-        const pair = byWall.get(key) || {};
-        if (String(v.FaceSide || '').toLowerCase() === 'interior') pair.int = v;
-        else pair.ext = v;
-        byWall.set(key, pair);
-    }
-    const out = [];
-    byWall.forEach(function (pair) {
-        if (!pair.ext || !pair.int) return;
-        const pts = [
-            planPoint(pair.ext.P1X, pair.ext.P1Z),
-            planPoint(pair.ext.P2X, pair.ext.P2Z),
-            planPoint(pair.int.P1X, pair.int.P1Z),
-            planPoint(pair.int.P2X, pair.int.P2Z),
-        ];
-        const shape = new THREE.Shape(pts.map(function (p) { return new THREE.Vector2(p.x, p.y); }));
-        const fill = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshBasicMaterial({ color: WALL_HEX, side: THREE.DoubleSide }));
-        fill.position.z = z;
-        const outline = new THREE.LineLoop(
-            new THREE.BufferGeometry().setFromPoints(pts.map(function (p) { return new THREE.Vector3(p.x, p.y, z + 1); })),
-            new THREE.LineBasicMaterial({ color: WALL_EDGE_HEX })
-        );
-        out.push(fill, outline);
-    });
-    return out;
-}
+// Relleno del mismo tono que el fondo: tapa las aristas que quedan detrás y deja solo las vistas.
+const lineFillMaterial = new THREE.MeshBasicMaterial({
+    color: 0xf7f7f7,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: 2,
+    polygonOffsetUnits: 8,
+    depthWrite: true,
+    depthTest: true,
+});
+const lineEdgeMaterial = new THREE.LineBasicMaterial({
+    color: 0x1c2430,
+    depthTest: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -8,
+});
 
 /**
- * Planta del diseño a partir de las vistas por cara (respuestas de Desing_2/AssemblyView).
- * mode 'formwork': muros, encofrado, leyendas F-n y cotas de paneles por cara.
- * mode 'walls': solo muros y la longitud de cada cara.
- * Vista de frente = desde arriba: X a la derecha, Y de CAD hacia arriba.
+ * Vista en líneas: aristas de cada pieza. El relleno escribe profundidad, así que lo que queda detrás no se dibuja.
+ * El paño y las cotas no están en estos grupos. `on = false` vuelve a los sólidos.
  */
-function buildPlanGroup(views, mode) {
+function applyAssemblyLines(holders, on) {
+    for (let i = 0; i < (holders || []).length; i++) {
+        holders[i].traverse(function (mesh) {
+            if (!mesh || !mesh.isMesh || !mesh.geometry) return;
+            let lines = mesh.userData.assemblyEdges;
+            if (!on) {
+                mesh.visible = true;
+                if (mesh.userData.assemblySolidMaterial) {
+                    mesh.material = mesh.userData.assemblySolidMaterial;
+                    delete mesh.userData.assemblySolidMaterial;
+                }
+                if (lines) lines.visible = false;
+                return;
+            }
+            if (mesh.material !== lineFillMaterial && !mesh.userData.assemblySolidMaterial) {
+                mesh.userData.assemblySolidMaterial = mesh.material;
+            }
+            mesh.material = lineFillMaterial;
+            mesh.visible = true;
+            if (!lines) {
+                lines = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, ASSEMBLY_EDGE_DEG), lineEdgeMaterial);
+                lines.position.copy(mesh.position);
+                lines.quaternion.copy(mesh.quaternion);
+                lines.scale.copy(mesh.scale);
+                lines.renderOrder = 2;
+                lines.userData.assemblyEdges = true;
+                if (mesh.parent) mesh.parent.add(lines);
+                mesh.userData.assemblyEdges = lines;
+            }
+            lines.visible = true;
+        });
+    }
+}
+
+export { buildFaceGroup, applyAssemblyColors, applyAssemblyLines };
+
+/** Todas las piezas de las vistas, una vez cada una (pasantes y esquinas salen en varias caras). */
+function collectPieces(list, world, index, holders, jobs, result) {
+    const seen = new Set();
+    for (let v = 0; v < list.length; v++) {
+        const els = Array.isArray(list[v].Elements) ? list[v].Elements : [];
+        for (let i = 0; i < els.length; i++) {
+            const el = els[i] || {};
+            const key = pieceKey(el, v + '-' + i);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const holder = new THREE.Group();
+            world.add(holder);
+            holders.push(holder);
+            const job = addElement(holder, el, index, result);
+            if (job) jobs.push(job);
+        }
+    }
+}
+
+/** Perspectiva de todo el encofrado (coordenadas de escena, Y arriba) para el plano general. */
+function buildPerspectiveGroup(views) {
     const list = Array.isArray(views) ? views : [];
-    const formwork = mode === 'formwork';
-    const index = sceneIndex();
     const world = new THREE.Group();
     const holders = [];
     const jobs = [];
     const result = { exact: 0, approx: 0, missing: 0 };
-    if (formwork) {
-        const seen = new Set();
-        for (let v = 0; v < list.length; v++) {
-            const els = Array.isArray(list[v].Elements) ? list[v].Elements : [];
-            for (let i = 0; i < els.length; i++) {
-                const el = els[i] || {};
-                // Las piezas pasantes (tirantes) salen en dos caras: en planta, una vez.
-                const key = el.ArticleId != null ? 'a' + el.ArticleId : 'v' + v + '-' + i;
-                if (seen.has(key)) continue;
-                seen.add(key);
-                const holder = new THREE.Group();
-                world.add(holder);
-                holders.push(holder);
-                const job = addElement(holder, el, index, result);
-                if (job) jobs.push(job);
-            }
-        }
-    }
-    const faceJobs = formwork
-        ? list.map(function (view) { return buildFaceGroup(view).then(function (b) { return b.chains; }); })
-        : [];
-    return Promise.all(jobs.concat([Promise.all(faceJobs)])).then(function (all) {
-        const chainsByFace = all[all.length - 1] || [];
-        world.applyMatrix4(new THREE.Matrix4().makeRotationX(Math.PI / 2));
-        const group = new THREE.Group();
-        group.add(world);
-        world.updateMatrixWorld(true);
-        const pieces = new THREE.Box3().setFromObject(world);
-        const zTop = pieces.isEmpty() ? 3000 : Math.max(pieces.max.z, 100) + 50;
-
-        const walls = wallPolygons(list, -5);
-        for (let i = 0; i < walls.length; i++) group.add(walls[i]);
-
-        let minX = Infinity; let maxX = -Infinity; let minY = Infinity; let maxY = -Infinity;
-        for (let i = 0; i < list.length; i++) {
-            const a = planPoint(list[i].P1X, list[i].P1Z);
-            const b = planPoint(list[i].P2X, list[i].P2Z);
-            minX = Math.min(minX, a.x, b.x); maxX = Math.max(maxX, a.x, b.x);
-            minY = Math.min(minY, a.y, b.y); maxY = Math.max(maxY, a.y, b.y);
-        }
-        const span = Number.isFinite(minX) ? Math.max(maxX - minX, maxY - minY, 1000) : 1000;
-        const t = Math.min(260, Math.max(70, span * 0.012));
-
-        const rows = [];
-        for (let i = 0; i < list.length; i++) {
-            const view = list[i];
-            const a = planPoint(view.P1X, view.P1Z);
-            const u = { x: Number(view.UX) || 0, y: -(Number(view.UZ) || 0) };
-            const n = { x: Number(view.NX) || 0, y: -(Number(view.NZ) || 0) };
-            const length = Number(view.LengthMm) || 0;
-            let stops = [0, length];
-            let labels = [formatMeters(length)];
-            let offset = 2.2 * t;
-            if (formwork) {
-                const chain = (chainsByFace[i] && chainsByFace[i].horizontal) || [];
-                if (chain.length) {
-                    stops = [chain[0].from].concat(chain.map(function (s) { return s.to; }));
-                    labels = chain.map(function (s) { return s.label; });
-                }
-                offset = 2.2 * t + 150;
-                const mid = { x: a.x + u.x * length / 2 + n.x * (offset + 2.6 * t), y: a.y + u.y * length / 2 + n.y * (offset + 2.6 * t) };
-                group.add(planFaceLabel(THREE, view.FaceName ? String(view.FaceName).split(' ')[0] : 'F-' + view.FaceId, faceColorHex(view), t, mid.x, mid.y, zTop));
-            }
-            rows.push({ ax: a.x, ay: a.y, ux: u.x, uy: u.y, nx: n.x, ny: n.y, offset: offset, stops: stops, labels: labels });
-        }
-        group.add(buildPlanDims(THREE, rows, t, zTop));
-        return { group: group, result: result, holders: holders };
+    collectPieces(list, world, sceneIndex(), holders, jobs, result);
+    return Promise.all(jobs).then(function () {
+        return { group: world, result: result, holders: holders };
     });
 }
 
-export { buildPlanGroup };
+export { buildPerspectiveGroup };
 
 /* ---------- lista y visor ---------- */
 
@@ -550,15 +738,29 @@ function mount() {
     syncPlanButton();
     let lastDesignId = 0;
     let colorsOn = false;
+    let linesOn = false;
     let currentHolders = null;
     let viewOpen = false;
     const colorsBtn = document.getElementById('plugin-blocks-tool-colors');
+    const linesBtn = document.getElementById('plugin-blocks-tool-lines');
+
+    function syncViewTool(btn, on, show) {
+        if (!btn) return;
+        btn.style.display = show ? '' : 'none';
+        btn.classList.toggle('is-on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
 
     function syncColorsButton(show) {
-        if (!colorsBtn) return;
-        colorsBtn.style.display = show ? '' : 'none';
-        colorsBtn.classList.toggle('is-on', colorsOn);
-        colorsBtn.setAttribute('aria-pressed', colorsOn ? 'true' : 'false');
+        syncViewTool(colorsBtn, colorsOn, show);
+        syncViewTool(linesBtn, linesOn, show);
+    }
+
+    function paintViewStyle() {
+        if (!currentHolders) return;
+        if (linesOn) applyAssemblyColors(currentHolders, false);
+        applyAssemblyLines(currentHolders, linesOn);
+        if (!linesOn) applyAssemblyColors(currentHolders, colorsOn);
     }
 
     function showFaces(on, faceId) {
@@ -571,8 +773,6 @@ function mount() {
     let selectedFaceId = 0;
     let lastViews = [];
     const viewCache = new Map();
-    const PLAN_FORMWORK = -1;
-    const PLAN_WALLS = -2;
 
     function listIsOpen() {
         return !!(modalEl && !modalEl.hidden);
@@ -633,7 +833,18 @@ function mount() {
         colorsBtn.addEventListener('click', function (ev) {
             ev.preventDefault();
             colorsOn = !colorsOn;
-            if (currentHolders) applyAssemblyColors(currentHolders, colorsOn);
+            if (colorsOn) linesOn = false;
+            paintViewStyle();
+            syncColorsButton(true);
+        });
+    }
+
+    if (linesBtn) {
+        linesBtn.addEventListener('click', function (ev) {
+            ev.preventDefault();
+            linesOn = !linesOn;
+            if (linesOn) colorsOn = false;
+            paintViewStyle();
             syncColorsButton(true);
         });
     }
@@ -702,10 +913,7 @@ function mount() {
             body.appendChild(tr);
             return;
         }
-        const planName = listText('data-plan-formwork', 'Planta');
-        const wallsName = listText('data-plan-walls', 'Planta muros');
-        addListRow(PLAN_FORMWORK, planName, planName, 'ri-layout-grid-line', function () { openPlan('formwork', planName); });
-        addListRow(PLAN_WALLS, wallsName, wallsName, 'ri-layout-grid-line', function () { openPlan('walls', wallsName); });
+        for (let i = 0; i < captures.length; i++) addCaptureRow(captures[i]);
         for (let i = 0; i < views.length; i++) {
             const v = views[i] || {};
             const title = (v.FaceName || '') + ' · Muro ' + (v.WallId || '') + ' · ' + formatDeg(v.WallAngleDeg) + ' · ' + (v.ElementCount || 0);
@@ -715,6 +923,281 @@ function mount() {
         }
         markSelected();
     }
+
+    /* ---------- vistas 3D capturadas ---------- */
+    let captures = [];
+    const CAPTURE_ROW_BASE = -1000;
+    function captureRowId(c) {
+        return CAPTURE_ROW_BASE - Number(c.id);
+    }
+
+    function addCaptureRow(c) {
+        addListRow(captureRowId(c), c.name, c.name, c.mmPerPx > 0 ? 'ri-ruler-2-line' : 'ri-camera-line', function () { openCapture(c); });
+        const row = body.lastElementChild;
+        const actions = row && row.querySelector('.desing2-material-count__row-actions');
+        if (!actions) return;
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'btn btn-sm btn-icon btn-text-danger rounded-pill';
+        const delTitle = listText('data-capture-delete', 'Borrar la vista capturada');
+        del.title = delTitle;
+        del.setAttribute('aria-label', delTitle + ' ' + c.name);
+        del.innerHTML = '<i class="icon-base ri ri-delete-bin-line" aria-hidden="true"></i>';
+        del.addEventListener('click', function (ev) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (!window.confirm(format(listText('data-capture-confirm', '¿Borrar «{0}»?'), [c.name]))) return;
+            deleteCapture(c.id).then(function () {
+                if (selectedFaceId === captureRowId(c)) setPdfView(null, '');
+                return refreshCaptures();
+            }).catch(function (err) { notify((err && err.message) || 'IndexedDB'); });
+        });
+        actions.insertBefore(del, actions.firstChild);
+    }
+
+    function refreshCaptures() {
+        if (!lastDesignId) return Promise.resolve([]);
+        return listCaptures(lastDesignId)
+            .catch(function () { return []; })
+            .then(function (rows) {
+                captures = rows;
+                if (body) paintList(lastViews);
+                return rows;
+            });
+    }
+
+    /** La captura se ve en el mismo visor, como una lámina con la imagen (zoom y encuadre del visor). */
+    function openCapture(c) {
+        const box = window.Desing2ArticleStlBox;
+        const preview = window.TandemCadBlockPreview;
+        if (!box || !preview || typeof preview.loadScene !== 'function') return;
+        selectedFaceId = captureRowId(c);
+        markSelected();
+        const token = ++openToken;
+        viewOpen = true;
+        currentHolders = null;
+        setPdfView(null, '');
+        const host = box.open(c.name, listText('data-loading', 'Cargando vista…'));
+        new THREE.TextureLoader().load(c.dataUrl, function (texture) {
+            if (token !== openToken) return;
+            if ('SRGBColorSpace' in THREE) texture.colorSpace = THREE.SRGBColorSpace;
+            const w = Number(c.width) || texture.image.width || 1;
+            const h = Number(c.height) || texture.image.height || 1;
+            const group = new THREE.Group();
+            group.add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide })));
+            preview.loadScene(host, group, box.missingText(), 'front');
+            syncColorsButton(false);
+            showFaces(false, null);
+            setPdfView(null, c.name, c);
+            box.status(c.name + ' · ' + (c.mmPerPx > 0
+                ? format(listText('data-capture-real', '{0} × {1} m reales'), [(w * c.mmPerPx / 1000).toFixed(2), (h * c.mmPerPx / 1000).toFixed(2)])
+                : w + ' × ' + h + ' px'));
+        });
+    }
+
+    /* Capturar: se oculta todo, se encuadra el diseño en 3D y el botón flotante hace la foto. */
+    const captureBtn = document.getElementById('desing2AssemblyViewsCapture');
+    let captureBar = null;
+    let captureScaled = false;
+    function captureHint() {
+        return captureScaled
+            ? listText('data-capture-hint-scaled', 'Encuadra la vista (mejor de frente o desde arriba) y pulsa Capturar: saldrá a escala')
+            : listText('data-capture-hint', 'Encuadra la vista 3D y pulsa Capturar');
+    }
+    function endCaptureMode() {
+        endWindowPick();
+        if (captureBar && captureBar.parentNode) captureBar.parentNode.removeChild(captureBar);
+        captureBar = null;
+        if (modalEl) {
+            modalEl.hidden = false;
+            modalEl.setAttribute('aria-hidden', 'false');
+        }
+    }
+    function startCaptureMode(scaled) {
+        if (captureBar || typeof window.maStlDesing2CaptureViewPng !== 'function') return;
+        captureScaled = !!scaled;
+        const box = document.getElementById('desing2-article-stl');
+        const boxClose = document.getElementById('desing2-article-stl-close');
+        if (box && !box.hidden && boxClose) boxClose.click();
+        viewOpen = false;
+        selectedFaceId = 0;
+        setPdfView(null, '');
+        showFaces(false, null);
+        if (modalEl) {
+            modalEl.hidden = true;
+            modalEl.setAttribute('aria-hidden', 'true');
+        }
+        captureBar = document.createElement('div');
+        captureBar.className = 'desing2-assembly-capture-bar';
+        const text = document.createElement('span');
+        text.textContent = captureHint();
+        const shoot = document.createElement('button');
+        shoot.type = 'button';
+        shoot.className = 'btn btn-sm btn-primary';
+        shoot.innerHTML = '<i class="icon-base ri ri-camera-line" aria-hidden="true"></i> ' + listText('data-capture-shoot', 'Capturar');
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'btn btn-sm btn-outline-secondary';
+        cancel.textContent = listText('data-capture-cancel', 'Cancelar');
+        captureBar.appendChild(text);
+        captureBar.appendChild(shoot);
+        captureBar.appendChild(cancel);
+        (canvasHost || document.body).appendChild(captureBar);
+        cancel.addEventListener('click', function () { endCaptureMode(); });
+        shoot.addEventListener('click', function () {
+            startWindowPick(text, shoot);
+        });
+    }
+
+    /** Lienzo 3D del diseño: el mayor <canvas> visible del visor. */
+    function mainCanvas() {
+        const host = canvasHost || document;
+        const list = host.querySelectorAll('canvas');
+        let best = null;
+        let area = 0;
+        for (let i = 0; i < list.length; i++) {
+            const a = list[i].clientWidth * list[i].clientHeight;
+            if (a > area) {
+                area = a;
+                best = list[i];
+            }
+        }
+        return best;
+    }
+
+    /* Ventana por dos puntos: primer clic = esquina, se ve el rectángulo, segundo clic = esquina opuesta. */
+    let pickLayer = null;
+    function endWindowPick() {
+        if (pickLayer && pickLayer.parentNode) pickLayer.parentNode.removeChild(pickLayer);
+        pickLayer = null;
+        document.removeEventListener('keydown', onPickKey, true);
+    }
+    function onPickKey(ev) {
+        if (ev.key !== 'Escape') return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        endWindowPick();
+        if (captureBar) {
+            const span = captureBar.querySelector('span');
+            const btnShoot = captureBar.querySelector('.btn-primary');
+            if (span) span.textContent = captureHint();
+            if (btnShoot) btnShoot.disabled = false;
+        }
+    }
+    function startWindowPick(text, shoot) {
+        const canvas = mainCanvas();
+        const host = canvasHost || document.body;
+        if (!canvas || pickLayer) return;
+        const hostRect = host.getBoundingClientRect();
+        const rect = canvas.getBoundingClientRect();
+        pickLayer = document.createElement('div');
+        pickLayer.className = 'desing2-assembly-capture-pick';
+        pickLayer.style.left = (rect.left - hostRect.left + host.scrollLeft) + 'px';
+        pickLayer.style.top = (rect.top - hostRect.top + host.scrollTop) + 'px';
+        pickLayer.style.width = rect.width + 'px';
+        pickLayer.style.height = rect.height + 'px';
+        const band = document.createElement('div');
+        band.className = 'desing2-assembly-capture-band';
+        band.hidden = true;
+        pickLayer.appendChild(band);
+        host.appendChild(pickLayer);
+        document.addEventListener('keydown', onPickKey, true);
+        shoot.disabled = true;
+        text.textContent = listText('data-capture-first', 'Marca la primera esquina de la ventana (Esc para volver)');
+        let first = null;
+        function local(ev) {
+            const r = pickLayer.getBoundingClientRect();
+            return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+        }
+        function drawBand(a, b) {
+            band.hidden = false;
+            band.style.left = Math.min(a.x, b.x) + 'px';
+            band.style.top = Math.min(a.y, b.y) + 'px';
+            band.style.width = Math.abs(b.x - a.x) + 'px';
+            band.style.height = Math.abs(b.y - a.y) + 'px';
+        }
+        pickLayer.addEventListener('pointermove', function (ev) {
+            if (first) drawBand(first, local(ev));
+        });
+        pickLayer.addEventListener('pointerdown', function (ev) {
+            if (ev.button !== 0) return;
+            ev.preventDefault();
+            ev.stopPropagation();
+            const p = local(ev);
+            if (!first) {
+                first = p;
+                drawBand(p, p);
+                text.textContent = listText('data-capture-second', 'Marca la esquina opuesta');
+                return;
+            }
+            const second = p;
+            const cssW = rect.width;
+            const cssH = rect.height;
+            endWindowPick();
+            text.textContent = listText('data-capture-saving', 'Guardando la vista…');
+            // La barra y el rectángulo son HTML: la foto es solo del 3D.
+            const winLong = Math.max(Math.abs(second.x - first.x), Math.abs(second.y - first.y));
+            const longPx = captureLongFor(winLong, Math.max(cssW, cssH), 2400, 6000);
+            let dataUrl = '';
+            let mmPerCssPx = 0;
+            if (captureScaled) {
+                const shot = window.maStlDesing2CaptureViewScaledPng(longPx);
+                dataUrl = shot ? shot.dataUrl : '';
+                mmPerCssPx = shot ? shot.mmPerCssPx : 0;
+            } else {
+                dataUrl = window.maStlDesing2CaptureViewPng(longPx);
+            }
+            const fail = function (err) {
+                shoot.disabled = false;
+                text.textContent = captureHint();
+                notify((err && err.message) || listText('data-capture-failed', 'No se pudo capturar la vista'));
+            };
+            if (!dataUrl) {
+                fail(null);
+                return;
+            }
+            let mmPerPx = 0;
+            imageSize(dataUrl)
+                .then(function (size) {
+                    const crop = windowCropRect(first, second, cssW, cssH, size.width, size.height);
+                    if (!crop) throw new Error(listText('data-capture-small', 'La ventana es demasiado pequeña'));
+                    if (mmPerCssPx > 0) mmPerPx = capturedMmPerPx(mmPerCssPx, cssW, size.width);
+                    return cropDataUrl(dataUrl, crop);
+                })
+                .then(function (cut) {
+                    return addCapture({
+                        designId: lastDesignId,
+                        name: nextCaptureName(captures, captureScaled
+                            ? listText('data-capture-name-scaled', 'Vista a escala')
+                            : listText('data-capture-name', 'Vista 3D')),
+                        dataUrl: cut.dataUrl,
+                        width: cut.width,
+                        height: cut.height,
+                        mmPerPx: mmPerPx,
+                    });
+                })
+                .then(function (row) {
+                    endCaptureMode();
+                    return refreshCaptures().then(function () {
+                        notify(format(listText('data-capture-done', '«{0}» añadida a las vistas del plano de montaje'), [row.name]));
+                        const saved = captures.find(function (c) { return c.id === row.id; });
+                        if (saved) openCapture(saved);
+                    });
+                })
+                .catch(fail);
+        });
+    }
+    if (captureBtn) captureBtn.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        if (!lastDesignId) return;
+        startCaptureMode(false);
+    });
+    const captureScaledBtn = document.getElementById('desing2AssemblyViewsCaptureScaled');
+    if (captureScaledBtn) captureScaledBtn.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        if (!lastDesignId || typeof window.maStlDesing2CaptureViewScaledPng !== 'function') return;
+        startCaptureMode(true);
+    });
 
     function fetchView(faceId) {
         const key = lastDesignId + ':' + faceId;
@@ -740,40 +1223,11 @@ function mount() {
         return viewCache.get(key);
     }
 
-    /** Planta: todas las caras juntas, desde arriba, en el mismo visor. */
-    function openPlan(mode, title) {
-        const box = window.Desing2ArticleStlBox;
-        const preview = window.TandemCadBlockPreview;
-        if (!box || !preview || typeof preview.loadScene !== 'function') {
-            notify(listText('data-error', 'No se pudo cargar la vista'));
-            return;
-        }
-        selectedFaceId = mode === 'walls' ? PLAN_WALLS : PLAN_FORMWORK;
-        markSelected();
-        const token = ++openToken;
-        viewOpen = true;
-        const host = box.open(title, listText('data-loading', 'Cargando vista…'));
-        currentHolders = null;
-        Promise.all(lastViews.map(function (v) { return fetchView(Number(v.FaceId)); }))
-            .then(function (views) { return buildPlanGroup(views, mode); })
-            .then(function (built) {
-                if (token !== openToken) return;
-                currentHolders = built.holders;
-                if (colorsOn) applyAssemblyColors(currentHolders, true);
-                preview.loadScene(host, built.group, box.missingText(), 'front');
-                syncColorsButton(mode === 'formwork');
-                showFaces(true, null);
-                let status = title + ' · ' + format(listText('data-plan-status', '{0} vistas'), [lastViews.length]);
-                const rough = built.result.approx + built.result.missing;
-                if (rough > 0) status += ' · ' + format(listText('data-approx', '{0} aproximadas: encofra para verlas exactas'), [rough]);
-                box.status(status);
-            })
-            .catch(function (err) {
-                if (token !== openToken) return;
-                const message = (err && err.message) || listText('data-error', 'No se pudo cargar la vista');
-                box.status(message);
-                notify(message);
-            });
+    function viewById(faceId) {
+        const pack = readyLiveAssembly();
+        const id = Number(faceId);
+        if (pack && pack.byId && pack.byId.has(id)) return Promise.resolve(pack.byId.get(id));
+        return fetchView(faceId);
     }
 
     function openList(views) {
@@ -800,8 +1254,10 @@ function mount() {
         viewOpen = true;
         const title = (summary && summary.FaceName) || ('F-' + faceId);
         const host = box.open(title, listText('data-loading', 'Cargando vista…'));
+        if (typeof box.busy === 'function') box.busy(true, listText('data-loading', 'Cargando vista…'));
         currentHolders = null;
-        fetchView(faceId)
+        setPdfView(null, '');
+        viewById(faceId)
             .then(function (view) {
                 return buildFaceGroup(view).then(function (built) {
                     return { view: view, built: built };
@@ -810,8 +1266,9 @@ function mount() {
             .then(function (done) {
                 if (token !== openToken) return;
                 currentHolders = done.built.holders;
-                if (colorsOn) applyAssemblyColors(currentHolders, true);
+                paintViewStyle();
                 preview.loadScene(host, done.built.group, box.missingText(), 'front');
+                setPdfView(done.built.group, done.view.FaceName || title);
                 syncColorsButton(true);
                 showFaces(true, faceId);
                 const view = done.view;
@@ -820,14 +1277,178 @@ function mount() {
                 const rough = done.built.result.approx + done.built.result.missing;
                 if (rough > 0) status += ' · ' + format(listText('data-approx', '{0} aproximadas: encofra para verlas exactas'), [rough]);
                 box.status(status);
+                if (typeof box.busy === 'function') box.busy(false);
             })
             .catch(function (err) {
                 if (token !== openToken) return;
                 const message = (err && err.message) || listText('data-error', 'No se pudo cargar la vista');
                 box.status(message);
+                if (typeof box.busy === 'function') box.busy(false);
                 notify(message);
             });
     }
+
+    /* PDF de la vista abierta a una escala fija (1 mm de papel = escala mm reales). */
+    const scaleSelect = document.getElementById('desing2AssemblyViewsScale');
+    const pdfBtn = document.getElementById('desing2AssemblyViewsPdf');
+    let pdfGroup = null;
+    let pdfTitle = '';
+    let pdfCapture = null;
+    let pdfBusy = false;
+    if (scaleSelect && !scaleSelect.options.length) {
+        for (let i = 0; i < ASSEMBLY_SCALES.length; i++) {
+            const opt = document.createElement('option');
+            opt.value = String(ASSEMBLY_SCALES[i]);
+            opt.textContent = '1:' + ASSEMBLY_SCALES[i];
+            if (ASSEMBLY_SCALES[i] === DEFAULT_SCALE) opt.selected = true;
+            scaleSelect.appendChild(opt);
+        }
+    }
+    /** Vista abierta para el PDF: un grupo a escala o una captura 3D (sin escala). */
+    function setPdfView(group, title, capture) {
+        pdfGroup = group || null;
+        pdfTitle = title || '';
+        pdfCapture = capture || null;
+        if (pdfBtn) pdfBtn.disabled = !(pdfGroup || pdfCapture) || pdfBusy;
+        if (scaleSelect) scaleSelect.disabled = !!pdfCapture && !(pdfCapture.mmPerPx > 0);
+    }
+    setPdfView(null, '');
+    if (pdfBtn) pdfBtn.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        if (!(pdfGroup || pdfCapture) || pdfBusy) return;
+        const scale = Number(scaleSelect && scaleSelect.value) || DEFAULT_SCALE;
+        const group = pdfGroup;
+        const capture = pdfCapture;
+        const title = pdfTitle;
+        pdfBusy = true;
+        pdfBtn.disabled = true;
+        loadPdfMake(listText('data-pdf-lib', ''), listText('data-pdf-fonts', ''))
+            .then(function (pdfMake) {
+                const texts = { view: listText('data-pdf-view', 'VISTA'), scale: listText('data-pdf-scale', 'Escala') };
+                if (capture && !(capture.mmPerPx > 0)) {
+                    pdfMake.createPdf(capturePdfDefinition(capture, texts, 'A4')).download(pdfFileName(lastDesignId, capture.name, 'sin-escala').replace('-1-sin-escala', ''));
+                    return;
+                }
+                if (capture) {
+                    const real = { width: capture.width * capture.mmPerPx, height: capture.height * capture.mmPerPx };
+                    const scaledImage = { dataUrl: capture.dataUrl, paperWidthMm: real.width / scale, paperHeightMm: real.height / scale };
+                    pdfMake.createPdf(viewPdfDefinition(scaledImage, capture.name, scale, texts)).download(pdfFileName(lastDesignId, capture.name, scale));
+                    notify(format(listText('data-pdf-done', 'PDF a escala 1:{0}: {1} × {2} mm de papel'), [
+                        scale, Math.round(scaledImage.paperWidthMm), Math.round(scaledImage.paperHeightMm),
+                    ]));
+                    return;
+                }
+                const image = renderViewAtScale(THREE, group, scale);
+                if (!image) throw new Error(listText('data-pdf-empty', 'La vista está vacía'));
+                const doc = viewPdfDefinition(image, title, scale, texts);
+                pdfMake.createPdf(doc).download(pdfFileName(lastDesignId, title, scale));
+                notify(format(listText('data-pdf-done', 'PDF a escala 1:{0}: {1} × {2} mm de papel'), [
+                    scale, Math.round(image.paperWidthMm), Math.round(image.paperHeightMm),
+                ]));
+            })
+            .catch(function (err) {
+                notify((err && err.message) || listText('data-error', 'No se pudo cargar la vista'));
+            })
+            .then(function () {
+                pdfBusy = false;
+                pdfBtn.disabled = !(pdfGroup || pdfCapture);
+            });
+    });
+
+    /* Plano general: todas las vistas a escala en una hoja A0–A3 que se puede recolocar. */
+    const sheetBtn = document.getElementById('desing2AssemblyViewsSheet');
+    if (sheetBtn) sheetBtn.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        if (!lastViews.length) return;
+        overlay(true, listText('data-sheet-building', 'Preparando vistas…'));
+        const viewsReady = Promise.all(lastViews.map(function (v) { return viewById(Number(v.FaceId)); }));
+        viewsReady.then(function (views) {
+            overlay(false);
+            const front = [0, 0, 1];
+            const sources = [
+                { id: 'persp', title: listText('data-sheet-perspective', 'Perspectiva'), dir: [1, 0.85, 1], noScale: true, build: function () { return buildPerspectiveGroup(views); } },
+            ];
+            captures.forEach(function (c) {
+                const scaled = c.mmPerPx > 0;
+                sources.push({
+                    id: 'c' + c.id,
+                    title: c.name,
+                    noScale: !scaled,
+                    image: {
+                        dataUrl: c.dataUrl,
+                        width: scaled ? c.width * c.mmPerPx : c.width,
+                        height: scaled ? c.height * c.mmPerPx : c.height,
+                    },
+                });
+            });
+            views.forEach(function (view) {
+                if (!(Array.isArray(view.Elements) && view.Elements.length)) return;
+                sources.push({
+                    id: 'f' + view.FaceId,
+                    title: view.FaceName || ('F-' + view.FaceId),
+                    dir: front,
+                    build: function () { return buildFaceGroup(view); },
+                });
+            });
+            openSheetEditor({
+                THREE: THREE,
+                sources: sources,
+                views: views,
+                style: function (holders, mode) {
+                    // Por vista: normal (como el visor sin estilo), colores del maestro o líneas.
+                    applyAssemblyLines(holders, mode === 'lines');
+                    applyAssemblyColors(holders, mode === 'colors');
+                },
+                designId: lastDesignId,
+                context: listText('data-sheet-context', ''),
+                logoUrl: listText('data-sheet-logo', ''),
+                pdfLib: listText('data-pdf-lib', ''),
+                pdfFonts: listText('data-pdf-fonts', ''),
+                notify: notify,
+                texts: {
+                    title: listText('data-sheet-title', 'Generar PDF'),
+                    sheetTitle: listText('data-sheet-heading', 'PLANO DE MONTAJE'),
+                    format: listText('data-sheet-paper', 'Formato'),
+                    scale: listText('data-pdf-scale', 'Escala'),
+                    view: listText('data-pdf-view', 'VISTA'),
+                    dropHint: listText('data-sheet-drop', 'Arrastra las vistas de la derecha a la hoja'),
+                    dragHint: listText('data-sheet-drag', 'Arrástrala a la hoja'),
+                    remove: listText('data-sheet-remove', 'Quitar de la hoja'),
+                    noScale: listText('data-sheet-no-scale', 'sin escala'),
+                    defaultScale: listText('data-sheet-default-scale', 'Escala por defecto'),
+                    viewScale: listText('data-sheet-view-scale', 'Escala de esta vista'),
+                    various: listText('data-sheet-various', 'Varias'),
+                    viewStyle: listText('data-sheet-view-style', 'Estilo de esta vista'),
+                    styleNormal: listText('data-sheet-style-normal', 'Normal'),
+                    styleColors: listText('data-sheet-style-colors', 'Colores'),
+                    styleLines: listText('data-sheet-style-lines', 'Líneas'),
+                    fit: listText('data-sheet-fit', 'Encuadrar'),
+                    undo: listText('data-sheet-undo', 'Deshacer (Ctrl+Z)'),
+                    hideControls: listText('data-sheet-hide-controls', 'Ocultar escala y tipo de vista'),
+                    showControls: listText('data-sheet-show-controls', 'Mostrar escala y tipo de vista'),
+                    renameHint: listText('data-sheet-rename', 'Doble clic para cambiar el nombre de la vista'),
+                    resize: listText('data-sheet-resize', 'Arrastra para cambiar el tamaño'),
+                    redo: listText('data-sheet-redo', 'Rehacer (Ctrl+Y)'),
+                    pdfBuilding: listText('data-sheet-pdf-building', 'Generando el PDF…'),
+                    rendering: listText('data-sheet-rendering', 'Pintando la vista…'),
+                    navHint: listText('data-sheet-nav', 'Rueda: zoom · Arrastrar el papel o botón central: mover'),
+                    close: listText('data-sheet-close', 'Cerrar'),
+                    building: listText('data-sheet-building', 'Preparando vistas…'),
+                    empty: listText('data-empty', 'No hay vistas'),
+                    outside: listText('data-sheet-outside', '{0} vistas fuera de la hoja: muévelas, quítalas o cambia escala o papel'),
+                    ready: listText('data-sheet-ready', '{0} vistas en la hoja'),
+                    legend: listText('data-sheet-legend', 'Leyenda de paneles'),
+                    panel: listText('data-sheet-panel', 'Panel'),
+                    filler: listText('data-sheet-filler', 'Remate'),
+                    design: listText('data-sheet-design', 'Diseño'),
+                    date: listText('data-sheet-date', 'Fecha'),
+                },
+            });
+        }).catch(function (err) {
+            overlay(false);
+            notify((err && err.message) || listText('data-error', 'No se pudo cargar la vista'));
+        });
+    });
 
     if (searchInput && body) {
         searchInput.addEventListener('input', function () {
@@ -847,95 +1468,21 @@ function mount() {
             notify(attr(btn, 'data-need-design', 'Abre un diseño para generar el plano de montaje'));
             return;
         }
-        const url = attr(btn, 'data-url', '');
-        if (!url) return;
-        const failed = attr(btn, 'data-error', 'No se pudo generar el plano de montaje');
-        const working = attr(btn, 'data-working', 'Generando plano de montaje…');
-
-        function generate(force) {
-            return fetch(url, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-                body: 'designId=' + encodeURIComponent(String(id)) + (force ? '&force=true' : ''),
-            })
-                .then(function (response) { return response.json(); })
-                .then(function (data) {
-                    if (!data || data.ok === false) throw new Error((data && (data.message || data.Message)) || failed);
-                    return data;
-                });
+        /* Las vistas ya están en la lista que se monta al pintar. El clic solo la lee. */
+        const pack = readyLiveAssembly();
+        const views = pack && pack.views ? pack.views.filter(function (v) { return v.ElementCount > 0; }) : [];
+        if (!views.length) {
+            notify(attr(btn, 'data-no-pieces', 'No hay encofrado: pulsa Encofrar y vuelve a generar el plano de montaje'));
+            return;
         }
-
-        /* El icono solo está en Encofrar / Colores: lo que se ve es el diseño y su encofrado actuales.
-           1) Muros sin guardar → se guardan. 2) Recuento ausente o anterior a los muros → se guarda el encofrado
-           de pantalla (como Guardar del recuento). 3) Se genera; si se guardó algo, se fuerza. */
-        function saveDesignIfNeeded() {
-            const save = window.maStlDesing2SaveDesignWallsToServer;
-            if (typeof save !== 'function') return Promise.resolve(false);
-            let changed = false;
-            let step = Promise.resolve();
-            if (typeof window.maStlDesing2WallsHaveUnsavedChanges === 'function' && window.maStlDesing2WallsHaveUnsavedChanges()) {
-                step = step.then(function () {
-                    overlay(true, attr(btn, 'data-saving-walls', 'Guardando los muros…'));
-                    return save({ includePhoto: false, quiet: true });
-                }).then(function (walls) {
-                    if (!walls || walls.ok !== true) throw new Error((walls && walls.message) || failed);
-                    changed = true;
-                });
-            }
-            return step
-                .then(function () {
-                    const stateUrl = attr(btn, 'data-state-url', '');
-                    if (!stateUrl) return { ok: false };
-                    const join = stateUrl.indexOf('?') >= 0 ? '&' : '?';
-                    return fetch(stateUrl + join + 'designId=' + encodeURIComponent(String(id)), {
-                        credentials: 'same-origin',
-                        headers: { Accept: 'application/json' },
-                    }).then(function (response) { return response.json(); });
-                })
-                .then(function (state) {
-                    const current = state && state.ok !== false && Number(state.pieceCount) > 0 && state.stale !== true;
-                    if (current || sceneIndex().formwork.length === 0) return changed;
-                    overlay(true, attr(btn, 'data-saving', 'Guardando el recuento…'));
-                    return save({ articlesOnly: true, includePhoto: false, quiet: true }).then(function (saved) {
-                        if (!saved || saved.ok !== true || !(Number(saved.articleCount) > 0)) {
-                            throw new Error((saved && saved.message) || failed);
-                        }
-                        return true;
-                    });
-                });
-        }
-
-        busy = true;
-        btn.disabled = true;
-        overlay(true, working);
-        saveDesignIfNeeded()
-            .then(function (saved) {
-                overlay(true, working);
-                return generate(saved === true);
-            })
-            .then(function (data) {
-                lastDesignId = id;
-                let message = resultMessage(data);
-                if (data.reused) message = attr(btn, 'data-unchanged', 'Sin cambios en el diseño: vistas ya generadas') + ' · ' + message;
-                notify(message);
-                const views = Array.isArray(data.views) ? data.views : [];
-                if (views.length && placedPieces(data) > 0) {
-                    viewOpen = false;
-                    selectedFaceId = 0;
-                    if (!data.reused) viewCache.clear();
-                    showFaces(true, null);
-                    openList(views);
-                }
-            })
-            .catch(function (err) {
-                notify((err && err.message) || failed);
-            })
-            .then(function () {
-                overlay(false);
-                busy = false;
-                btn.disabled = false;
-            });
+        lastDesignId = id;
+        viewOpen = false;
+        selectedFaceId = 0;
+        showFaces(true, null);
+        openList(views);
+        refreshCaptures();
+        const pieces = pack.pieceCount || 0;
+        notify(format(attr(btn, 'data-done', 'Plano de montaje: {0} vistas con {1} piezas'), [views.length, pieces]));
     });
 }
 

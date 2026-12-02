@@ -703,7 +703,7 @@ export function maStlWallAiWordMatch(token, word) {
 export const MA_STL_WALL_AI_VOCAB = {
     materials: [
         { w: 3, words: ['material', 'materiales', 'materials', 'bom', 'takeoff'] },
-        { w: 3, words: ['despiece', 'despieces', 'desglose', 'breakdown'] },
+        { w: 3, words: ['recuento', 'despiece', 'despieces', 'desglose', 'breakdown', 'takeoffs'] },
         { w: 1.8, words: ['pieza', 'piezas', 'articulo', 'articulos', 'parts', 'part', 'pieces', 'piece', 'items', 'components'] },
         { w: 1, words: ['lista', 'listado', 'relacion', 'listar', 'list', 'listing'] },
         { w: 1, words: ['encofrado', 'encofrar', 'encofrados', 'encofrarlo', 'formwork', 'formworks', 'forms', 'form', 'shuttering'] },
@@ -2091,6 +2091,50 @@ export function maStlWallAiSwapCombos(widthMm, opts) {
     return out;
 }
 
+/**
+ * Particiones de un vano (suma exacta): anchos de catálogo ≤ total.
+ * Para remocular varios paneles juntos o apilar tumbados (alturas).
+ * @param {number} totalMm
+ * @param {{ maxPieces?: number, minPieces?: number, excludeExact?: number[][] }} [opts]
+ */
+export function maStlWallAiPartitionCombos(totalMm, opts) {
+    opts = opts || {};
+    const total = Math.round(Number(totalMm) || 0);
+    if (total < 300) return [];
+    const widths = MA_STL_WALL_AI_PANEL_WIDTHS_MM.filter(function (w) { return w <= total; })
+        .sort(function (a, b) { return b - a; });
+    const maxPieces = opts.maxPieces || 6;
+    const minPieces = opts.minPieces != null ? opts.minPieces : 1;
+    const out = [];
+    const walk = function (left, from, acc) {
+        if (left === 0) {
+            if (acc.length >= minPieces) out.push(acc.slice());
+            return;
+        }
+        if (acc.length >= maxPieces) return;
+        for (let i = from; i < widths.length; i++) {
+            if (widths[i] > left) continue;
+            acc.push(widths[i]);
+            walk(left - widths[i], i, acc);
+            acc.pop();
+        }
+    };
+    walk(total, 0, []);
+    const skip = Array.isArray(opts.excludeExact) ? opts.excludeExact : [];
+    const same = function (a, b) {
+        return a.length === b.length && a.every(function (v, i) { return v === b[i]; });
+    };
+    const filtered = skip.length
+        ? out.filter(function (c) { return !skip.some(function (ex) { return same(c, ex); }); })
+        : out;
+    filtered.sort(function (a, b) {
+        if (a.length !== b.length) return a.length - b.length;
+        for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return b[i] - a[i];
+        return 0;
+    });
+    return filtered;
+}
+
 /** Lee la respuesta a una pregunta del cambio guiado. */
 export function maStlWallAiParseSwapChoice(text, combos) {
     const toks = swapTokens(text);
@@ -2192,12 +2236,13 @@ export function maStlWallAiPanelPairs(elements) {
 }
 
 /** Regla `_PanelReplace` de una pareja con una combinación. */
-function swapRule(pair, combo) {
+export function maStlWallAiSwapRule(pair, combo) {
     return {
         alongMm: pair.alongMm, upMm: pair.upMm, pieceWidthMm: pair.pieceWidthMm, pieceHeightMm: pair.pieceHeightMm,
         orientation: pair.orientation, useMm: combo.slice(),
     };
 }
+function swapRule(pair, combo) { return maStlWallAiSwapRule(pair, combo); }
 
 /** Reglas del muro + nuevas (una nueva manda sobre la de la misma posición). */
 export function maStlWallAiMergeReplace(current, rules) {

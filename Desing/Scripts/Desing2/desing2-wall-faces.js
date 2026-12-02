@@ -196,6 +196,12 @@ function buildOneFace(axis, side, id, axes, centroid, eps) {
         p1: { x: p1x, z: p1z },
         p2: { x: p2x, z: p2z },
         lengthMm: hypot(p2x - p1x, p2z - p1z),
+        nx: nLeft.nx * sideSign,
+        nz: nLeft.nz * sideSign,
+        thicknessMm: thicknessMmOf(axis),
+        heightMm: Number(axis.heightMm) > 1 ? Number(axis.heightMm) : 2700,
+        axisP1: { x: axis.p1.x, z: axis.p1.z },
+        axisP2: { x: axis.p2.x, z: axis.p2.z },
     };
 }
 

@@ -179,15 +179,21 @@ function chooseWall(graph, byWall, candidates, phase, origins, strategy) {
 
 function growPhase(graph, byWall, phase, origins, target, strategy) {
     var guard = 0;
+    var walls = Object.keys(graph.byId).map(function (id) { return graph.byId[id]; });
     while (guard < 80) {
         guard += 1;
-        var areas = phaseAreas(byWall, Object.keys(graph.byId).map(function (id) { return graph.byId[id]; }), phase);
+        var areas = phaseAreas(byWall, walls, phase);
         if (areas[phase - 1] >= target - 0.4) break;
         var candidates = unassignedTouching(graph, byWall, phase);
         if (!candidates.length) break;
         var next = chooseWall(graph, byWall, candidates, phase, origins, strategy);
+        var add = areaOf(graph.byId[next]);
+        /* Si la fase ya tiene muro y el siguiente se pasa del cupo, se queda para la fase que viene. */
+        if (areas[phase - 1] > 0.4 && areas[phase - 1] + add > target + 0.4) break;
         byWall[next] = phase;
-        claimJoints(graph, byWall, next, phase);
+        /* Solo los brazos de la esquina que aún caben en el cupo de m².
+           Sin cupo, 5432fa4 se llevaba el plano entero a la fase 1. */
+        claimJoints(graph, byWall, next, phase, target);
     }
 }
 
@@ -475,15 +481,21 @@ function fillMaterial(graph, byWall, phases) {
     return kit;
 }
 
-function claimJoints(graph, byWall, wallId, phase) {
+function claimJoints(graph, byWall, wallId, phase, target) {
     var wall = graph.byId[wallId];
     var ends = wall && wall.conn ? wall.conn : [];
+    var walls = Object.keys(graph.byId).map(function (id) { return graph.byId[id]; });
     for (var i = 0; i < ends.length; i++) {
         var joint = graph.joints[String(ends[i] || '').trim()];
         if (!joint) continue;
         for (var m = 0; m < joint.members.length; m++) {
             var member = joint.members[m];
             if (!graph.byId[member] || byWall[member]) continue;
+            if (target != null) {
+                var areas = phaseAreas(byWall, walls, phase);
+                var nextArea = areas[phase - 1] + areaOf(graph.byId[member]);
+                if (areas[phase - 1] > 0.4 && nextArea > target + 0.4) continue;
+            }
             byWall[member] = phase;
         }
     }
@@ -526,14 +538,15 @@ function solveOne(walls, origins, phaseCount, strategy) {
     for (var o = 0; o < origins.length; o++) {
         if (graph.byId[origins[o]] && usable.indexOf(origins[o]) < 0) usable.push(origins[o]);
     }
-    if (!usable.length && walls.length) usable.push(walls[0].id);
-    for (var s = 0; s < usable.length; s++) {
-        byWall[usable[s]] = 1;
-        claimJoints(graph, byWall, usable[s], 1);
-    }
+    /* Sin muro de origen elegido por el usuario no se inventa el muro 1. */
+    if (!usable.length) return null;
     var total = 0;
     for (var i = 0; i < walls.length; i++) total += areaOf(walls[i]);
     var target = total / Math.max(1, phaseCount);
+    for (var s = 0; s < usable.length; s++) {
+        byWall[usable[s]] = 1;
+        claimJoints(graph, byWall, usable[s], 1, target);
+    }
     growPhase(graph, byWall, 1, usable, target, strategy);
     for (var phase = 2; phase <= phaseCount; phase++) {
         var open = unassignedTouching(graph, byWall, phase - 1);
@@ -546,7 +559,7 @@ function solveOne(walls, origins, phaseCount, strategy) {
         if (!open.length) break;
         var seed = chooseWall(graph, byWall, open, phase, usable, strategy);
         byWall[seed] = phase;
-        claimJoints(graph, byWall, seed, phase);
+        claimJoints(graph, byWall, seed, phase, target);
         if (phase < phaseCount) growPhase(graph, byWall, phase, usable, target, strategy);
     }
     var rest = Object.keys(graph.byId);
@@ -567,8 +580,11 @@ export function solvePhasePlans(walls, origins, phaseCount) {
     var count = Math.max(1, Number(phaseCount) || 1);
     var plans = [];
     var seen = {};
+    var seeds = origins || [];
+    if (!seeds.length) return plans;
     for (var i = 0; i < STRATEGIES.length; i++) {
-        var plan = solveOne(walls, origins || [], count, STRATEGIES[i]);
+        var plan = solveOne(walls, seeds, count, STRATEGIES[i]);
+        if (!plan || !plan.byWall) continue;
         var sign = Object.keys(plan.byWall).sort(function (a, b) { return Number(a) - Number(b); })
             .map(function (id) { return id + ':' + plan.byWall[id]; }).join('|');
         if (seen[sign]) continue;
