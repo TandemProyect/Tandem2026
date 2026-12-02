@@ -31,6 +31,132 @@
   <data name="Common_Intranet" xml:space="preserve">
     <value>Intranet</value>
   </data>
+  <data name="DashDesigns_Btn_Attach" xml:space="preserve">
+    <value>Attach</value>
+  </data>
+  <data name="DashDesigns_Card_CreatedBy" xml:space="preserve">
+    <value>Created by</value>
+  </data>
+  <data name="DashDesigns_Card_EditName" xml:space="preserve">
+    <value>Edit name</value>
+  </data>
+  <data name="DashDesigns_Card_Modified" xml:space="preserve">
+    <value>Last change</value>
+  </data>
+  <data name="DashDesigns_Card_RenameFailed" xml:space="preserve">
+    <value>Could not rename the design.</value>
+  </data>
+  <data name="DashDesigns_Card_RenameSuccess" xml:space="preserve">
+    <value>Name updated.</value>
+  </data>
+  <data name="DashDesigns_Col_Count" xml:space="preserve">
+    <value>Designs</value>
+  </data>
+  <data name="DashDesigns_Col_Created" xml:space="preserve">
+    <value>Created on</value>
+  </data>
+  <data name="DashDesigns_Col_DesignName" xml:space="preserve">
+    <value>Design name</value>
+  </data>
+  <data name="DashDesigns_Col_JobDescription" xml:space="preserve">
+    <value>Job description</value>
+  </data>
+  <data name="DashDesigns_Col_JobNumber" xml:space="preserve">
+    <value>Job no.</value>
+  </data>
+  <data name="DashDesigns_Col_OfferDescription" xml:space="preserve">
+    <value>Offer description</value>
+  </data>
+  <data name="DashDesigns_Col_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="DashDesigns_Expand" xml:space="preserve">
+    <value>Expand the panel</value>
+  </data>
+  <data name="DashDesigns_ModalTitleAttach" xml:space="preserve">
+    <value>Attach a design to the client</value>
+  </data>
+  <data name="DashDesigns_ModalTitleClientFmt" xml:space="preserve">
+    <value>Create a new design for client &quot;{0}&quot;</value>
+  </data>
+  <data name="DashDesigns_ModalTitleNew" xml:space="preserve">
+    <value>Create a new design</value>
+  </data>
+  <data name="DashDesigns_NoDesigns" xml:space="preserve">
+    <value>There are no designs left to attach to this client.</value>
+  </data>
+  <data name="DashDesigns_PickClient" xml:space="preserve">
+    <value>Select the client</value>
+  </data>
+  <data name="DashDesigns_PickDesign" xml:space="preserve">
+    <value>Select the design</value>
+  </data>
+  <data name="DashDesigns_PickOffer" xml:space="preserve">
+    <value>Select the offer</value>
+  </data>
+  <data name="DashDesigns_Restore" xml:space="preserve">
+    <value>Return to its place</value>
+  </data>
+  <data name="DashDesigns_RowTooltipClient" xml:space="preserve">
+    <value>Attach a design to this client</value>
+  </data>
+  <data name="DashDesigns_SaveSuccessFmt" xml:space="preserve">
+    <value>Design created and attached to the client.</value>
+  </data>
+  <data name="DashDesigns_TabCharts" xml:space="preserve">
+    <value>Charts</value>
+  </data>
+  <data name="DashDesigns_TabClients" xml:space="preserve">
+    <value>Clients</value>
+  </data>
+  <data name="DashDesigns_TabDesign" xml:space="preserve">
+    <value>Designs</value>
+  </data>
+  <data name="DashDesigns_TabOffers" xml:space="preserve">
+    <value>Offers</value>
+  </data>
+  <data name="DashDesigns_Tip_NewClientFmt" xml:space="preserve">
+    <value>Create a design for client &quot;{0}&quot;</value>
+  </data>
+  <data name="DashDesigns_Tip_NewOfferFmt" xml:space="preserve">
+    <value>Create a design in offer &quot;{0}&quot;</value>
+  </data>
+  <data name="DashDesigns_Tip_OpenDesign" xml:space="preserve">
+    <value>Open design</value>
+  </data>
+  <data name="DashDesigns_Tree_Collapse" xml:space="preserve">
+    <value>Collapse</value>
+  </data>
+  <data name="DashDesigns_Tree_Expand" xml:space="preserve">
+    <value>Expand</value>
+  </data>
+  <data name="DashDesigns_Val_AlreadyAttached" xml:space="preserve">
+    <value>This design is already attached to this client.</value>
+  </data>
+  <data name="DashDesigns_Val_ClientNotFound" xml:space="preserve">
+    <value>The client was not found.</value>
+  </data>
+  <data name="DashDesigns_Val_ClientRequired" xml:space="preserve">
+    <value>Select the client.</value>
+  </data>
+  <data name="DashDesigns_Val_DesignNotFound" xml:space="preserve">
+    <value>The design was not found.</value>
+  </data>
+  <data name="DashDesigns_Val_DesignRequired" xml:space="preserve">
+    <value>Select the design.</value>
+  </data>
+  <data name="DashDesigns_Val_NoOffer" xml:space="preserve">
+    <value>This client has no offer. The design has to be created inside an offer.</value>
+  </data>
+  <data name="DashDesigns_Val_OfferRequired" xml:space="preserve">
+    <value>Select the offer.</value>
+  </data>
+  <data name="DashDesigns_ViewData" xml:space="preserve">
+    <value>Data</value>
+  </data>
+  <data name="DashDesigns_ViewPhotos" xml:space="preserve">
+    <value>Images</value>
+  </data>
   <data name="Details_Field_Active" xml:space="preserve">
     <value>Active</value>
   </data>
@@ -286,6 +412,75 @@
   <data name="List_LinkWorkspaceTooltip" xml:space="preserve">
     <value>Jobsite workspace</value>
   </data>
+  <data name="OfferWorkspace_AssemblyPlans_Col_Date" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_Col_Design" xml:space="preserve">
+    <value>Design</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_Col_Name" xml:space="preserve">
+    <value>Drawing / view</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_Col_Paper" xml:space="preserve">
+    <value>Format</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_Col_Scale" xml:space="preserve">
+    <value>Scale</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_Col_User" xml:space="preserve">
+    <value>User</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_ConfirmDelete" xml:space="preserve">
+    <value>Delete the drawing “{0}” and its views?</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_Empty" xml:space="preserve">
+    <value>No saved assembly drawings</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_Error" xml:space="preserve">
+    <value>The assembly drawings could not be loaded</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_KindCapture" xml:space="preserve">
+    <value>Capture</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_KindCaptureScaled" xml:space="preserve">
+    <value>Scaled capture</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_KindFace" xml:space="preserve">
+    <value>Face</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_KindPerspective" xml:space="preserve">
+    <value>Perspective</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_Loading" xml:space="preserve">
+    <value>Loading…</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_NoScale" xml:space="preserve">
+    <value>no scale</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_Note" xml:space="preserve">
+    <value>Saved assembly drawings of this offer's designs (Generate PDF › Save in the viewer) and the PDF of each view.</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_Open" xml:space="preserve">
+    <value>View PDF</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_Reload" xml:space="preserve">
+    <value>Reload</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_StyleColors" xml:space="preserve">
+    <value>Colours</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_StyleLines" xml:space="preserve">
+    <value>Lines</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_StyleNormal" xml:space="preserve">
+    <value>Normal</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_Views" xml:space="preserve">
+    <value>views</value>
+  </data>
   <data name="OfferWorkspace_DesignsComingSoon" xml:space="preserve">
     <value>Designs linked to this offer (Desing_V2) will appear here.</value>
   </data>
@@ -329,133 +524,7 @@
     <value>New design</value>
   </data>
   <data name="OfferWorkspace_Designs_ModalTitleOfferFmt" xml:space="preserve">
-    <value>Create a new design in offer "{0}"</value>
-  </data>
-  <data name="DashDesigns_Col_Count" xml:space="preserve">
-    <value>Designs</value>
-  </data>
-  <data name="DashDesigns_Col_Created" xml:space="preserve">
-    <value>Created on</value>
-  </data>
-  <data name="DashDesigns_Col_DesignName" xml:space="preserve">
-    <value>Design name</value>
-  </data>
-  <data name="DashDesigns_Col_Open" xml:space="preserve">
-    <value>Open</value>
-  </data>
-  <data name="DashDesigns_Tip_NewClientFmt" xml:space="preserve">
-    <value>Create a design for client "{0}"</value>
-  </data>
-  <data name="DashDesigns_Tip_NewOfferFmt" xml:space="preserve">
-    <value>Create a design in offer "{0}"</value>
-  </data>
-  <data name="DashDesigns_Tip_OpenDesign" xml:space="preserve">
-    <value>Open design</value>
-  </data>
-  <data name="DashDesigns_Col_JobDescription" xml:space="preserve">
-    <value>Job description</value>
-  </data>
-  <data name="DashDesigns_Col_JobNumber" xml:space="preserve">
-    <value>Job no.</value>
-  </data>
-  <data name="DashDesigns_Col_OfferDescription" xml:space="preserve">
-    <value>Offer description</value>
-  </data>
-  <data name="DashDesigns_Tree_Collapse" xml:space="preserve">
-    <value>Collapse</value>
-  </data>
-  <data name="DashDesigns_Tree_Expand" xml:space="preserve">
-    <value>Expand</value>
-  </data>
-  <data name="DashDesigns_Expand" xml:space="preserve">
-    <value>Expand the panel</value>
-  </data>
-  <data name="DashDesigns_Restore" xml:space="preserve">
-    <value>Return to its place</value>
-  </data>
-  <data name="DashDesigns_Btn_Attach" xml:space="preserve">
-    <value>Attach</value>
-  </data>
-  <data name="DashDesigns_Card_CreatedBy" xml:space="preserve">
-    <value>Created by</value>
-  </data>
-  <data name="DashDesigns_Card_EditName" xml:space="preserve">
-    <value>Edit name</value>
-  </data>
-  <data name="DashDesigns_Card_Modified" xml:space="preserve">
-    <value>Last change</value>
-  </data>
-  <data name="DashDesigns_Card_RenameFailed" xml:space="preserve">
-    <value>Could not rename the design.</value>
-  </data>
-  <data name="DashDesigns_Card_RenameSuccess" xml:space="preserve">
-    <value>Name updated.</value>
-  </data>
-  <data name="DashDesigns_ModalTitleAttach" xml:space="preserve">
-    <value>Attach a design to the client</value>
-  </data>
-  <data name="DashDesigns_NoDesigns" xml:space="preserve">
-    <value>There are no designs left to attach to this client.</value>
-  </data>
-  <data name="DashDesigns_PickDesign" xml:space="preserve">
-    <value>Select the design</value>
-  </data>
-  <data name="DashDesigns_Val_AlreadyAttached" xml:space="preserve">
-    <value>This design is already attached to this client.</value>
-  </data>
-  <data name="DashDesigns_Val_DesignNotFound" xml:space="preserve">
-    <value>The design was not found.</value>
-  </data>
-  <data name="DashDesigns_Val_DesignRequired" xml:space="preserve">
-    <value>Select the design.</value>
-  </data>
-  <data name="DashDesigns_ModalTitleClientFmt" xml:space="preserve">
-    <value>Create a new design for client "{0}"</value>
-  </data>
-  <data name="DashDesigns_ModalTitleNew" xml:space="preserve">
-    <value>Create a new design</value>
-  </data>
-  <data name="DashDesigns_PickClient" xml:space="preserve">
-    <value>Select the client</value>
-  </data>
-  <data name="DashDesigns_PickOffer" xml:space="preserve">
-    <value>Select the offer</value>
-  </data>
-  <data name="DashDesigns_RowTooltipClient" xml:space="preserve">
-    <value>Attach a design to this client</value>
-  </data>
-  <data name="DashDesigns_SaveSuccessFmt" xml:space="preserve">
-    <value>Design created and attached to the client.</value>
-  </data>
-  <data name="DashDesigns_TabCharts" xml:space="preserve">
-    <value>Charts</value>
-  </data>
-  <data name="DashDesigns_TabClients" xml:space="preserve">
-    <value>Clients</value>
-  </data>
-  <data name="DashDesigns_TabDesign" xml:space="preserve">
-    <value>Designs</value>
-  </data>
-  <data name="DashDesigns_TabOffers" xml:space="preserve">
-    <value>Offers</value>
-  </data>
-  <data name="DashDesigns_Val_ClientNotFound" xml:space="preserve">
-    <value>The client was not found.</value>
-  </data>
-  <data name="DashDesigns_Val_ClientRequired" xml:space="preserve">
-    <value>Select the client.</value>
-  </data>
-  <data name="DashDesigns_Val_NoOffer" xml:space="preserve">
-    <value>This client has no offer. The design has to be created inside an offer.</value>
-  </data>
-  <data name="DashDesigns_Val_OfferRequired" xml:space="preserve">
-    <value>Select the offer.</value>
-  </data>
-  <data name="DashDesigns_ViewData" xml:space="preserve">
-    <value>Data</value>
-  </data>
-  <data name="DashDesigns_ViewPhotos" xml:space="preserve">
-    <value>Images</value>
+    <value>Create a new design in offer &quot;{0}&quot;</value>
   </data>
   <data name="OfferWorkspace_Designs_NoStlLinked" xml:space="preserve">
     <value>No STL linked</value>
@@ -510,6 +579,9 @@
   </data>
   <data name="OfferWorkspace_SubheaderOffer" xml:space="preserve">
     <value>Offer</value>
+  </data>
+  <data name="OfferWorkspace_TabAssemblyPlans" xml:space="preserve">
+    <value>Assembly drawings</value>
   </data>
   <data name="OfferWorkspace_TabDesigns" xml:space="preserve">
     <value>Designs</value>

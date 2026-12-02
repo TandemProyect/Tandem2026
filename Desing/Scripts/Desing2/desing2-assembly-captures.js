@@ -61,6 +61,7 @@ export function addCapture(capture) {
         width: Number(capture.width) || 0,
         height: Number(capture.height) || 0,
         mmPerPx: Number(capture.mmPerPx) > 0 ? Number(capture.mmPerPx) : 0,
+        signature: String(capture.signature || ''),
         createdAt: new Date().toISOString(),
     };
     return run('readwrite', function (os) {
@@ -68,6 +69,16 @@ export function addCapture(capture) {
     }).then(function (id) {
         row.id = id;
         return row;
+    });
+}
+
+/** Borra todas las capturas del diseño (el diseño cambió: ya no valen). */
+export function clearCaptures(designId) {
+    return listCaptures(designId).then(function (rows) {
+        if (!rows.length) return 0;
+        return run('readwrite', function (os) {
+            rows.forEach(function (row) { os.delete(row.id); });
+        }).then(function () { return rows.length; });
     });
 }
 

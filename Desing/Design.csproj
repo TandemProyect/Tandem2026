@@ -303,6 +303,7 @@
     <Compile Include="Controllers\DesignToolsController.cs" />
     <Compile Include="Controllers\Desing_2Controller.cs" />
     <Compile Include="Controllers\Desing_2Controller.AiCommands.cs" />
+    <Compile Include="Controllers\Desing_2Controller.AssemblyPlans.cs" />
     <Compile Include="Controllers\Desing_2Controller.AiUnknownPhrases.cs" />
     <Compile Include="Controllers\TandemXrApiController.cs" />
     <Compile Include="Controllers\HelpDesingController.cs" />
@@ -515,6 +516,7 @@
     <Compile Include="Repositories\RepositoryDesing2\DesignWallRepository.cs" />
     <Compile Include="Repositories\RepositoryDesing2\DesignWorkerRepository.cs" />
     <Compile Include="Repositories\RepositoryDesing2\DesignWallArticleRepository.cs" />
+    <Compile Include="Repositories\RepositoryDesing2\DesignAssemblyPlanRepository.cs" />
     <Compile Include="Repositories\RepositoryDesing2\DesignAssemblyViewRepository.cs" />
     <Compile Include="Repositories\RepositoryDesing2\DesignWallFaceBuilder.cs" />
     <Compile Include="Repositories\Atk60\Wall\Bracket_0.cs" />
@@ -3687,6 +3689,7 @@
     <Content Include="Views\Jobside\Create.cshtml" />
     <Content Include="Views\Jobside\Edit.cshtml" />
     <Content Include="Views\Jobside\OfferDetails.cshtml" />
+    <Content Include="Views\Jobside\_OfferAssemblyPlansPane.cshtml" />
     <Content Include="Views\Jobside\_OfferWorkspaceDesignRow.cshtml" />
     <Content Include="Views\Jobside\_JobsideOfferWorkspaceLeftPanel.cshtml" />
     <Content Include="Views\Jobside\_JobsideWorkspaceLeftPanel.cshtml" />

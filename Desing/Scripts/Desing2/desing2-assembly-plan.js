@@ -10,10 +10,9 @@ import * as THREE from 'three';
 import { STLLoader } from '@masterarticles/STLLoader';
 import { assemblyFaceMatrix } from './desing2-assembly-view-frame.js?v=20261125a';
 import { assemblyDimChains, buildAssemblyDims } from './desing2-assembly-view-dims.js?v=20261126a';
-import { ASSEMBLY_SCALES, DEFAULT_SCALE, renderViewAtScale, viewPdfDefinition, pdfFileName, loadPdfMake } from './desing2-assembly-view-pdf.js?v=20261201b';
-import { pieceKey } from './desing2-assembly-sheet.js?v=20261202b';
-import { openSheetEditor } from './desing2-assembly-sheet-editor.js?v=20261202g';
-import { listCaptures, addCapture, deleteCapture, nextCaptureName, imageSize, capturePdfDefinition, windowCropRect, captureLongFor, cropDataUrl, capturedMmPerPx } from './desing2-assembly-captures.js?v=20261201e';
+import { pieceKey, designSignature } from './desing2-assembly-sheet.js?v=20261202c';
+import { openSheetEditor } from './desing2-assembly-sheet-editor.js?v=20261202m';
+import { listCaptures, addCapture, deleteCapture, nextCaptureName, imageSize, windowCropRect, captureLongFor, cropDataUrl, capturedMmPerPx } from './desing2-assembly-captures.js?v=20261202b';
 
 const FRAME_HEX = 0xefb608;
 const PHENOLIC_HEX = 0x1a1816;
@@ -722,14 +721,18 @@ function mount() {
     let openToken = 0;
 
     /* Visible solo con Encofrar o Colores activos (ahí están los materiales en pantalla). */
-    function syncPlanButton() {
-        const formwork = document.getElementById('ma-stl-mode-formwork');
-        const colors = document.getElementById('ma-stl-mode-formwork-color');
-        const on = (formwork && formwork.getAttribute('aria-pressed') === 'true')
-            || (colors && colors.getAttribute('aria-pressed') === 'true');
-        btn.style.display = on ? '' : 'none';
+    function pressed(id) {
+        const b = document.getElementById(id);
+        return !!(b && b.getAttribute('aria-pressed') === 'true');
     }
-    ['ma-stl-mode-formwork', 'ma-stl-mode-formwork-color'].forEach(function (modeId) {
+    /** Con Encofrar o Colores: vistas por cara + capturas. En muro 3D sin encofrar: solo capturas. */
+    function formworkMode() {
+        return pressed('ma-stl-mode-formwork') || pressed('ma-stl-mode-formwork-color');
+    }
+    function syncPlanButton() {
+        btn.style.display = formworkMode() || pressed('ma-stl-mode-wall-3d') ? '' : 'none';
+    }
+    ['ma-stl-mode-formwork', 'ma-stl-mode-formwork-color', 'ma-stl-mode-wall-3d'].forEach(function (modeId) {
         const modeBtn = document.getElementById(modeId);
         if (modeBtn && typeof MutationObserver === 'function') {
             new MutationObserver(syncPlanButton).observe(modeBtn, { attributes: true, attributeFilter: ['aria-pressed', 'class'] });
@@ -772,6 +775,7 @@ function mount() {
     const headEl = document.getElementById('desing2AssemblyViewsHead');
     let selectedFaceId = 0;
     let lastViews = [];
+    let currentSig = '';
     const viewCache = new Map();
 
     function listIsOpen() {
@@ -904,7 +908,7 @@ function mount() {
     function paintList(views) {
         body.innerHTML = '';
         lastViews = views.slice();
-        if (!views.length) {
+        if (!views.length && !captures.length) {
             const tr = document.createElement('tr');
             tr.className = 'desing2-group-sheet__empty';
             const td = cell(listText('data-empty', 'No hay vistas'));
@@ -1174,6 +1178,7 @@ function mount() {
                         width: cut.width,
                         height: cut.height,
                         mmPerPx: mmPerPx,
+                        signature: currentSig,
                     });
                 })
                 .then(function (row) {
@@ -1288,80 +1293,60 @@ function mount() {
             });
     }
 
-    /* PDF de la vista abierta a una escala fija (1 mm de papel = escala mm reales). */
-    const scaleSelect = document.getElementById('desing2AssemblyViewsScale');
-    const pdfBtn = document.getElementById('desing2AssemblyViewsPdf');
-    let pdfGroup = null;
-    let pdfTitle = '';
-    let pdfCapture = null;
-    let pdfBusy = false;
-    if (scaleSelect && !scaleSelect.options.length) {
-        for (let i = 0; i < ASSEMBLY_SCALES.length; i++) {
-            const opt = document.createElement('option');
-            opt.value = String(ASSEMBLY_SCALES[i]);
-            opt.textContent = '1:' + ASSEMBLY_SCALES[i];
-            if (ASSEMBLY_SCALES[i] === DEFAULT_SCALE) opt.selected = true;
-            scaleSelect.appendChild(opt);
+    /* La vista abierta ya no tiene PDF propio (obsoleto): el PDF se hace en «Generar PDF». */
+    function setPdfView() { /* sin uso */ }
+
+    /**
+     * Vistas del diseño actual. Si el diseño cambió (huella distinta), borra capturas, hoja del PDF y caché.
+     * Devuelve { views, sig, removed } (removed = -1 si no hubo que borrar). null si no hay encofrado.
+     */
+    function syncDesign(id) {
+        const pack = syncLiveFromScene();
+        // En muro 3D no hay vistas de encofrado: solo capturas.
+        const views = formworkMode() && pack && pack.views ? pack.views.filter(function (v) { return v.ElementCount > 0; }) : [];
+        if (formworkMode() && !views.length) return Promise.resolve(null);
+        if (!pack || !pack.views || !pack.views.length) return Promise.resolve(null);
+        // Huella de los muros (caras sin piezas): igual en muro 3D y con encofrado, así las capturas valen en los dos modos.
+        const sig = designSignature(pack.views.map(function (v) { return Object.assign({}, v, { Elements: [] }); }));
+        const sigKey = 'desing2-assembly-signature:' + id;
+        let prevSig = null;
+        try { prevSig = window.localStorage.getItem(sigKey); } catch (_e) { prevSig = null; }
+        try { window.localStorage.setItem(sigKey, sig); } catch (_e) { /* sin espacio */ }
+        currentSig = sig;
+        const changed = prevSig !== sig;
+        if (changed) {
+            viewCache.clear();
+            const boxEl = document.getElementById('desing2-article-stl');
+            const boxClose = document.getElementById('desing2-article-stl-close');
+            if (viewOpen && boxEl && !boxEl.hidden && boxClose) boxClose.click();
         }
+        // Capturas de otro diseño (o antiguas sin huella) fuera, aunque sea la primera vez.
+        return listCaptures(id).catch(function () { return []; }).then(function (rows) {
+            const stale = rows.filter(function (c) { return c.signature !== sig; });
+            return Promise.all(stale.map(function (c) { return deleteCapture(c.id).catch(function () { return null; }); }))
+                .then(function () {
+                    return { views: views, pack: pack, sig: sig, removed: changed || stale.length ? stale.length : -1 };
+                });
+        });
     }
-    /** Vista abierta para el PDF: un grupo a escala o una captura 3D (sin escala). */
-    function setPdfView(group, title, capture) {
-        pdfGroup = group || null;
-        pdfTitle = title || '';
-        pdfCapture = capture || null;
-        if (pdfBtn) pdfBtn.disabled = !(pdfGroup || pdfCapture) || pdfBusy;
-        if (scaleSelect) scaleSelect.disabled = !!pdfCapture && !(pdfCapture.mmPerPx > 0);
-    }
-    setPdfView(null, '');
-    if (pdfBtn) pdfBtn.addEventListener('click', function (ev) {
-        ev.preventDefault();
-        if (!(pdfGroup || pdfCapture) || pdfBusy) return;
-        const scale = Number(scaleSelect && scaleSelect.value) || DEFAULT_SCALE;
-        const group = pdfGroup;
-        const capture = pdfCapture;
-        const title = pdfTitle;
-        pdfBusy = true;
-        pdfBtn.disabled = true;
-        loadPdfMake(listText('data-pdf-lib', ''), listText('data-pdf-fonts', ''))
-            .then(function (pdfMake) {
-                const texts = { view: listText('data-pdf-view', 'VISTA'), scale: listText('data-pdf-scale', 'Escala') };
-                if (capture && !(capture.mmPerPx > 0)) {
-                    pdfMake.createPdf(capturePdfDefinition(capture, texts, 'A4')).download(pdfFileName(lastDesignId, capture.name, 'sin-escala').replace('-1-sin-escala', ''));
-                    return;
-                }
-                if (capture) {
-                    const real = { width: capture.width * capture.mmPerPx, height: capture.height * capture.mmPerPx };
-                    const scaledImage = { dataUrl: capture.dataUrl, paperWidthMm: real.width / scale, paperHeightMm: real.height / scale };
-                    pdfMake.createPdf(viewPdfDefinition(scaledImage, capture.name, scale, texts)).download(pdfFileName(lastDesignId, capture.name, scale));
-                    notify(format(listText('data-pdf-done', 'PDF a escala 1:{0}: {1} × {2} mm de papel'), [
-                        scale, Math.round(scaledImage.paperWidthMm), Math.round(scaledImage.paperHeightMm),
-                    ]));
-                    return;
-                }
-                const image = renderViewAtScale(THREE, group, scale);
-                if (!image) throw new Error(listText('data-pdf-empty', 'La vista está vacía'));
-                const doc = viewPdfDefinition(image, title, scale, texts);
-                pdfMake.createPdf(doc).download(pdfFileName(lastDesignId, title, scale));
-                notify(format(listText('data-pdf-done', 'PDF a escala 1:{0}: {1} × {2} mm de papel'), [
-                    scale, Math.round(image.paperWidthMm), Math.round(image.paperHeightMm),
-                ]));
-            })
-            .catch(function (err) {
-                notify((err && err.message) || listText('data-error', 'No se pudo cargar la vista'));
-            })
-            .then(function () {
-                pdfBusy = false;
-                pdfBtn.disabled = !(pdfGroup || pdfCapture);
-            });
-    });
 
     /* Plano general: todas las vistas a escala en una hoja A0–A3 que se puede recolocar. */
     const sheetBtn = document.getElementById('desing2AssemblyViewsSheet');
     if (sheetBtn) sheetBtn.addEventListener('click', function (ev) {
         ev.preventDefault();
-        if (!lastViews.length) return;
+        if (!lastDesignId) return;
         overlay(true, listText('data-sheet-building', 'Preparando vistas…'));
-        const viewsReady = Promise.all(lastViews.map(function (v) { return viewById(Number(v.FaceId)); }));
+        // Se comprueba otra vez el diseño: si cambió desde que se abrió la lista, se empieza de cero.
+        const viewsReady = syncDesign(lastDesignId).then(function (state) {
+            if (!state) throw new Error(formworkMode()
+                ? attr(btn, 'data-no-pieces', 'No hay encofrado: pulsa Encofrar y vuelve a generar el plano de montaje')
+                : attr(btn, 'data-no-walls', 'El diseño no tiene muros guardados'));
+            lastViews = state.views.slice();
+            return refreshCaptures().then(function () {
+                if (state.removed >= 0) notify(format(attr(btn, 'data-reset', 'El diseño ha cambiado: vistas regeneradas, {0} capturas y la hoja del PDF borradas'), [state.removed]));
+                return Promise.all(lastViews.map(function (v) { return viewById(Number(v.FaceId)); }));
+            });
+        });
         viewsReady.then(function (views) {
             overlay(false);
             const front = [0, 0, 1];
@@ -1400,6 +1385,8 @@ function mount() {
                     applyAssemblyColors(holders, mode === 'colors');
                 },
                 designId: lastDesignId,
+                signature: currentSig,
+                saveUrl: listText('data-sheet-save-url', ''),
                 context: listText('data-sheet-context', ''),
                 logoUrl: listText('data-sheet-logo', ''),
                 pdfLib: listText('data-pdf-lib', ''),
@@ -1423,6 +1410,14 @@ function mount() {
                     styleColors: listText('data-sheet-style-colors', 'Colores'),
                     styleLines: listText('data-sheet-style-lines', 'Líneas'),
                     fit: listText('data-sheet-fit', 'Encuadrar'),
+                    save: listText('data-sheet-save', 'Guardar'),
+                    saveHint: listText('data-sheet-save-hint', 'Guardar el plano y sus vistas en PDF (se ven en la oferta)'),
+                    saveAskName: listText('data-sheet-save-ask', 'Nombre del plano de montaje'),
+                    saveDefaultName: listText('data-sheet-save-default', 'Plano de montaje'),
+                    saveEmpty: listText('data-sheet-save-empty', 'Coloca al menos una vista dentro de la hoja antes de guardar'),
+                    saving: listText('data-sheet-saving', 'Guardando el plano…'),
+                    saved: listText('data-sheet-saved', 'Plano «{0}» guardado con {1} vistas'),
+                    saveFailed: listText('data-sheet-save-failed', 'No se pudo guardar el plano'),
                     undo: listText('data-sheet-undo', 'Deshacer (Ctrl+Z)'),
                     hideControls: listText('data-sheet-hide-controls', 'Ocultar escala y tipo de vista'),
                     showControls: listText('data-sheet-show-controls', 'Mostrar escala y tipo de vista'),
@@ -1468,21 +1463,29 @@ function mount() {
             notify(attr(btn, 'data-need-design', 'Abre un diseño para generar el plano de montaje'));
             return;
         }
-        /* Las vistas ya están en la lista que se monta al pintar. El clic solo la lee. */
-        const pack = readyLiveAssembly();
-        const views = pack && pack.views ? pack.views.filter(function (v) { return v.ElementCount > 0; }) : [];
-        if (!views.length) {
-            notify(attr(btn, 'data-no-pieces', 'No hay encofrado: pulsa Encofrar y vuelve a generar el plano de montaje'));
-            return;
-        }
+        /* Las vistas se vuelven a sacar de la escena en cada clic: si el diseño cambió, se borra lo anterior. */
         lastDesignId = id;
         viewOpen = false;
         selectedFaceId = 0;
-        showFaces(true, null);
-        openList(views);
-        refreshCaptures();
-        const pieces = pack.pieceCount || 0;
-        notify(format(attr(btn, 'data-done', 'Plano de montaje: {0} vistas con {1} piezas'), [views.length, pieces]));
+        busy = true;
+        syncDesign(id).then(function (state) {
+            busy = false;
+            if (!state) {
+                notify(formworkMode()
+                    ? attr(btn, 'data-no-pieces', 'No hay encofrado: pulsa Encofrar y vuelve a generar el plano de montaje')
+                    : attr(btn, 'data-no-walls', 'El diseño no tiene muros guardados'));
+                return;
+            }
+            showFaces(true, null);
+            captures = [];
+            openList(state.views);
+            refreshCaptures();
+            const pieces = state.pack.pieceCount || 0;
+            let message = formworkMode()
+                ? format(attr(btn, 'data-done', 'Plano de montaje: {0} vistas con {1} piezas'), [state.views.length, pieces])
+                : attr(btn, 'data-walls-only', 'Muro 3D: sin vistas de encofrado. Captura las vistas que quieras y genera el PDF');
+            if (state.removed >= 0) message += ' · ' + format(attr(btn, 'data-reset', 'El diseño ha cambiado: vistas regeneradas, {0} capturas y la hoja del PDF borradas'), [state.removed]);            notify(message);
+        });
     });
 }
 

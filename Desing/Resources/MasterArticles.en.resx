@@ -424,6 +424,9 @@
   <data name="StlPreview_AssemblyPlanOutside" xml:space="preserve">
     <value>{0} pieces from walls that no longer exist: left out</value>
   </data>
+  <data name="StlPreview_AssemblyPlanReset" xml:space="preserve">
+    <value>The walls have changed: views regenerated, {0} captures and the PDF sheet deleted</value>
+  </data>
   <data name="StlPreview_AssemblyPlanSaving" xml:space="preserve">
     <value>Saving the material count…</value>
   </data>
@@ -435,6 +438,9 @@
   </data>
   <data name="StlPreview_AssemblyPlanUnchanged" xml:space="preserve">
     <value>No changes in the design: views already generated</value>
+  </data>
+  <data name="StlPreview_AssemblyPlanWallsOnly" xml:space="preserve">
+    <value>3D wall: no formwork views. Capture the views you want and generate the PDF</value>
   </data>
   <data name="StlPreview_AssemblyPlanWithoutFace" xml:space="preserve">
     <value>{0} pieces without a face</value>
@@ -519,6 +525,30 @@
   </data>
   <data name="StlPreview_AssemblySheetResize" xml:space="preserve">
     <value>Drag to resize</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSave" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSaveAsk" xml:space="preserve">
+    <value>Assembly drawing name</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSaveDefault" xml:space="preserve">
+    <value>Assembly drawing</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSaveEmpty" xml:space="preserve">
+    <value>Place at least one view inside the sheet before saving</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSaveFailed" xml:space="preserve">
+    <value>The drawing could not be saved</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSaveHint" xml:space="preserve">
+    <value>Save the drawing and its views as PDF (shown in the offer)</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSaved" xml:space="preserve">
+    <value>Drawing “{0}” saved with {1} views</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSaving" xml:space="preserve">
+    <value>Saving the drawing…</value>
   </data>
   <data name="StlPreview_AssemblySheetShowControls" xml:space="preserve">
     <value>Show scale and view type</value>

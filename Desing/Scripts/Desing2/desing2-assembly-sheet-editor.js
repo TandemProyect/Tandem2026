@@ -4,8 +4,9 @@
  * con desplazamiento y la escala por defecto debajo. Cada vista colocada tiene su escala (selector debajo de ella). Las vistas se arrastran a la hoja; ahí se mueven o se quitan.
  * El PDF sale a tamaño real. Lo colocado se guarda en el navegador por diseño.
  */
-import { SHEET_SIZES, SHEET_SCALES, sheetLayout, itemPaperSize, placedInside, dropPosition, sheetScaleText, panelLegend, sheetPdfDefinition } from './desing2-assembly-sheet.js?v=20261202b';
-import { renderView, loadPdfMake } from './desing2-assembly-view-pdf.js?v=20261201b';
+import { SHEET_SIZES, SHEET_SCALES, sheetLayout, itemPaperSize, placedInside, dropPosition, sheetScaleText, panelLegend, sheetPdfDefinition } from './desing2-assembly-sheet.js?v=20261202c';
+import { renderView, loadPdfMake, viewPdfDefinition } from './desing2-assembly-view-pdf.js?v=20261201b';
+import { capturePdfDefinition } from './desing2-assembly-captures.js?v=20261202b';
 
 const STORE_PREFIX = 'desing2-assembly-sheet:';
 const CAPTION_MM = 7;
@@ -17,7 +18,8 @@ function addStyle() {
     styleAdded = true;
     const css = document.createElement('style');
     css.textContent =
-        '.d2-sheet{position:fixed;inset:0;z-index:2050;background:rgba(15,23,42,.55);display:flex;flex-direction:column}' +
+        '.d2-sheet{position:fixed;z-index:2050;display:flex;flex-direction:column;background:#fff;border:1px solid #9aa5b1;border-radius:.6rem;box-shadow:0 12px 40px rgba(15,23,42,.35);overflow:hidden;resize:both;min-width:480px;min-height:320px}' +
+        '.d2-sheet__bar{cursor:move}.d2-sheet__bar button,.d2-sheet__bar select{cursor:pointer}' +
         '.d2-sheet__bar{display:flex;align-items:center;gap:.6rem;padding:.5rem .8rem;background:#fff;border-bottom:1px solid #d5dbe3;font-size:.85rem}' +
         '.d2-sheet__status{margin-left:auto;color:#52606d}.d2-sheet__status.is-warn{color:#b42318;font-weight:600}' +
         '.d2-sheet__body{flex:1;display:flex;gap:1rem;min-height:0;padding:1rem;background:#eef1f4}' +
@@ -40,9 +42,10 @@ function addStyle() {
         '.d2-sheet__item:hover,.d2-sheet__item.is-drag{outline-color:#f59e0b}.d2-sheet__item.is-out{outline:2px solid #d92d20}' +
         '.d2-sheet__item img{display:block;width:100%;pointer-events:none}.d2-sheet__cap{white-space:nowrap;color:#1f2933;cursor:text}' +
         '.d2-sheet__cap input{font:inherit;width:100%;min-width:8em;padding:0 .2em;border:1px solid #2563eb}' +
-        '.d2-sheet__rs{position:absolute;right:-5px;width:10px;height:10px;background:#2563eb;border:1px solid #fff;cursor:nwse-resize;display:none}' +
-        '.d2-sheet__item:hover .d2-sheet__rs,.d2-sheet__item.is-sel .d2-sheet__rs{display:block}' +
+        '.d2-sheet__rs{position:absolute;right:-8px;width:16px;height:16px;background:#2563eb;border:2px solid #fff;border-radius:3px;box-shadow:0 0 0 1px #2563eb;cursor:nwse-resize;display:block;z-index:2}' +
+        '.d2-sheet__item.is-noscale{outline:1px dashed #93c5fd}' +
         '.d2-sheet__stage.is-clean .d2-sheet__opts,.d2-sheet__stage.is-clean .d2-sheet__x,.d2-sheet__stage.is-clean .d2-sheet__rs{display:none!important}' +
+        '.d2-sheet__stage.is-clean .d2-sheet__item,.d2-sheet__stage.is-clean .d2-sheet__item:hover,.d2-sheet__stage.is-clean .d2-sheet__item.is-sel,.d2-sheet__stage.is-clean .d2-sheet__item.is-noscale,.d2-sheet__stage.is-clean .d2-sheet__item.is-out{outline:none!important}' +
         '.d2-sheet__opts{display:flex;gap:4px;margin-top:2px}.d2-sheet__scale{display:block;font-size:11px;padding:0 .2rem;border:1px solid #9aa5b1;border-radius:.2rem;background:#fff;cursor:pointer}' +
         '.d2-sheet__x{position:absolute;left:2px;top:2px;width:1.3rem;height:1.3rem;border-radius:50%;border:1px solid #d92d20;background:#fff;color:#d92d20;font-size:.8rem;line-height:1;display:none;cursor:pointer;padding:0}' +
         '.d2-sheet__item:hover .d2-sheet__x,.d2-sheet__item.is-sel .d2-sheet__x{display:block}.d2-sheet__item.is-sel{outline:2px solid #2563eb}' +
@@ -66,6 +69,13 @@ function writeStore(designId, data) {
     try {
         window.localStorage.setItem(STORE_PREFIX + designId, JSON.stringify(data));
     } catch (_e) { /* sin espacio: no se guarda */ }
+}
+
+/** Borra la hoja guardada del diseño (vistas colocadas); conserva formato, escala y «ocultar controles». */
+export function clearSheet(designId) {
+    const store = readStore(designId);
+    store.placed = {};
+    writeStore(designId, store);
 }
 
 function el(tag, cls, text) {
@@ -140,6 +150,14 @@ export function openSheetEditor(opts) {
     const notify = opts.notify || function () {};
     const store = readStore(opts.designId);
     store.placed = store.placed && typeof store.placed === 'object' ? store.placed : {};
+    // «Hoja limpia» no se guarda: al abrir, los tiradores y selectores se ven.
+    store.hideControls = false;
+    // La hoja es de un diseño concreto: si el diseño cambió (otra huella), se empieza vacía.
+    if (opts.signature && store.signature !== opts.signature) {
+        store.placed = {};
+        store.signature = opts.signature;
+        writeStore(opts.designId, store);
+    }
 
     const root = el('div', 'd2-sheet');
     root.setAttribute('role', 'dialog');
@@ -179,9 +197,14 @@ export function openSheetEditor(opts) {
     }
     cleanBtn.addEventListener('click', function () {
         store.hideControls = !store.hideControls;
-        writeStore(opts.designId, store);
         syncCleanBtn();
     });
+    const saveBtn = el('button', 'btn btn-sm btn-success');
+    saveBtn.type = 'button';
+    saveBtn.innerHTML = '<i class="icon-base ri ri-save-3-line" aria-hidden="true"></i> ' + escHtml(t.save || 'Guardar');
+    saveBtn.title = t.saveHint || 'Guardar el plano y sus vistas en PDF (se ven en la oferta)';
+    saveBtn.disabled = true;
+    if (opts.saveUrl) bar.appendChild(saveBtn);
     bar.appendChild(pdfBtn);
     bar.appendChild(closeBtn);
 
@@ -237,10 +260,46 @@ export function openSheetEditor(opts) {
     root.appendChild(bodyEl);
     document.body.appendChild(root);
 
+    /* Ventana emergente: se mueve por la barra, se redimensiona por la esquina y recuerda dónde estaba. */
+    const win = store.win && store.win.w > 0 ? store.win : null;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const w0 = win ? Math.min(win.w, vw) : Math.round(vw * 0.86);
+    const h0 = win ? Math.min(win.h, vh) : Math.round(vh * 0.86);
+    root.style.width = w0 + 'px';
+    root.style.height = h0 + 'px';
+    root.style.left = Math.max(0, Math.min(win ? win.x : (vw - w0) / 2, vw - 80)) + 'px';
+    root.style.top = Math.max(0, Math.min(win ? win.y : (vh - h0) / 2, vh - 40)) + 'px';
+    function saveWin() {
+        const r = root.getBoundingClientRect();
+        store.win = { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+        writeStore(opts.designId, store);
+    }
+    bar.addEventListener('pointerdown', function (ev) {
+        if (ev.button !== 0 || (ev.target.closest && ev.target.closest('button, select, input'))) return;
+        ev.preventDefault();
+        const r = root.getBoundingClientRect();
+        const dx = ev.clientX - r.left;
+        const dy = ev.clientY - r.top;
+        bar.setPointerCapture(ev.pointerId);
+        function move(e) {
+            root.style.left = Math.max(-r.width + 120, Math.min(e.clientX - dx, window.innerWidth - 120)) + 'px';
+            root.style.top = Math.max(0, Math.min(e.clientY - dy, window.innerHeight - 40)) + 'px';
+        }
+        function up() {
+            bar.removeEventListener('pointermove', move);
+            bar.removeEventListener('pointerup', up);
+            saveWin();
+        }
+        bar.addEventListener('pointermove', move);
+        bar.addEventListener('pointerup', up);
+    });
+
     paper.select.value = SHEET_SIZES[store.paper] ? store.paper : 'A1';
     scale.select.value = SHEET_SCALES.indexOf(Number(store.scale)) >= 0 ? String(store.scale) : '50';
 
     let closed = false;
+    let saving = false;
     function close() {
         closed = true;
         if (renderer) {
@@ -248,6 +307,7 @@ export function openSheetEditor(opts) {
             if (typeof renderer.forceContextLoss === 'function') renderer.forceContextLoss();
             renderer = null;
         }
+        if (ro) ro.disconnect();
         window.removeEventListener('resize', draw);
         document.removeEventListener('keydown', onKey);
         if (root.parentNode) root.parentNode.removeChild(root);
@@ -534,8 +594,9 @@ export function openSheetEditor(opts) {
             node.appendChild(cap);
             if (p.item.noScale) {
                 // Vista sin escala: se dimensiona con el tirador (mantiene la proporción).
+                node.classList.add('is-noscale');
                 const rs = el('div', 'd2-sheet__rs');
-                rs.style.top = (p.height * k - 5) + 'px';
+                rs.style.top = (p.height * k - 8) + 'px';
                 rs.title = t.resize || 'Arrastra para cambiar el tamaño';
                 rs.addEventListener('pointerdown', function (ev) {
                     if (ev.button !== 0) return;
@@ -549,7 +610,7 @@ export function openSheetEditor(opts) {
                         p.width = Math.max(10, w0 + (e.clientX - startX) / (k * view.zoom));
                         p.height = p.width * ratio;
                         node.style.width = (p.width * k) + 'px';
-                        rs.style.top = (p.height * k - 5) + 'px';
+                        rs.style.top = (p.height * k - 8) + 'px';
                     }
                     function up() {
                         rs.removeEventListener('pointermove', move);
@@ -656,6 +717,7 @@ export function openSheetEditor(opts) {
         syncCleanBtn();
         applyView();
         pdfBtn.disabled = !items.length;
+        saveBtn.disabled = !items.length || saving;
         status.classList.toggle('is-warn', outside > 0);
         if (outside > 0) status.textContent = fmt(t.outside || '{0} vistas se salen de la hoja: muévelas, quítalas o cambia escala o formato', [outside]);
         else if (placed.length) status.textContent = fmt(t.ready || '{0} vistas en la hoja', [placed.length]);
@@ -700,7 +762,107 @@ export function openSheetEditor(opts) {
     });
     fitBtn.addEventListener('click', function () { view.ready = false; draw(); });
     scale.select.addEventListener('change', function () { save(); draw(); paintList(); });
-    window.addEventListener('resize', draw);
+    // Al redimensionar la ventana, la hoja se vuelve a encuadrar en el hueco nuevo.
+    let lastSize = '';
+    let resizeTimer = 0;
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(function () {
+        const size = main.clientWidth + 'x' + main.clientHeight;
+        if (size === lastSize) return;
+        lastSize = size;
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () {
+            view.ready = false;
+            draw();
+            saveWin();
+        }, 60);
+    }) : null;
+    if (ro) ro.observe(main);
+    else window.addEventListener('resize', draw);
+
+    /** Documento pdfmake de la hoja tal como está. */
+    function sheetDoc(layout, s, logoDataUrl) {
+        return sheetPdfDefinition({
+            layout: layout,
+            scale: s,
+            items: placedList().map(function (p) {
+                return { title: p.title, dataUrl: p.dataUrl, x: p.x, y: p.y, width: p.width, height: p.height, noScale: p.item.noScale, scale: p.scale };
+            }),
+            legend: legend,
+            texts: t,
+            context: opts.context,
+            designId: opts.designId,
+            date: todayText(),
+            logoDataUrl: logoDataUrl,
+        });
+    }
+
+    function kindOf(item) {
+        if (item.id === 'persp') return 'perspective';
+        if (/^c/.test(item.id)) return item.noScale ? 'capture' : 'capture-scaled';
+        return 'face';
+    }
+
+    function blobOf(pdfMake, doc) {
+        return new Promise(function (resolve) { pdfMake.createPdf(doc).getBlob(resolve); });
+    }
+
+    /* Guardar: PDF de la hoja + PDF de cada vista colocada dentro de la hoja, al servidor (Desing_2/SaveAssemblyPlan). */
+    saveBtn.addEventListener('click', function () {
+        if (saving || !opts.saveUrl) return;
+        const layout = sheetLayout(paper.select.value);
+        const s = Number(scale.select.value);
+        const inside = placedList().filter(function (p) { return placedInside(p, layout); });
+        if (!inside.length) {
+            notify(t.saveEmpty || 'Coloca al menos una vista dentro de la hoja antes de guardar');
+            return;
+        }
+        const now = new Date();
+        const defName = (t.saveDefaultName || 'Plano de montaje') + ' ' + todayText() + ' ' + ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
+        const name = window.prompt(t.saveAskName || 'Nombre del plano de montaje', defName);
+        if (name == null) return;
+        saving = true;
+        saveBtn.disabled = true;
+        setLoading(true, t.saving || 'Guardando el plano…')
+            .then(function () { return Promise.all([loadPdfMake(opts.pdfLib, opts.pdfFonts), imageToDataUrl(opts.logoUrl)]); })
+            .then(function (res) {
+                const pdfMake = res[0];
+                const texts = { view: t.view || 'VISTA', scale: t.scale || 'Escala' };
+                const jobs = [blobOf(pdfMake, sheetDoc(layout, s, res[1]))];
+                inside.forEach(function (p) {
+                    const doc = p.item.noScale
+                        ? capturePdfDefinition({ name: p.title, dataUrl: p.dataUrl, width: p.width, height: p.height }, texts, 'A4')
+                        : viewPdfDefinition({ dataUrl: p.dataUrl, paperWidthMm: p.width, paperHeightMm: p.height }, p.title, p.scale, texts);
+                    jobs.push(blobOf(pdfMake, doc));
+                });
+                return Promise.all(jobs);
+            })
+            .then(function (blobs) {
+                const fd = new FormData();
+                fd.append('designId', String(opts.designId));
+                fd.append('name', String(name).trim());
+                fd.append('paper', layout.key);
+                fd.append('scale', sheetScaleText(inside.map(function (p) { return { scale: p.scale, noScale: p.item.noScale }; }), t.various));
+                fd.append('signature', opts.signature || '');
+                fd.append('layoutJson', JSON.stringify({ paper: layout.key, defaultScale: s, placed: store.placed }));
+                fd.append('plan', blobs[0], 'plan.pdf');
+                const views = inside.map(function (p, i) {
+                    fd.append('view' + i, blobs[i + 1], 'view' + i + '.pdf');
+                    return { label: p.title, kind: kindOf(p.item), sourceId: p.id, scale: p.item.noScale ? null : p.scale, style: p.style, file: 'view' + i };
+                });
+                fd.append('views', JSON.stringify(views));
+                return fetch(opts.saveUrl, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); });
+            })
+            .then(function (data) {
+                if (!data || !data.ok) throw new Error((data && data.message) || (t.saveFailed || 'No se pudo guardar el plano'));
+                notify(fmt(t.saved || 'Plano «{0}» guardado con {1} vistas', [data.name, data.views]));
+            })
+            .catch(function (err) { notify((err && err.message) || (t.saveFailed || 'No se pudo guardar el plano')); })
+            .then(function () {
+                setLoading(false);
+                saving = false;
+                saveBtn.disabled = !items.length;
+            });
+    });
 
     pdfBtn.addEventListener('click', function () {
         const layout = sheetLayout(paper.select.value);

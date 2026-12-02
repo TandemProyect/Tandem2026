@@ -35,6 +35,7 @@ sqlcmd -S 'NUCBOXG5\SQLEXPRESS' -E -d <base> -I -f 65001 -b -i "<ruta absoluta>.
 | **Negocio y pruebas:** diseños, ofertas, obras, clientes, artículos de prueba, usuarios de prueba | sí | **no** |
 | **Oferta al cliente** (`TSql_ClientOffer`, `TSql_ClientOfferBrand`, `TSql_ClientOfferBrandLogo`, `TSql_ClientOfferBrandText`, `TSql_ClientOfferSection`, `TSql_ClientOfferAiMessage`, `TSql_ClientOfferContact`, `TSql_ClientOfferContactStateType`, `TSql_ClientOfferContactState`, `TSql_ClientOfferCapture`): el esquema irá a producción cuando Juan lo pida; las filas son negocio y no se copian | sí | esquema pendiente |
 | **Plano de montaje** (`TSql_DesignAssemblyView`, `TSql_DesignAssemblyViewElement`, columna `TSql_DesignWallArticle.NumberFaceId`; scripts `2026-11-25_*`, aplicados en las dos el 25/11/2026): las filas son negocio y no se copian | sí | sí (esquema) |
+| **Planos de montaje guardados** (`TSql_DesignAssemblyPlan`, `TSql_DesignAssemblyPlanView`; script `2026-12-02_create_TSql_DesignAssemblyPlan.sql`). Aplicado el 02/12/2026 en develop local, producción, `tdesingexport`, `atenkostagingnet` y `tdesingnet` (18 + 19 columnas, 3 FK, 2 índices en todas) | sí | sí |
 
 Si una tabla no está en la lista, pregunta a Juan y añádela aquí.
 

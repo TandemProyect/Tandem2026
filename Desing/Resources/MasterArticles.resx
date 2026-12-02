@@ -424,6 +424,9 @@
   <data name="StlPreview_AssemblyPlanOutside" xml:space="preserve">
     <value>{0} piezas de muros que ya no existen: no salen</value>
   </data>
+  <data name="StlPreview_AssemblyPlanReset" xml:space="preserve">
+    <value>El muro ha cambiado: vistas regeneradas, {0} capturas y la hoja del PDF borradas</value>
+  </data>
   <data name="StlPreview_AssemblyPlanSaving" xml:space="preserve">
     <value>Guardando el recuento…</value>
   </data>
@@ -435,6 +438,9 @@
   </data>
   <data name="StlPreview_AssemblyPlanUnchanged" xml:space="preserve">
     <value>Sin cambios en el diseño: vistas ya generadas</value>
+  </data>
+  <data name="StlPreview_AssemblyPlanWallsOnly" xml:space="preserve">
+    <value>Muro 3D: sin vistas de encofrado. Captura las vistas que quieras y genera el PDF</value>
   </data>
   <data name="StlPreview_AssemblyPlanWithoutFace" xml:space="preserve">
     <value>{0} piezas sin cara</value>
@@ -519,6 +525,30 @@
   </data>
   <data name="StlPreview_AssemblySheetResize" xml:space="preserve">
     <value>Arrastra para cambiar el tamaño</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSave" xml:space="preserve">
+    <value>Guardar</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSaveAsk" xml:space="preserve">
+    <value>Nombre del plano de montaje</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSaveDefault" xml:space="preserve">
+    <value>Plano de montaje</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSaveEmpty" xml:space="preserve">
+    <value>Coloca al menos una vista dentro de la hoja antes de guardar</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSaveFailed" xml:space="preserve">
+    <value>No se pudo guardar el plano</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSaveHint" xml:space="preserve">
+    <value>Guardar el plano y sus vistas en PDF (se ven en la oferta)</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSaved" xml:space="preserve">
+    <value>Plano «{0}» guardado con {1} vistas</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSaving" xml:space="preserve">
+    <value>Guardando el plano…</value>
   </data>
   <data name="StlPreview_AssemblySheetShowControls" xml:space="preserve">
     <value>Mostrar escala y tipo de vista</value>

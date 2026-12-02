@@ -146,6 +146,13 @@
                                 </button>
                             </li>
                             <li class="nav-item text-nowrap" role="presentation">
+                                <button type="button" class="nav-link" id="offer-tab-assembly-plans"
+                                        data-bs-toggle="tab" data-bs-target="#offer-pane-assembly-plans"
+                                        role="tab" aria-controls="offer-pane-assembly-plans" aria-selected="false">
+                                    @Jobside.OfferWorkspace_TabAssemblyPlans
+                                </button>
+                            </li>
+                            <li class="nav-item text-nowrap" role="presentation">
                                 <button type="button" class="nav-link" id="offer-tab-chat"
                                         data-bs-toggle="tab" data-bs-target="#offer-pane-chat"
                                         role="tab" aria-controls="offer-pane-chat" aria-selected="false">
@@ -223,6 +230,9 @@
                                     </thead>
                                 </table>
                             </div>
+                        </div>
+                        <div class="tab-pane fade" id="offer-pane-assembly-plans" role="tabpanel" aria-labelledby="offer-tab-assembly-plans">
+                            @Html.Partial("_OfferAssemblyPlansPane", Model)
                         </div>
                         <div class="tab-pane fade" id="offer-pane-chat" role="tabpanel" aria-labelledby="offer-tab-chat">
                             <p class="text-muted mb-0">@Jobside.Tab_ComingSoon</p>

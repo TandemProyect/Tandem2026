@@ -27684,6 +27684,27 @@ let maStlWallApplyAllHeightMm = 0;
         return best;
     }
 
+    /** Etiqueta S-n de esquina: verde oscuro para que se lea (el bloque de esquina sigue en lima). */
+    const MA_STL_WALL_DIM_CORNER_LABEL_HEX = 0x1f7a1f;
+
+    /** Altura de cabeza del muro (mm), o la de por defecto. */
+    function maStlWallDimAxisTopMm(ud) {
+        const hM = Number(ud && ud._DataHeight);
+        return Number.isFinite(hM) && hM > 0 ? hM * 1000 : maStlDesing2WallDefaultHeightMm();
+    }
+
+    /**
+     * En muro 3D la cota se dibuja a la altura de la cabeza del muro: en perspectiva, a ras de suelo
+     * la parte alta de los muros de los bordes la tapaba. En líneas sigue en el suelo.
+     */
+    function maStlWallDimLiftToWallTop(pl, topMm) {
+        if (!pl || maStlDesing2ModelMode !== 'wall3d' || !(topMm > 0)) return pl;
+        const y = MA_STL_DESING2_WORKSPACE_FLOOR_Y_MM + topMm + MA_STL_USER_FLOOR_LINE_DIM_DRAW_Y_EPS_MM + 2;
+        pl.floorY = y;
+        if (pl.labelMid) pl.labelMid.y = y;
+        return pl;
+    }
+
     /**
      * Tres cotas de muro, en todos los ejes.
      * Parcial va la más pegada, luego a ejes y el total la más fuera, para que no se pisen.
@@ -27773,6 +27794,7 @@ let maStlWallApplyAllHeightMm = 0;
                     pl.labelMid.x += shiftX;
                     pl.labelMid.z += shiftZ;
                 }
+                maStlWallDimLiftToWallTop(pl, maStlWallDimAxisTopMm(ud));
                 placements.push(pl);
                 return pl;
             };
@@ -27809,6 +27831,7 @@ let maStlWallApplyAllHeightMm = 0;
                 pl.axisId = ud.id;
                 pl.editKind = 'thickness';
                 markOutside(pl, -1);
+                maStlWallDimLiftToWallTop(pl, maStlWallDimAxisTopMm(ud));
                 placements.push(pl);
             };
 
@@ -27918,6 +27941,46 @@ let maStlWallApplyAllHeightMm = 0;
         return anyDim || node.axisUds.every(function (ud) { return !ud; });
     }
 
+    function maStlWallDimCornerThicknessMm(corner) {
+        let t = 0;
+        (corner.axisUds || []).forEach(function (ud) { t = Math.max(t, maStlWall2dModelAxisThicknessMm(ud) || 0); });
+        return t > 0 ? t : 300;
+    }
+
+    /**
+     * Ejes para la etiqueta de esquina: n y t unitarios con n + t = bisectriz hacia el interior.
+     * Con dos brazos, la bisectriz de los dos (con signo hacia el centro del plano). Si no, hacia el centro.
+     */
+    function maStlWallDimCornerInwardFrame(corner, centroid) {
+        const toC = centroid ? { x: centroid.x - corner.x, z: centroid.z - corner.z } : { x: 0, z: 1 };
+        const uds = corner.axisUds || [];
+        if (uds.length >= 2 && corner.vertex) {
+            const d0 = maStlWall2dModelDirIntoAxisFromVertexMm(uds[0], corner.vertex);
+            const d1 = maStlWall2dModelDirIntoAxisFromVertexMm(uds[1], corner.vertex);
+            const v0 = d0 && { x: Number(d0.x != null ? d0.x : d0.ux), z: Number(d0.z != null ? d0.z : d0.uz) };
+            const v1 = d1 && { x: Number(d1.x != null ? d1.x : d1.ux), z: Number(d1.z != null ? d1.z : d1.uz) };
+            if (v0 && v1 && Number.isFinite(v0.x) && Number.isFinite(v0.z) && Number.isFinite(v1.x) && Number.isFinite(v1.z)) {
+                const l0 = Math.hypot(v0.x, v0.z) || 1;
+                const l1 = Math.hypot(v1.x, v1.z) || 1;
+                let n = { x: v0.x / l0, z: v0.z / l0 };
+                let t = { x: v1.x / l1, z: v1.z / l1 };
+                const bis = { x: n.x + t.x, z: n.z + t.z };
+                if (Math.hypot(bis.x, bis.z) > 0.2) {
+                    if (bis.x * toC.x + bis.z * toC.z < 0) {
+                        n = { x: -n.x, z: -n.z };
+                        t = { x: -t.x, z: -t.z };
+                    }
+                    return { nx: n.x, nz: n.z, tx: t.x, tz: t.z };
+                }
+            }
+        }
+        let nx = toC.x;
+        let nz = toC.z;
+        const nl = Math.hypot(nx, nz);
+        if (nl > 1e-6) { nx /= nl; nz /= nl; } else { nx = 0; nz = 1; }
+        return { nx: nx, nz: nz, tx: -nz, tz: nx };
+    }
+
     /** Id de muro W-n y esquina S-n: misma serie, punto en el centro y línea a 45°. */
     function maStlWallDimAppendWallIdPlacements(placements) {
         if (!maStlWallDimKindEnabled('wall-id')) return placements;
@@ -27966,6 +28029,7 @@ let maStlWallApplyAllHeightMm = 0;
                 pl.textChars = idText.length;
                 pl.axisId = ud.id;
                 pl.legendColor = 0x171717;
+                maStlWallDimLiftToWallTop(pl, maStlWallDimAxisTopMm(ud));
                 placements.push(pl);
                 if (!maStlWallDimKindEnabled('walls-axes')) {
                     maStlWallDimAppendLengthAlong(placements, ud.p1Mm, ud.p2Mm, normal.nx, normal.nz, {
@@ -27981,33 +28045,23 @@ let maStlWallApplyAllHeightMm = 0;
             const corner = cornerByKey.get(String(item.id));
             if (!corner || !maStlWallDimCornerKeepsNode(corner)) continue;
             const mid = { x: corner.x, z: corner.z };
-            let nx = 0;
-            let nz = -1;
-            if (centroid) {
-                nx = mid.x - centroid.x;
-                nz = mid.z - centroid.z;
-                const nl = Math.hypot(nx, nz);
-                if (nl > 1e-6) {
-                    nx /= nl;
-                    nz /= nl;
-                } else {
-                    nx = 0;
-                    nz = -1;
-                }
-            }
-            const tx = -nz;
-            const tz = nx;
-            const a = { x: mid.x - tx * 30, z: mid.z - tz * 30 };
-            const b = { x: mid.x + tx * 30, z: mid.z + tz * 30 };
-            const pl = maStlWallDimBuildAlignedPlacement(a, b, nx, nz, 1, 0, 'wall-id');
+            const inward = maStlWallDimCornerInwardFrame(corner, centroid);
+            const a = { x: mid.x - inward.tx * 30, z: mid.z - inward.tz * 30 };
+            const b = { x: mid.x + inward.tx * 30, z: mid.z + inward.tz * 30 };
+            const pl = maStlWallDimBuildAlignedPlacement(a, b, inward.nx, inward.nz, 1, 0, 'wall-id');
             if (!pl) continue;
+            // La línea sale por la bisectriz (n + t), hacia el interior del muro: 45 grados con cada brazo de la L.
             pl.leader45 = true;
-            pl.leaderMinMm = reach;
+            pl.keepLeaderSide = true;
+            pl.leaderMinMm = 1100 + maStlWallDimCornerThicknessMm(corner);
             pl.outsideSign = 1;
             pl.textLiteral = item.text;
             pl.textChars = item.text.length;
             pl.axisId = corner.axisIds && corner.axisIds[0];
-            pl.legendColor = MA_STL_WALL_MODEL_COLOR_CORNER;
+            pl.legendColor = MA_STL_WALL_DIM_CORNER_LABEL_HEX;
+            let cornerTop = 0;
+            (corner.axisUds || []).forEach(function (cu) { cornerTop = Math.max(cornerTop, maStlWallDimAxisTopMm(cu)); });
+            maStlWallDimLiftToWallTop(pl, cornerTop);
             placements.push(pl);
         }
         return placements;
@@ -42365,6 +42419,77 @@ let maStlWallApplyAllHeightMm = 0;
         return small;
     }
 
+    /**
+     * Las cifras de cotas y las etiquetas W-n / S-n / F-n son HTML sobre el lienzo: la foto WebGL no las lleva.
+     * Se pintan en la imagen proyectando cada una con la cámara de la captura, con el estilo que tienen en pantalla.
+     */
+    function maStlCaptureDrawDimLabels(ctx, cam, w, h) {
+        if (!ctx || !cam || !maStlWallDimToolActive || !maStlWallDimEntries.length || !renderer) return;
+        const cssW = renderer.domElement.clientWidth || w;
+        const k = w / Math.max(cssW, 1);
+        const floorY = MA_STL_DESING2_WORKSPACE_FLOOR_Y_MM + MA_STL_USER_FLOOR_LINE_DIM_DRAW_Y_EPS_MM + 0.25;
+        cam.updateMatrixWorld(true);
+        const v = new THREE.Vector3();
+        function toPx(x, y, z) {
+            v.set(x, y, z).project(cam);
+            if (!(v.z > -1 && v.z < 1)) return null;
+            return { x: (v.x + 1) * 0.5 * w, y: (1 - v.y) * 0.5 * h };
+        }
+        function px(value) {
+            const n = parseFloat(value);
+            return Number.isFinite(n) ? n : 0;
+        }
+        for (let i = 0; i < maStlWallDimEntries.length; i++) {
+            const entry = maStlWallDimEntries[i];
+            const el = entry && entry.readoutEl;
+            if (!el || el.hidden || !entry.labelMid) continue;
+            const text = String(el.textContent || '').trim();
+            if (!text) continue;
+            const y = Number.isFinite(entry.labelMid.y) ? entry.labelMid.y : floorY;
+            const p = toPx(entry.labelMid.x, y, entry.labelMid.z);
+            if (!p) continue;
+            let rot = 0;
+            if (entry.extA && entry.extB) {
+                const a = toPx(entry.extA.x, y, entry.extA.z);
+                const b = toPx(entry.extB.x, y, entry.extB.z);
+                if (a && b) rot = (maStlWallDimUprightAngleDeg(a.x, a.y, b.x, b.y) * Math.PI) / 180;
+            }
+            const cs = window.getComputedStyle(el);
+            const fontPx = (px(cs.fontSize) || 11) * k;
+            ctx.save();
+            ctx.font = (cs.fontWeight || '600') + ' ' + fontPx + 'px ' + (cs.fontFamily || 'sans-serif');
+            const tw = ctx.measureText(text).width;
+            const padX = (px(cs.paddingLeft) + px(cs.paddingRight)) * 0.5 * k;
+            const padY = (px(cs.paddingTop) + px(cs.paddingBottom)) * 0.5 * k;
+            const bw = tw + padX * 2;
+            const bh = fontPx * 1.3 + padY * 2;
+            let cy = p.y;
+            if (entry.kind === 'thickness') cy -= bh * 0.5 + 8 * k;
+            ctx.translate(p.x, cy);
+            if (rot) ctx.rotate(rot);
+            const bg = cs.backgroundColor;
+            if (bg && bg !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(bg)) {
+                const r = Math.min(px(cs.borderTopLeftRadius) * k, bh / 2);
+                ctx.beginPath();
+                if (typeof ctx.roundRect === 'function') ctx.roundRect(-bw / 2, -bh / 2, bw, bh, r);
+                else ctx.rect(-bw / 2, -bh / 2, bw, bh);
+                ctx.fillStyle = bg;
+                ctx.fill();
+                const bwid = px(cs.borderTopWidth) * k;
+                if (bwid > 0 && cs.borderTopStyle !== 'none') {
+                    ctx.lineWidth = bwid;
+                    ctx.strokeStyle = cs.borderTopColor;
+                    ctx.stroke();
+                }
+            }
+            ctx.fillStyle = cs.color || '#1f2933';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 0, 0);
+            ctx.restore();
+        }
+    }
+
     function maStlCaptureDesignPngFromBuffer(keepLong, camOverride) {
         if (!renderer) return '';
         var camMain = camOverride || activeCamera();
@@ -42397,6 +42522,7 @@ let maStlWallApplyAllHeightMm = 0;
             imageData.data.set(pixels.subarray(src, src + rowBytes), y * rowBytes);
         }
         ctx2.putImageData(imageData, 0, 0);
+        maStlCaptureDrawDimLabels(ctx2, camMain, w, h);
         var encoded = keepLong > 0 ? out : (Math.max(w, h) > 1280 ? maStlDownscaleCanvasToLongSide(out, 960) : out);
         return encoded.toDataURL('image/png');
     }

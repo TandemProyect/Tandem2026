@@ -1,0 +1,134 @@
+@model DAL.TSql_Offers
+@using Desing.Resources
+@*
+    US «Generar plano de montaje»: pestaña de la oferta con los planos de montaje guardados (PDF general A0–A4)
+    de todos sus diseños y, debajo de cada uno, el PDF de cada vista. Datos: Desing_2/ListAssemblyPlans?offerId=…
+    Tablas TSql_DesignAssemblyPlan y TSql_DesignAssemblyPlanView. Se guardan desde el visor (Generar PDF › Guardar).
+*@
+<div id="offerAssemblyPlansRoot"
+     data-list-url="@Url.Action("ListAssemblyPlans", "Desing_2", new { offerId = Model.IdObject })"
+     data-delete-url="@Url.Action("DeleteAssemblyPlan", "Desing_2")"
+     data-empty="@Jobside.OfferWorkspace_AssemblyPlans_Empty"
+     data-loading="@Jobside.OfferWorkspace_AssemblyPlans_Loading"
+     data-error="@Jobside.OfferWorkspace_AssemblyPlans_Error"
+     data-confirm="@Jobside.OfferWorkspace_AssemblyPlans_ConfirmDelete"
+     data-open="@Jobside.OfferWorkspace_AssemblyPlans_Open"
+     data-delete="@Jobside.OfferWorkspace_AssemblyPlans_Delete"
+     data-views="@Jobside.OfferWorkspace_AssemblyPlans_Views"
+     data-no-scale="@Jobside.OfferWorkspace_AssemblyPlans_NoScale"
+     data-kind-face="@Jobside.OfferWorkspace_AssemblyPlans_KindFace"
+     data-kind-perspective="@Jobside.OfferWorkspace_AssemblyPlans_KindPerspective"
+     data-kind-capture="@Jobside.OfferWorkspace_AssemblyPlans_KindCapture"
+     data-kind-capture-scaled="@Jobside.OfferWorkspace_AssemblyPlans_KindCaptureScaled"
+     data-style-normal="@Jobside.OfferWorkspace_AssemblyPlans_StyleNormal"
+     data-style-colors="@Jobside.OfferWorkspace_AssemblyPlans_StyleColors"
+     data-style-lines="@Jobside.OfferWorkspace_AssemblyPlans_StyleLines">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+        <p class="text-muted small mb-0">@Jobside.OfferWorkspace_AssemblyPlans_Note</p>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="offerAssemblyPlansReload" title="@Jobside.OfferWorkspace_AssemblyPlans_Reload" aria-label="@Jobside.OfferWorkspace_AssemblyPlans_Reload">
+            <i class="icon-base ri ri-refresh-line" aria-hidden="true"></i>
+        </button>
+    </div>
+    <div id="offerAssemblyPlansFlash" class="mb-2"></div>
+    <div class="table-responsive" style="padding:5px">
+        <table class="table table-hover table-sm w-100 mb-0" id="offerAssemblyPlansTable">
+            <thead>
+                <tr>
+                    <th>@Jobside.OfferWorkspace_AssemblyPlans_Col_Name</th>
+                    <th>@Jobside.OfferWorkspace_AssemblyPlans_Col_Design</th>
+                    <th>@Jobside.OfferWorkspace_AssemblyPlans_Col_Paper</th>
+                    <th>@Jobside.OfferWorkspace_AssemblyPlans_Col_Scale</th>
+                    <th>@Jobside.OfferWorkspace_AssemblyPlans_Col_User</th>
+                    <th>@Jobside.OfferWorkspace_AssemblyPlans_Col_Date</th>
+                    <th class="text-end text-nowrap" style="width:1%;">@Jobside.Docs_Col_Actions</th>
+                </tr>
+            </thead>
+            <tbody id="offerAssemblyPlansBody"></tbody>
+        </table>
+    </div>
+</div>
+<script>
+    (function () {
+        var root = document.getElementById('offerAssemblyPlansRoot');
+        if (!root) return;
+        var body = document.getElementById('offerAssemblyPlansBody');
+        var flash = document.getElementById('offerAssemblyPlansFlash');
+        var loaded = false;
+        function txt(name, fallback) { return root.getAttribute('data-' + name) || fallback; }
+        function esc(s) {
+            return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+            });
+        }
+        function showFlash(kind, message) {
+            flash.innerHTML = message ? '<div class="alert alert-' + kind + ' py-2 px-3 small mb-0">' + esc(message) + '</div>' : '';
+        }
+        function single(text) {
+            body.innerHTML = '<tr><td colspan="7" class="text-muted small">' + esc(text) + '</td></tr>';
+        }
+        function openBtn(url) {
+            return '<a class="btn btn-info btn-xs" href="' + esc(url) + '" target="_blank" rel="noopener" title="' + esc(txt('open', 'Ver PDF')) +
+                '" aria-label="' + esc(txt('open', 'Ver PDF')) + '"><span class="fas fa-file-pdf" aria-hidden="true"></span></a>';
+        }
+        function kindText(kind) { return txt('kind-' + kind, kind); }
+        function styleText(style) { return style && style !== 'normal' ? ' · ' + txt('style-' + style, style) : ''; }
+        function render(plans) {
+            if (!plans.length) { single(txt('empty', 'No hay planos de montaje guardados')); return; }
+            var html = '';
+            plans.forEach(function (p) {
+                html += '<tr class="table-light">' +
+                    '<td><i class="icon-base ri ri-file-pdf-2-line me-1 text-danger" aria-hidden="true"></i><a href="' + esc(p.url) + '" target="_blank" rel="noopener" class="fw-semibold">' + esc(p.name) + '</a>' +
+                    ' <span class="text-muted small">· ' + esc(String(p.views.length)) + ' ' + esc(txt('views', 'vistas')) + '</span></td>' +
+                    '<td>' + esc(p.design) + '</td><td>' + esc(p.paper) + '</td><td>' + esc(p.scale || '-') + '</td>' +
+                    '<td>' + esc(p.user) + '</td><td class="text-nowrap">' + esc(p.date) + '</td>' +
+                    '<td class="text-end text-nowrap">' + openBtn(p.url) +
+                    ' <button type="button" class="btn btn-danger btn-xs" data-delete-plan="' + esc(p.id) + '" data-plan-name="' + esc(p.name) + '" title="' + esc(txt('delete', 'Borrar')) +
+                    '" aria-label="' + esc(txt('delete', 'Borrar')) + '"><span class="fas fa-trash" aria-hidden="true"></span></button></td></tr>';
+                p.views.forEach(function (v) {
+                    var scale = v.scale ? '1/' + v.scale : txt('no-scale', 'sin escala');
+                    html += '<tr>' +
+                        '<td class="ps-4"><i class="icon-base ri ri-corner-down-right-line me-1 text-muted" aria-hidden="true"></i><a href="' + esc(v.url) + '" target="_blank" rel="noopener">' + esc(v.name) + '</a>' +
+                        ' <span class="text-muted small">· ' + esc(kindText(v.kind)) + esc(styleText(v.style)) + '</span></td>' +
+                        '<td></td><td></td><td>' + esc(scale) + '</td><td></td><td></td>' +
+                        '<td class="text-end text-nowrap">' + openBtn(v.url) + '</td></tr>';
+                });
+            });
+            body.innerHTML = html;
+        }
+        function load() {
+            loaded = true;
+            showFlash('', '');
+            single(txt('loading', 'Cargando…'));
+            fetch(root.getAttribute('data-list-url'), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (!data || !data.ok) throw new Error((data && data.message) || txt('error', 'No se pudieron cargar los planos'));
+                    render(data.plans || []);
+                })
+                .catch(function (err) { single(''); showFlash('danger', (err && err.message) || txt('error', 'No se pudieron cargar los planos')); });
+        }
+        body.addEventListener('click', function (ev) {
+            var btn = ev.target.closest ? ev.target.closest('[data-delete-plan]') : null;
+            if (!btn) return;
+            ev.preventDefault();
+            var msg = txt('confirm', '¿Borrar el plano «{0}» y sus vistas?').replace('{0}', btn.getAttribute('data-plan-name') || '');
+            if (!window.confirm(msg)) return;
+            var tokenEl = document.querySelector('input[name="__RequestVerificationToken"]');
+            var fd = new FormData();
+            fd.append('id', btn.getAttribute('data-delete-plan'));
+            if (tokenEl) fd.append('__RequestVerificationToken', tokenEl.value);
+            btn.disabled = true;
+            fetch(root.getAttribute('data-delete-url'), { method: 'POST', body: fd, credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (!data || !data.ok) throw new Error((data && data.message) || txt('error', 'Error'));
+                    load();
+                })
+                .catch(function (err) { btn.disabled = false; showFlash('danger', err && err.message); });
+        });
+        document.getElementById('offerAssemblyPlansReload').addEventListener('click', load);
+        var tab = document.getElementById('offer-tab-assembly-plans');
+        if (tab) tab.addEventListener('shown.bs.tab', function () { load(); });
+        if (tab && tab.classList.contains('active') && !loaded) load();
+    })();
+</script>

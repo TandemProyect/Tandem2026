@@ -232,3 +232,26 @@ export function sheetPdfDefinition(model) {
         content: content,
     };
 }
+
+/**
+ * Huella del diseño para el plano de montaje: caras (extremos, largo, alto) y piezas (código y posición a 1 mm).
+ * Si cambia, las vistas, capturas y hojas guardadas ya no valen. El orden de piezas dentro de una cara no cuenta.
+ */
+export function designSignature(views) {
+    const r = function (v) { return Math.round(Number(v) || 0); };
+    const parts = (views || []).map(function (v) {
+        const els = (Array.isArray(v.Elements) ? v.Elements : []).map(function (e) {
+            return String(e.Code || '') + '@' + r(e.X) + ',' + r(e.Y) + ',' + r(e.Z);
+        }).sort();
+        return [v.FaceId, r(v.P1X), r(v.P1Z), r(v.P2X), r(v.P2Z), r(v.LengthMm), r(v.HeightMm)].join(',') + ':' + els.join(';');
+    }).sort();
+    const text = parts.join('|');
+    let h1 = 5381;
+    let h2 = 52711;
+    for (let i = 0; i < text.length; i++) {
+        const c = text.charCodeAt(i);
+        h1 = ((h1 * 33) ^ c) >>> 0;
+        h2 = ((h2 * 31) + c) >>> 0;
+    }
+    return parts.length + '-' + h1.toString(36) + h2.toString(36);
+}

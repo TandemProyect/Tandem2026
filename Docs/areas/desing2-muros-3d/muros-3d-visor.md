@@ -66,3 +66,8 @@ Un extremo que cae junto al final de otro eje (dentro o un poco pasado) es una *
 | Partir ejes | `maStlWall2dToolSplitAxisAtInteriorPointMm` no parte a ≤ guarda de un extremo. `maStlWall2dToolSplitAxesAtInteriorHitsMm` y `maStlWall2dToolSplitAllAxisInteriorCrossingsMm` usan la guarda en mm. Antes el margen era `GRID_MINOR × 0,001` (0,5 mm) y la holgura 1e-4 del cruce lo superaba en muros de más de 5 m: un extremo contaba como interior y salían trozos de pocos mm y ejes de largo cero |
 | Curar datos guardados | `maStlWall2dToolHealSpuriousAxisSplitsMm()` al principio de `maStlWall2dToolMergeCollinearAxisRuns` (al confirmar un tramo y al entrar en Muro 3D vía `maStlDesing2PersistCollinearAxisMerge`, que guarda). Quita ejes de largo < 1 mm con sus caras; un trozo colineal ≤ guarda, del mismo muro y espesor, con un extremo libre y en el otro su muro y una sola rama, se une otra vez: el muro recupera su largo y la rama se lleva a ese extremo (L) |
 | Sin cambios | T y cruces lejos de los extremos, espesor de las mitades de una T, pieza T enrasada, altura de esquina |
+
+## Cotas de muro y etiquetas (02/12/2026)
+
+- En **muro 3D**, las cotas de muro (parcial, a ejes, total, espesor) y las etiquetas W-n / S-n se dibujan a la **altura de la cabeza del muro** (maStlWallDimLiftToWallTop, altura de _DataHeight o la de por defecto). A ras de suelo, en perspectiva, la parte alta de los muros de los bordes las tapaba. En líneas siguen en el suelo.
+- **S-n** (esquinas): la línea sale por la **bisectriz hacia el interior**, a 45° de cada brazo de la L (maStlWallDimCornerInwardFrame, signo hacia el centro del plano), con largo 1100 mm + espesor. Color de la etiqueta verde oscuro  x1f7a1f (MA_STL_WALL_DIM_CORNER_LABEL_HEX); el bloque de esquina sigue en lima.

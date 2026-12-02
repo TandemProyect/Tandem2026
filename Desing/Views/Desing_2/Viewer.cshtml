@@ -609,6 +609,15 @@
          data-sheet-style-lines="@MasterArticles.StlPreview_AssemblySheetStyleLines"
          data-sheet-fit="@MasterArticles.StlPreview_AssemblySheetFit"
          data-sheet-nav="@MasterArticles.StlPreview_AssemblySheetNav"
+         data-sheet-save-url="@Url.Action("SaveAssemblyPlan", "Desing_2")"
+         data-sheet-save="@MasterArticles.StlPreview_AssemblySheetSave"
+         data-sheet-save-hint="@MasterArticles.StlPreview_AssemblySheetSaveHint"
+         data-sheet-save-ask="@MasterArticles.StlPreview_AssemblySheetSaveAsk"
+         data-sheet-save-default="@MasterArticles.StlPreview_AssemblySheetSaveDefault"
+         data-sheet-save-empty="@MasterArticles.StlPreview_AssemblySheetSaveEmpty"
+         data-sheet-saving="@MasterArticles.StlPreview_AssemblySheetSaving"
+         data-sheet-saved="@MasterArticles.StlPreview_AssemblySheetSaved"
+         data-sheet-save-failed="@MasterArticles.StlPreview_AssemblySheetSaveFailed"
          data-sheet-undo="@MasterArticles.StlPreview_AssemblySheetUndo"
          data-sheet-hide-controls="@MasterArticles.StlPreview_AssemblySheetHideControls"
          data-sheet-show-controls="@MasterArticles.StlPreview_AssemblySheetShowControls"
@@ -646,13 +655,6 @@
         <table class="table table-sm table-hover w-100" cellspacing="0">
             <tbody id="desing2AssemblyViewsBody"></tbody>
         </table>
-    </div>
-    <div class="desing2-assembly-views__pdf">
-        <label for="desing2AssemblyViewsScale">@MasterArticles.StlPreview_AssemblyViewsPdfScale</label>
-        <select id="desing2AssemblyViewsScale"></select>
-        <button type="button" class="btn btn-sm btn-outline-secondary" id="desing2AssemblyViewsPdf" disabled="disabled" title="@MasterArticles.StlPreview_AssemblyViewsPdfTitle">
-            <i class="icon-base ri ri-file-pdf-2-line" aria-hidden="true"></i> PDF
-        </button>
     </div>
     <div class="desing2-assembly-views__pdf">
         <button type="button" class="btn btn-sm btn-outline-primary flex-fill" id="desing2AssemblyViewsCapture" title="@MasterArticles.StlPreview_AssemblyCaptureHint">
@@ -786,7 +788,7 @@
     <script src="@Url.Content("~/Scripts/Desing2/desing2-stl-viewer-toolbar-wiring.js")?v=20261130a"></script>
     <script src="@Url.Content("~/Scripts/Desing2/desing2-wall-exchange.js")?v=20261029a"></script>
     <script src="@Url.Content("~/Scripts/Desing2/desing2-dwg-import.js")?v=20261112d"></script>
-    <script type="module" src="@Url.Content("~/Scripts/Desing2/desing2-assembly-plan.js")?v=20261202g"></script>
+    <script type="module" src="@Url.Content("~/Scripts/Desing2/desing2-assembly-plan.js")?v=20261202m"></script>
     <script type="module" src="@Url.Content("~/Scripts/Desing2/desing2-phase-start.js")?v=20261130a"></script>
     <script type="module" src="@Url.Content("~/Scripts/Desing2/desing2-material-count-panel-name.js")?v=20261120a"></script>
     <script src="@Url.Content("~/Scripts/Desing2/desing2-dim-kinds.js")?v=20261116a"></script>
