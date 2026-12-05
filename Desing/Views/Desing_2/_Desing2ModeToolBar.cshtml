@@ -64,7 +64,7 @@
                 }
                 @if (canAssemblyPlan)
                 {
-                    @* US «Generar plano de montaje»: desing2-assembly-plan.js → Desing_2/GenerateAssemblyViews. Oculto hasta Encofrar / Colores. *@
+                    @* US «Generar plano de montaje»: desing2-assembly-plan.js → Desing_2/GenerateAssemblyViews. Visible siempre: en líneas o muro 3D encofra primero. *@
                     <button type="button"
                             class="btn btn-sm btn-outline-secondary waves-effect ma-stl-viewer-toolbar-btn desing2-stl-floating-toolbar__tool-btn"
                             id="ma-stl-assembly-plan"
@@ -77,6 +77,7 @@
                             data-done="@MasterArticles.StlPreview_AssemblyPlanDone"
                             data-reset="@MasterArticles.StlPreview_AssemblyPlanReset"
                             data-walls-only="@MasterArticles.StlPreview_AssemblyPlanWallsOnly"
+                            data-formworking="@MasterArticles.StlPreview_AssemblyFormworking"
                             data-without-face="@MasterArticles.StlPreview_AssemblyPlanWithoutFace"
                             data-outside="@MasterArticles.StlPreview_AssemblyPlanOutside"
                             data-no-walls="@MasterArticles.StlPreview_AssemblyPlanNoWalls"

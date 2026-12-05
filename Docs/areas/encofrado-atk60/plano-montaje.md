@@ -95,6 +95,13 @@ Enganches: `window.maStlDesing2AssemblySceneGroups` (visor principal) y `window.
 - Navegador: `Scripts/Desing2/desing2-assembly-attachments.js` pasa cada documento a imagen. PDF con pdf.js 3.11; Word con mammoth (a HTML, ancho A4) + html2canvas. Librerías en `Scripts/vendor/assembly-sheet/` (con sus licencias), cargadas solo al abrir la hoja. Solo `.docx`; el `.doc` antiguo no se puede leer.
 - Al guardar el plano, cada detalle o leyenda colocada se guarda también como vista (`TextKind` = `detail` | `legend`).
 
+## Generar siempre (robustez)
+
+- El icono del plano está visible en todos los modos. En líneas o muro 3D pulsa «Encofrar» (`ensureFormwork`; puede preguntar fases) y espera a que el nº de piezas de la escena deje de cambiar (hasta 120 s) antes de sacar las vistas. Con Encofrar / Colores también espera a que el encofrado esté entero (`waitStableFormwork`, hasta 10 s): antes, si se pulsaba mientras se pintaba, salían 0 vistas o algunas.
+- `busy` siempre se libera y los errores se avisan y salen en consola (`[plano de montaje]`).
+- «Generar PDF»: cada cara se pide con un reintento (`viewByIdRetry`); las que fallan se avisan por nombre y no tumban las demás.
+- Editor: cada miniatura se intenta 3 veces y entre intentos se tira el WebGL (contexto perdido). Las que no salen se avisan por nombre. En muro 3D sin caras, la lista lo explica.
+
 ## Varios planos por diseño (páginas)
 
 - Cada diseño puede tener varios planos en «Generar PDF»: botón **Nuevo plano** (arriba a la derecha de la hoja) y paginador `< Página n/N >` con papelera (abajo a la derecha). Cada plano tiene su formato y sus vistas colocadas.
@@ -104,7 +111,11 @@ Enganches: `window.maStlDesing2AssemblySceneGroups` (visor principal) y `window.
 
 ## Sello (cajetín) de la hoja
 
-Abajo en la columna derecha, como el plano de referencia de Atenko. De arriba abajo:
+Abajo en la columna derecha, como el plano de referencia de Atenko.
+
+**Valores del apartado 3 (A–E, G, I): propios del sello y editables.** Se guardan por diseño en `TSql_Design_V2.TextAssemblyStampJson` (`client`, `jobside`, `sector`, `system`, `date`, `offerNumber`, `revision`). La primera vez que se abre la hoja, el servidor los rellena con las **ayudas** de la tabla de abajo y los guarda: desde ahí son permanentes, aunque cambie el cliente o la oferta. Se editan con el botón **Sello** de la barra o con doble clic en el sello. «Rellenar con los datos del diseño» vuelve a copiar las ayudas actuales (no guarda hasta pulsar Guardar). Fecha vacía = la de hoy. Escala (F) y Plano nº (H) siguen siendo automáticos. `AssemblyStamp?designId=` devuelve `values` y `helpers`; `SaveAssemblyStamp` (`designId`, `values` JSON) guarda solo las claves conocidas, recortadas, y copia el sector a `TextSector`.
+
+De arriba abajo (columna «De dónde sale» = ayuda):
 
 | Apartado | Contenido | De dónde sale |
 |----------|-----------|---------------|
@@ -112,7 +123,7 @@ Abajo en la columna derecha, como el plano de referencia de Atenko. De arriba ab
 | 4 | Revisiones: «0 CONSTRUCCIÓN» y «Nº REVISIÓN» | Fijo |
 | 3 A | Cliente | Oferta del diseño (`TSql_Design_V2.LinkOffers` → `TSql_Offers.LinkClient_V2`; si no, el cliente de la obra) |
 | 3 B | Obra | `TSql_Offers.LinkJobside` → `TSql_Jobside.TextLabel` |
-| 3 C | Sector | `TSql_Design_V2.TextSector`. Se escribe en el campo «Sector» de la hoja (`SaveDesignSector`) |
+| 3 C | Sector | `TSql_Design_V2.TextSector` (se actualiza al guardar el sello) |
 | 3 D | Sistema | Última oferta de cliente del diseño (`TSql_ClientOffer.LinkSystem`); si no hay, el primer sistema activo de la empresa |
 | 3 E | Fecha | La de hoy |
 | 3 F | Escala | La de las vistas con escala colocadas (o «Varias» / «-») |
@@ -124,7 +135,7 @@ Abajo en la columna derecha, como el plano de referencia de Atenko. De arriba ab
 
 - Empresa = la del empleado del usuario (`TSql_Employee.LinCompany`). Logo, fondo y pie se editan en Empresa → Crear/Editar, bloque «Sello del plano de montaje» (`Views/TSql_Company/_CompanyStampFields.cshtml`): subida del logo a `~/Files/Intranet/CompanyStamp/` (`IntranetFileHelper.TrySaveCompanyStampLogo`) y editor del pie como los textos de la plantilla de oferta (`contenteditable` + `execCommand`).
 - Scripts `2026-12-05_alter_Company_Design_assembly_stamp.sql` y `2026-12-05b_alter_TSql_Company_stamp_address.sql` (añade `TextStampAddressHtml`; quita `TextPhone`, `TextEmail`, `TextWeb`, que solo vivieron ese día, si están vacías), aplicados el 05/12/2026 en develop local, producción, `tdesingexport`, `atenkostagingnet` y `tdesingnet`. Columnas fuera de `Model.edmx`: `Repositories/RepositoryDesing2/AssemblyStampRepository.cs` (SQL directo).
-- Servidor: `Controllers/Desing_2Controller.AssemblyStamp.cs` (`AssemblyStamp?designId=` JSON, `SaveDesignSector`).
+- Servidor: `Controllers/Desing_2Controller.AssemblyStamp.cs` (`AssemblyStamp?designId=` JSON, `SaveAssemblyStamp`). Script de la columna de valores: `2026-12-05c_alter_TSql_Design_V2_assembly_stamp_json.sql` (las 5 bases, 05/12/2026).
 - Pie: `stampHtmlLines(html)` (sin DOM) lo pasa a líneas con tramos `{ text, bold, italic, underline }`; vista previa con `<span>` y PDF con texto pdfmake por tramos.`n- Dibujo: `stampDrawing(block, data, texts)` en `desing2-assembly-sheet.js` devuelve rectángulos, líneas, textos e imagen en mm. La usan la vista previa del editor y el PDF, así que salen iguales. Alto del sello = 16,2 filas de `0,07 × ancho de columna` (A1: 143 mm), como mucho el 62 % del alto del marco.
 
 ## Planos guardados (PDF en el servidor)

@@ -48,7 +48,10 @@ function addStyle() {
         '.d2-sheet__stage{position:absolute;left:0;top:0;transform-origin:0 0}' +
         '.d2-sheet__paper{position:absolute;left:0;top:0;background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.25)}' +
         '.d2-sheet__stage.is-over .d2-sheet__paper{box-shadow:0 0 0 3px #f59e0b}' +
-        '.d2-sheet__zone{position:absolute;border:1px solid #1f2933;pointer-events:none}' +
+        '.d2-sheet__zone{position:absolute;border:1px solid #1f2933;pointer-events:none}.d2-sheet__stampzone{pointer-events:auto;cursor:pointer;z-index:2}' +
+        '.d2-sheet__stamppanel{position:absolute;right:.75rem;bottom:3.2rem;z-index:8;width:22rem;background:#fff;border:1px solid #cbd2d9;border-radius:.4rem;box-shadow:0 .5rem 1.5rem rgba(0,0,0,.18);padding:.75rem;font-size:.8rem}' +
+        '.d2-sheet__stamptitle{font-weight:700;margin-bottom:.5rem}.d2-sheet__stamprow{display:grid;grid-template-columns:7.5rem 1fr;align-items:center;gap:.4rem;margin-bottom:.35rem}' +
+        '.d2-sheet__stampactions{display:flex;gap:.4rem;justify-content:flex-end;flex-wrap:wrap;margin-top:.5rem}' +
         '.d2-sheet__block{position:absolute;padding:.3rem;overflow:hidden;color:#1f2933;pointer-events:none}' +
         '.d2-sheet__item{position:absolute;cursor:move;user-select:none;outline:1px dashed transparent}' +
         '.d2-sheet__item:hover,.d2-sheet__item.is-drag{outline-color:#f59e0b}.d2-sheet__item.is-out{outline:2px solid #d92d20}' +
@@ -263,32 +266,97 @@ export function openSheetEditor(opts) {
     paper.foot.appendChild(fitBtn);
     paper.foot.appendChild(el('small', '', t.navHint || 'Rueda: zoom · Arrastrar el papel o botón central: mover'));
 
-    /* Sello: datos del servidor (Desing_2/AssemblyStamp); el sector se edita aquí y se guarda en el diseño. */
-    const stamp = { data: { footer: [] }, logoDataUrl: '', logoSize: null };
-    const sectorInput = el('input', 'form-control form-control-sm d2-sheet__sector');
-    sectorInput.type = 'text';
-    sectorInput.maxLength = 250;
-    sectorInput.placeholder = t.sectorPlaceholder || 'Sector del diseño';
-    sectorInput.title = t.sectorHint || 'Sector del sello (se guarda en el diseño)';
-    paper.foot.insertBefore(el('span', '', t.sector || 'Sector'), fitBtn);
-    paper.foot.insertBefore(sectorInput, fitBtn);
-    sectorInput.addEventListener('change', function () {
-        stamp.data.sector = sectorInput.value.trim();
-        draw();
-        if (!opts.sectorUrl) return;
+    /*
+     * Sello: pie y logo de la empresa (Desing_2/AssemblyStamp) + valores propios del sello por diseño, editables
+     * (botón «Sello» o doble clic en el sello). Las ayudas (datos actuales del cliente, obra, oferta…) solo se copian
+     * con «Rellenar con los datos del diseño»; lo guardado no cambia aunque cambie el cliente.
+     */
+    const STAMP_FIELDS = [
+        ['client', t.stampClientLabel || 'Cliente'],
+        ['jobside', t.stampJobsideLabel || 'Obra'],
+        ['sector', t.sector || 'Sector'],
+        ['system', t.stampSystemLabel || 'Sistema'],
+        ['date', t.stampDateLabel || 'Fecha (vacía = hoy)'],
+        ['offerNumber', t.stampOfferLabel || 'Nº oferta'],
+        ['revision', t.stampRevisionLabel || 'Revisión'],
+    ];
+    const stamp = { data: {}, values: {}, helpers: {}, logoDataUrl: '', logoSize: null };
+    const stampBtn = el('button', 'btn btn-sm btn-outline-primary');
+    stampBtn.type = 'button';
+    stampBtn.innerHTML = '<i class="icon-base ri ri-file-edit-line" aria-hidden="true"></i> ' + escHtml(t.stampEdit || 'Sello');
+    stampBtn.title = t.stampEditHint || 'Editar los datos del sello (también con doble clic en el sello)';
+    stampBtn.disabled = true;
+    if (opts.stampUrl) bar.insertBefore(stampBtn, opts.saveUrl ? saveBtn : pdfBtn);
+    const stampPanel = el('div', 'd2-sheet__stamppanel');
+    stampPanel.hidden = true;
+    stampPanel.appendChild(el('div', 'd2-sheet__stamptitle', t.stampEditTitle || 'Datos del sello'));
+    const stampInputs = {};
+    STAMP_FIELDS.forEach(function (f) {
+        const row = el('label', 'd2-sheet__stamprow');
+        row.appendChild(el('span', '', f[1]));
+        const input = el('input', 'form-control form-control-sm');
+        input.type = 'text';
+        input.maxLength = f[0] === 'date' || f[0] === 'revision' ? 30 : 250;
+        row.appendChild(input);
+        stampInputs[f[0]] = input;
+        stampPanel.appendChild(row);
+    });
+    const stampActions = el('div', 'd2-sheet__stampactions');
+    const fillBtn = el('button', 'btn btn-sm btn-outline-secondary', t.stampFill || 'Rellenar con los datos del diseño');
+    fillBtn.type = 'button';
+    fillBtn.title = t.stampFillHint || 'Copia cliente, obra, sector, sistema y nº de oferta actuales (no guarda hasta pulsar Guardar)';
+    const stampCancel = el('button', 'btn btn-sm btn-outline-secondary', t.cancel || 'Cancelar');
+    stampCancel.type = 'button';
+    const stampSave = el('button', 'btn btn-sm btn-primary', t.save || 'Guardar');
+    stampSave.type = 'button';
+    stampActions.appendChild(fillBtn);
+    stampActions.appendChild(stampCancel);
+    stampActions.appendChild(stampSave);
+    stampPanel.appendChild(stampActions);
+    left.appendChild(stampPanel);
+    function openStampPanel() {
+        if (stampBtn.disabled) return;
+        STAMP_FIELDS.forEach(function (f) { stampInputs[f[0]].value = stamp.values[f[0]] || ''; });
+        stampPanel.hidden = false;
+        stampInputs.client.focus();
+    }
+    stampBtn.addEventListener('click', function () {
+        if (stampPanel.hidden) openStampPanel();
+        else stampPanel.hidden = true;
+    });
+    stampCancel.addEventListener('click', function () { stampPanel.hidden = true; });
+    fillBtn.addEventListener('click', function () {
+        STAMP_FIELDS.forEach(function (f) {
+            if (f[0] === 'date' || f[0] === 'revision') return;
+            stampInputs[f[0]].value = stamp.helpers[f[0]] || '';
+        });
+    });
+    stampSave.addEventListener('click', function () {
+        const values = {};
+        STAMP_FIELDS.forEach(function (f) { values[f[0]] = stampInputs[f[0]].value.trim(); });
+        stampSave.disabled = true;
         const fd = new FormData();
         fd.append('designId', String(opts.designId));
-        fd.append('sector', stamp.data.sector);
-        fetch(opts.sectorUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
+        fd.append('values', JSON.stringify(values));
+        fetch(opts.stampSaveUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
-            .then(function (res) { if (!res || !res.ok) throw new Error((res && res.message) || 'Sector'); })
-            .catch(function (err) { notify((err && err.message) || 'Sector'); });
+            .then(function (res) {
+                if (!res || !res.ok) throw new Error((res && res.message) || (t.stampSaveFailed || 'No se pudo guardar el sello'));
+                stamp.values = res.values || values;
+                stampPanel.hidden = true;
+                draw();
+            })
+            .catch(function (err) { notify((err && err.message) || (t.stampSaveFailed || 'No se pudo guardar el sello')); })
+            .then(function () { stampSave.disabled = false; });
     });
     function stampNow(layout, placed) {
-        return Object.assign({}, stamp.data, {
-            date: todayText(),
+        const v = stamp.values || {};
+        return Object.assign({}, v, {
+            addressHtml: stamp.data.addressHtml || '',
+            logoBack: stamp.data.logoBack || '',
+            date: v.date || todayText(),
             planNumber: String(store.page + 1),
-            revision: stamp.data.revision || '0',
+            revision: v.revision || '0',
             logo: stamp.logoDataUrl ? stamp.logoSize : null,
             scale: sheetScaleText(placed.filter(function (p) { return placedInside(p, layout); }).map(function (p) { return { scale: p.scale, noScale: p.item.noScale }; }), t.various),
         });
@@ -299,8 +367,14 @@ export function openSheetEditor(opts) {
             ? fetch(url, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).catch(function () { return null; })
             : Promise.resolve(null);
         return req.then(function (res) {
-            if (res && res.ok) stamp.data = res;
-            sectorInput.value = stamp.data.sector || '';
+            if (res && res.ok) {
+                stamp.data = res;
+                stamp.values = res.values || {};
+                stamp.helpers = res.helpers || {};
+                stampBtn.disabled = !opts.stampSaveUrl;
+            } else if (url) {
+                notify((res && res.message) || (t.stampLoadFailed || 'No se pudieron leer los datos del sello'));
+            }
             // Logo propio del sello: sin él, el sello va sin logo (no se usa el de la empresa).
             return loadLogo(res && res.ok ? res.logoUrl : '');
         }).then(function (logo) {
@@ -309,7 +383,6 @@ export function openSheetEditor(opts) {
             draw();
         });
     }
-
     /* Vista de la hoja: zoom y desplazamiento (px dentro del área de la hoja). */
     const VIEW_ZOOM_MIN = 0.3;
     const VIEW_ZOOM_MAX = 25;
@@ -462,8 +535,18 @@ export function openSheetEditor(opts) {
     const STYLES = ['normal', 'colors', 'lines'];
     let renderer = null;
     function getRenderer() {
+        // Contexto WebGL perdido (el navegador limita cuántos hay a la vez): se tira y se crea otro.
+        if (renderer && typeof renderer.getContext === 'function' && renderer.getContext().isContextLost && renderer.getContext().isContextLost()) {
+            try { renderer.dispose(); } catch (_e) { /* ya perdido */ }
+            renderer = null;
+        }
         if (!renderer) renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
         return renderer;
+    }
+    function dropRenderer() {
+        if (!renderer) return;
+        try { renderer.dispose(); if (typeof renderer.forceContextLoss === 'function') renderer.forceContextLoss(); } catch (_e) { /* nada */ }
+        renderer = null;
     }
     function styleOf(pos) {
         return STYLES.indexOf(pos && pos.style) >= 0 ? pos.style : 'normal';
@@ -751,7 +834,10 @@ export function openSheetEditor(opts) {
         }
         zone('d2-sheet__zone', layout.frame);
         zone('d2-sheet__zone', layout.column);
-        zone('d2-sheet__zone', layout.block);
+        // Doble clic en el sello: editar sus datos.
+        const blockZone = zone('d2-sheet__zone d2-sheet__stampzone', layout.block);
+        blockZone.title = t.stampEditHint || 'Editar los datos del sello (también con doble clic en el sello)';
+        blockZone.addEventListener('dblclick', function (ev) { ev.preventDefault(); ev.stopPropagation(); openStampPanel(); });
         const fontPx = Math.max(7, Math.min(12, layout.width / 95)) * 0.3528 * k;
         const prims = stampDrawing(layout.block, stampNow(layout, placed), t);
         prims.forEach(function (p) {
@@ -1198,6 +1284,7 @@ export function openSheetEditor(opts) {
 
     /* Miniaturas: las capturas ya son imagen; el resto se pinta en normal con un único WebGL y se guarda para los otros estilos. */
     const sources = opts.sources || [];
+    const failed = [];
     let chain = Promise.resolve();
     sources.forEach(function (src, i) {
         chain = chain.then(function () {
@@ -1218,19 +1305,41 @@ export function openSheetEditor(opts) {
                 if (src.image.dataUrl && src.image.width > 0 && src.image.height > 0) add(src.image.dataUrl, src.image.width, src.image.height);
                 return null;
             }
-            return src.build().then(function (built) {
-                if (closed || !built || !built.group) return;
-                if (built.holders && opts.style) opts.style(built.holders, 'normal');
-                const image = renderView(THREE, built.group, { dir: src.dir, pxPerMm: 0.4, maxPx: 4096 }, getRenderer());
-                if (image) add(image.dataUrl, image.realWidthMm, image.realHeightMm, built.holders ? built : null);
-            }).catch(function () { /* vista sin pintar: se omite */ });
+            // Hasta 3 intentos (con WebGL nuevo); si no sale, se avisa al final con su nombre.
+            function attempt(n) {
+                return Promise.resolve().then(function () { return src.build(); }).then(function (built) {
+                    if (closed) return;
+                    if (!built || !built.group) throw new Error('sin piezas');
+                    if (built.holders && opts.style) opts.style(built.holders, 'normal');
+                    const image = renderView(THREE, built.group, { dir: src.dir, pxPerMm: 0.4, maxPx: 4096 }, getRenderer());
+                    if (!image || !image.dataUrl || image.dataUrl.length < 200) throw new Error('imagen vacía');
+                    add(image.dataUrl, image.realWidthMm, image.realHeightMm, built.holders ? built : null);
+                }).catch(function (err) {
+                    if (closed) return;
+                    console.warn('[plano de montaje] vista «' + src.title + '», intento ' + n + ':', err);
+                    if (n >= 3) {
+                        if (!src.optional) failed.push(src.title);
+                        return;
+                    }
+                    dropRenderer();
+                    return new Promise(function (resolve) { setTimeout(resolve, 250 * n); }).then(function () { return attempt(n + 1); });
+                });
+            }
+            return attempt(1);
         }
     });
     chain.then(function () {
         setLoading(false);
         if (closed) return;
-        busyEl.textContent = items.length ? '' : (t.empty || 'No hay vistas');
-        busyEl.hidden = items.length > 0;
+        const hasFaces = items.some(function (it) { return /^f/.test(it.id); });
+        busyEl.textContent = opts.wallsOnly && !hasFaces
+            ? (t.wallsOnly || 'Muro 3D: solo capturas. Para las vistas de caras, pulsa Encofrar y vuelve a generar el plano')
+            : (items.length ? '' : (t.empty || 'No hay vistas'));
+        busyEl.hidden = !busyEl.textContent;
+        if (failed.length) {
+            console.error('[plano de montaje] vistas sin pintar:', failed);
+            notify(fmt(t.renderFailed || 'No se pudieron pintar {0} vistas: {1}. Cierra y vuelve a pulsar Generar PDF', [failed.length, failed.join(', ')]));
+        }
         // Después de las vistas, los detalles y leyendas (las que ya estuvieran en la hoja vuelven a salir).
         loadAttachments('detail').then(function () { return loadAttachments('legend'); });
     });

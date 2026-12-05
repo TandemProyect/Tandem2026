@@ -11,7 +11,7 @@ import { STLLoader } from '@masterarticles/STLLoader';
 import { assemblyFaceMatrix } from './desing2-assembly-view-frame.js?v=20261125a';
 import { assemblyDimChains, buildAssemblyDims } from './desing2-assembly-view-dims.js?v=20261126a';
 import { pieceKey, designSignature } from './desing2-assembly-sheet.js?v=20261202c';
-import { openSheetEditor } from './desing2-assembly-sheet-editor.js?v=20261205c';
+import { openSheetEditor } from './desing2-assembly-sheet-editor.js?v=20261205e';
 import { listCaptures, addCapture, deleteCapture, nextCaptureName, imageSize, windowCropRect, captureLongFor, cropDataUrl, capturedMmPerPx } from './desing2-assembly-captures.js?v=20261202b';
 
 const FRAME_HEX = 0xefb608;
@@ -729,8 +729,9 @@ function mount() {
     function formworkMode() {
         return pressed('ma-stl-mode-formwork') || pressed('ma-stl-mode-formwork-color');
     }
+    /* Visible en todos los modos: en líneas o muro 3D el icono encofra primero (ensureFormwork). */
     function syncPlanButton() {
-        btn.style.display = formworkMode() || pressed('ma-stl-mode-wall-3d') ? '' : 'none';
+        btn.style.display = '';
     }
     ['ma-stl-mode-formwork', 'ma-stl-mode-formwork-color', 'ma-stl-mode-wall-3d'].forEach(function (modeId) {
         const modeBtn = document.getElementById(modeId);
@@ -1301,6 +1302,62 @@ function mount() {
      * Vistas del diseño actual. Si el diseño cambió (huella distinta), borra capturas, hoja del PDF y caché.
      * Devuelve { views, sig, removed } (removed = -1 si no hubo que borrar). null si no hay encofrado.
      */
+    function delay(ms) {
+        return new Promise(function (resolve) { setTimeout(resolve, ms); });
+    }
+    /**
+     * Con Encofrar / Colores el encofrado se pinta poco a poco: espera a que el nº de piezas de la escena deje de
+     * cambiar (dos lecturas iguales y > 0) o a que pasen maxMs. Así no salen vistas a medias o ninguna.
+     */
+    function waitStableFormwork(maxMs) {
+        if (!formworkMode()) return Promise.resolve(0);
+        const start = Date.now();
+        let last = -1;
+        function step() {
+            const n = sceneIndex().formwork.length;
+            if (n > 0 && n === last) return Promise.resolve(n);
+            if (Date.now() - start > maxMs) return Promise.resolve(n);
+            last = n;
+            return delay(400).then(step);
+        }
+        return step();
+    }
+    /**
+     * En líneas o muro 3D: pulsa «Encofrar» y espera a que el encofrado esté pintado entero (puede preguntar fases:
+     * por eso aquí no se pone el cargador encima). true si hay encofrado; false si no llega en maxMs.
+     */
+    function ensureFormwork(maxMs) {
+        if (formworkMode() && sceneIndex().formwork.length > 0) return Promise.resolve(true);
+        const fw = document.getElementById('ma-stl-mode-formwork');
+        if (!fw) return Promise.resolve(false);
+        if (!formworkMode()) {
+            notify(attr(btn, 'data-formworking', 'Encofrando el diseño para generar el plano de montaje…'));
+            fw.click();
+        }
+        const start = Date.now();
+        let last = -1;
+        function step() {
+            const n = formworkMode() ? sceneIndex().formwork.length : 0;
+            if (n > 0 && n === last) return Promise.resolve(true);
+            if (Date.now() - start > maxMs) return Promise.resolve(n > 0);
+            last = n;
+            return delay(500).then(step);
+        }
+        return delay(300).then(step);
+    }
+    /** syncDesign cuando el encofrado ya está entero. Nunca lanza de forma síncrona. */
+    function syncDesignReady(id) {
+        return waitStableFormwork(10000).then(function () { return syncDesign(id); });
+    }
+    /** Vista de una cara con un reintento (sin caché) si falla la primera vez. */
+    function viewByIdRetry(faceId) {
+        return viewById(faceId).catch(function (err) {
+            console.warn('[plano de montaje] vista F-' + faceId + ': reintento', err);
+            viewCache.delete(lastDesignId + ':' + faceId);
+            return delay(300).then(function () { return viewById(faceId); });
+        });
+    }
+
     function syncDesign(id) {
         const pack = syncLiveFromScene();
         // En muro 3D no hay vistas de encofrado: solo capturas.
@@ -1338,18 +1395,27 @@ function mount() {
         if (!lastDesignId) return;
         overlay(true, listText('data-sheet-building', 'Preparando vistas…'));
         // Se comprueba otra vez el diseño: si cambió desde que se abrió la lista, se empieza de cero.
-        const viewsReady = syncDesign(lastDesignId).then(function (state) {
+        const failedViews = [];
+        const viewsReady = syncDesignReady(lastDesignId).then(function (state) {
             if (!state) throw new Error(formworkMode()
                 ? attr(btn, 'data-no-pieces', 'No hay encofrado: pulsa Encofrar y vuelve a generar el plano de montaje')
                 : attr(btn, 'data-no-walls', 'El diseño no tiene muros guardados'));
             lastViews = state.views.slice();
             return refreshCaptures().then(function () {
                 if (state.removed >= 0) notify(format(attr(btn, 'data-reset', 'El diseño ha cambiado: vistas regeneradas, {0} capturas y la hoja del PDF borradas'), [state.removed]));
-                return Promise.all(lastViews.map(function (v) { return viewById(Number(v.FaceId)); }));
+                // Una vista que no carga no tumba las demás: se avisa con su nombre.
+                return Promise.all(lastViews.map(function (v) {
+                    return viewByIdRetry(Number(v.FaceId)).catch(function (err) {
+                        console.error('[plano de montaje] no se pudo cargar ' + (v.FaceName || ('F-' + v.FaceId)), err);
+                        failedViews.push(v.FaceName || ('F-' + v.FaceId));
+                        return null;
+                    });
+                })).then(function (list) { return list.filter(Boolean); });
             });
         });
         viewsReady.then(function (views) {
             overlay(false);
+            if (failedViews.length) notify(format(listText('data-sheet-views-failed', 'No se pudieron cargar: {0}'), [failedViews.join(', ')]));
             const front = [0, 0, 1];
             const sources = [
                 { id: 'persp', title: listText('data-sheet-perspective', 'Perspectiva'), dir: [1, 0.85, 1], noScale: true, build: function () { return buildPerspectiveGroup(views); } },
@@ -1389,7 +1455,8 @@ function mount() {
                 signature: currentSig,
                 saveUrl: listText('data-sheet-save-url', ''),
                 stampUrl: listText('data-stamp-url', ''),
-                sectorUrl: listText('data-sector-url', ''),
+                wallsOnly: !formworkMode(),
+                stampSaveUrl: listText('data-stamp-save-url', ''),
                 attachments: listText('data-att-list-url', '') ? {
                     listUrl: listText('data-att-list-url', ''),
                     uploadUrl: listText('data-att-upload-url', ''),
@@ -1427,8 +1494,20 @@ function mount() {
                     save: listText('data-sheet-save', 'Guardar'),
                     tabViews: listText('data-tab-views', 'Vistas'),
                     sector: listText('data-sheet-sector', 'Sector'),
-                    sectorPlaceholder: listText('data-sheet-sector-placeholder', 'Sector del diseño'),
-                    sectorHint: listText('data-sheet-sector-hint', 'Sector del sello (se guarda en el diseño)'),
+                    stampEdit: listText('data-sheet-stamp-edit', 'Sello'),
+                    stampEditHint: listText('data-sheet-stamp-edit-hint', 'Editar los datos del sello (también con doble clic en el sello)'),
+                    stampEditTitle: listText('data-sheet-stamp-edit-title', 'Datos del sello'),
+                    stampClientLabel: listText('data-sheet-stamp-client', 'Cliente'),
+                    stampJobsideLabel: listText('data-sheet-stamp-jobside', 'Obra'),
+                    stampSystemLabel: listText('data-sheet-stamp-system', 'Sistema'),
+                    stampDateLabel: listText('data-sheet-stamp-date', 'Fecha (vacía = hoy)'),
+                    stampOfferLabel: listText('data-sheet-stamp-offer', 'Nº oferta'),
+                    stampRevisionLabel: listText('data-sheet-stamp-revision', 'Revisión'),
+                    stampFill: listText('data-sheet-stamp-fill', 'Rellenar con los datos del diseño'),
+                    stampFillHint: listText('data-sheet-stamp-fill-hint', 'Copia cliente, obra, sector, sistema y nº de oferta actuales (no guarda hasta pulsar Guardar)'),
+                    stampSaveFailed: listText('data-sheet-stamp-save-failed', 'No se pudo guardar el sello'),
+                    stampLoadFailed: listText('data-sheet-stamp-load-failed', 'No se pudieron leer los datos del sello'),
+                    cancel: listText('data-sheet-cancel', 'Cancelar'),
                     newPage: listText('data-sheet-new-page', 'Nuevo plano'),
                     newPageHint: listText('data-sheet-new-page-hint', 'Añadir un plano vacío para las vistas que no caben'),
                     pageOf: listText('data-sheet-page-of', 'Página {0}/{1}'),
@@ -1437,6 +1516,8 @@ function mount() {
                     deletePage: listText('data-sheet-delete-page', 'Borrar este plano'),
                     deletePageConfirm: listText('data-sheet-delete-page-confirm', '¿Borrar el plano {0} y sus vistas colocadas?'),
                     inPages: listText('data-sheet-in-pages', 'En plano {0}'),
+                    renderFailed: listText('data-sheet-render-failed', 'No se pudieron pintar {0} vistas: {1}. Cierra y vuelve a pulsar Generar PDF'),
+                    wallsOnly: listText('data-sheet-walls-only', 'Muro 3D: solo capturas. Para las vistas de caras, pulsa Encofrar y vuelve a generar el plano'),
                     tabDetails: listText('data-tab-details', 'Detalles'),
                     tabLegends: listText('data-tab-legends', 'Leyendas'),
                     tabCounts: listText('data-tab-counts', 'Recuentos'),
@@ -1506,8 +1587,12 @@ function mount() {
         viewOpen = false;
         selectedFaceId = 0;
         busy = true;
-        syncDesign(id).then(function (state) {
+        ensureFormwork(120000).then(function () {
+            overlay(true, listText('data-sheet-building', 'Preparando vistas…'));
+            return syncDesignReady(id);
+        }).then(function (state) {
             busy = false;
+            overlay(false);
             if (!state) {
                 notify(formworkMode()
                     ? attr(btn, 'data-no-pieces', 'No hay encofrado: pulsa Encofrar y vuelve a generar el plano de montaje')
@@ -1522,7 +1607,13 @@ function mount() {
             let message = formworkMode()
                 ? format(attr(btn, 'data-done', 'Plano de montaje: {0} vistas con {1} piezas'), [state.views.length, pieces])
                 : attr(btn, 'data-walls-only', 'Muro 3D: sin vistas de encofrado. Captura las vistas que quieras y genera el PDF');
-            if (state.removed >= 0) message += ' · ' + format(attr(btn, 'data-reset', 'El diseño ha cambiado: vistas regeneradas, {0} capturas y la hoja del PDF borradas'), [state.removed]);            notify(message);
+            if (state.removed >= 0) message += ' · ' + format(attr(btn, 'data-reset', 'El diseño ha cambiado: vistas regeneradas, {0} capturas y la hoja del PDF borradas'), [state.removed]);
+            notify(message);
+        }).catch(function (err) {
+            busy = false;
+            overlay(false);
+            console.error('[plano de montaje] no se pudo generar', err);
+            notify((err && err.message) || listText('data-error', 'No se pudo cargar la vista'));
         });
     });
 }

@@ -18,6 +18,8 @@ namespace Desing.Repositories.RepositoryDesing2
         public string OfferNumber { get; set; }
         public string Sector { get; set; }
         public string SystemLabel { get; set; }
+        /// <summary>Valores propios del sello (TSql_Design_V2.TextAssemblyStampJson); null = aún no se han fijado.</summary>
+        public string StampJson { get; set; }
     }
 
     /// <summary>
@@ -43,7 +45,8 @@ namespace Desing.Repositories.RepositoryDesing2
                          c.TextStampLogo AS CompanyStampLogo, c.TextStampLogoBackColor AS CompanyLogoBackColor,
                          COALESCE(cl.TextLabel, cj.TextLabel) AS ClientLabel, j.TextLabel AS JobsideLabel,
                          o.AddOfferNumber AS OfferNumber, d.TextSector AS Sector,
-                         COALESCE(sOffer.TextLabel, sCompany.TextLabel) AS SystemLabel
+                         COALESCE(sOffer.TextLabel, sCompany.TextLabel) AS SystemLabel,
+                         d.TextAssemblyStampJson AS StampJson
                   FROM dbo.TSql_Design_V2 d
                   LEFT JOIN dbo.TSql_Offers o ON o.IdObject = d.LinkOffers
                   LEFT JOIN dbo.TSql_Jobside j ON j.IdObject = o.LinkJobside
@@ -62,12 +65,14 @@ namespace Desing.Repositories.RepositoryDesing2
                 new SqlParameter("@user", userId ?? "")).FirstOrDefault();
         }
 
-        public int SaveSector(long designId, string sector)
+        /// <summary>Guarda los valores del sello del diseño (JSON ya limpio) y su sector en TextSector.</summary>
+        public int SaveStamp(long designId, string json, string sector)
         {
             var s = (sector ?? "").Trim();
             if (s.Length > 250) s = s.Substring(0, 250);
             return _db.Database.ExecuteSqlCommand(
-                "UPDATE dbo.TSql_Design_V2 SET TextSector = @sector WHERE SysObjectID = @design;",
+                "UPDATE dbo.TSql_Design_V2 SET TextAssemblyStampJson = @json, TextSector = @sector WHERE SysObjectID = @design;",
+                new SqlParameter("@json", json ?? ""),
                 new SqlParameter("@sector", s.Length == 0 ? (object)DBNull.Value : s),
                 new SqlParameter("@design", designId));
         }
