@@ -610,6 +610,26 @@
          data-sheet-fit="@MasterArticles.StlPreview_AssemblySheetFit"
          data-sheet-nav="@MasterArticles.StlPreview_AssemblySheetNav"
          data-sheet-save-url="@Url.Action("SaveAssemblyPlan", "Desing_2")"
+         data-att-list-url="@Url.Action("ListAssemblyAttachments", "Desing_2")"
+         data-att-upload-url="@Url.Action("UploadAssemblyAttachment", "Desing_2")"
+         data-att-delete-url="@Url.Action("DeleteAssemblyAttachment", "Desing_2")"
+         data-lib-pdfjs="@Url.Content("~/Scripts/vendor/assembly-sheet/pdf.min.js")"
+         data-lib-pdfjs-worker="@Url.Content("~/Scripts/vendor/assembly-sheet/pdf.worker.min.js")"
+         data-lib-mammoth="@Url.Content("~/Scripts/vendor/assembly-sheet/mammoth.browser.min.js")"
+         data-lib-html2canvas="@Url.Content("~/Scripts/vendor/assembly-sheet/html2canvas.min.js")"
+         data-tab-views="@MasterArticles.StlPreview_AssemblySheetTabViews"
+         data-tab-details="@MasterArticles.StlPreview_AssemblySheetTabDetails"
+         data-tab-legends="@MasterArticles.StlPreview_AssemblySheetTabLegends"
+         data-tab-counts="@MasterArticles.StlPreview_AssemblySheetTabCounts"
+         data-att-detail="@MasterArticles.StlPreview_AssemblySheetAttachDetail"
+         data-att-legend="@MasterArticles.StlPreview_AssemblySheetAttachLegend"
+         data-att-loading="@MasterArticles.StlPreview_AssemblySheetAttachLoading"
+         data-att-uploading="@MasterArticles.StlPreview_AssemblySheetAttachUploading"
+         data-att-details-empty="@MasterArticles.StlPreview_AssemblySheetDetailsEmpty"
+         data-att-legends-empty="@MasterArticles.StlPreview_AssemblySheetLegendsEmpty"
+         data-att-counts-soon="@MasterArticles.StlPreview_AssemblySheetCountsSoon"
+         data-att-delete="@MasterArticles.StlPreview_AssemblySheetAttachDelete"
+         data-att-delete-confirm="@MasterArticles.StlPreview_AssemblySheetAttachDeleteConfirm"
          data-sheet-save="@MasterArticles.StlPreview_AssemblySheetSave"
          data-sheet-save-hint="@MasterArticles.StlPreview_AssemblySheetSaveHint"
          data-sheet-save-ask="@MasterArticles.StlPreview_AssemblySheetSaveAsk"
@@ -785,10 +805,10 @@
     <script src="@Url.Content("~/Scripts/Desing2/desing2-map-building-import.js")"></script>
     <script type="module" src="@masterArticleViewerUrl"></script>
     <script type="module" src="@cadBlockPreviewUrl"></script>
-    <script src="@Url.Content("~/Scripts/Desing2/desing2-stl-viewer-toolbar-wiring.js")?v=20261130a"></script>
+    <script src="@Url.Content("~/Scripts/Desing2/desing2-stl-viewer-toolbar-wiring.js")?v=20261203a"></script>
     <script src="@Url.Content("~/Scripts/Desing2/desing2-wall-exchange.js")?v=20261029a"></script>
     <script src="@Url.Content("~/Scripts/Desing2/desing2-dwg-import.js")?v=20261112d"></script>
-    <script type="module" src="@Url.Content("~/Scripts/Desing2/desing2-assembly-plan.js")?v=20261202m"></script>
+    <script type="module" src="@Url.Content("~/Scripts/Desing2/desing2-assembly-plan.js")?v=20261202p"></script>
     <script type="module" src="@Url.Content("~/Scripts/Desing2/desing2-phase-start.js")?v=20261130a"></script>
     <script type="module" src="@Url.Content("~/Scripts/Desing2/desing2-material-count-panel-name.js")?v=20261120a"></script>
     <script src="@Url.Content("~/Scripts/Desing2/desing2-dim-kinds.js")?v=20261116a"></script>

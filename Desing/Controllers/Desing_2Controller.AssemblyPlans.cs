@@ -19,7 +19,7 @@ namespace Desing.Controllers
     {
         private const string AssemblyPlanFolder = "~/Files/AssemblyPlan/";
         private static readonly HashSet<string> AssemblyViewKinds =
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "face", "perspective", "capture", "capture-scaled" };
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "face", "perspective", "capture", "capture-scaled", "detail", "legend" };
 
         private static bool LooksLikePdf(HttpPostedFileBase file)
         {

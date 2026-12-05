@@ -14,16 +14,19 @@ namespace Desing.Repositories.RepositoryAtk60
         /// <summary>Cara de trabajo del marco (120 mm desde el fenólico).</summary>
         public const double FrameFaceMm = 120d;
         /// <summary>
-        /// Gancho 100 mm hacia el muro respecto a la placa (pilar 90 + 10 visor).
-        /// Visor 25/11: 170 lo sacó; 70 no asomaba; 30 faltaban 10 mm.
+        /// Gancho respecto a la placa. Subir la cota lo saca del muro (170 lo sacó;
+        /// 02/12: 45 iba bien de sentido, −5 al revés). 45 + 25 = 70.
         /// </summary>
-        public const double HookFaceMm = FrameFaceMm - 100d;
+        public const double HookFaceMm = FrameFaceMm - 50d;
         /// <summary>Mitad del marco 0,12 del otro panel, desde el cruce de caras.</summary>
         public const double FrameHalfMm = 60d;
         /// <summary>Paso de agujeros del perfil; el 1º está a un paso de la punta.</summary>
         public const double HolePitchMm = 50d;
-        /// <summary>Gancho respecto a la placa, hacia la punta del 0,75.</summary>
-        public const double HookFromHoleTowardTipMm = 80d;
+        /// <summary>
+        /// Eje del vástago roscado en Y local del STL 1920811 (medido: Y local +10..−15).
+        /// El gancho se coloca para que ese eje pase por el agujero de la placa.
+        /// </summary>
+        public const double HookShankLocalYMm = -2.5d;
         /// <summary>Ancho del panel regulable de la esquina.</summary>
         public const int RegulatedPanelMm = 750;
         /// <summary>Con relleno, la punta del 0,75 pasa 150 mm el cruce de caras: unión en el 2º agujero.</summary>
@@ -42,6 +45,22 @@ namespace Desing.Repositories.RepositoryAtk60
         {
             var filler = coverModuleMm + TipPastCrossingMm - RegulatedPanelMm;
             return filler >= MinFillerPanelMm ? filler : 0;
+        }
+
+        /// <summary>
+        /// Módulo de la cara del muro regulado. Si el 0,75 no llega 150 mm más allá
+        /// del cruce y el hueco no admite panel (0,45 → módulo 0,75, faltarían 0,15),
+        /// el recto se acorta al módulo 0,90: relleno 0,30 + 0,75 (dibujo de Juan).
+        /// </summary>
+        public static int RegulatedCoverModuleMm(int coverModuleMm)
+        {
+            var filler = coverModuleMm + TipPastCrossingMm - RegulatedPanelMm;
+            if (filler > 0 && filler < MinFillerPanelMm)
+            {
+                return RegulatedPanelMm - TipPastCrossingMm + MinFillerPanelMm;
+            }
+
+            return coverModuleMm;
         }
 
         /// <summary>
@@ -100,6 +119,23 @@ namespace Desing.Repositories.RepositoryAtk60
             z = cornerZ
                 + (faceOutZ * faceGapMm)
                 + (alongZ * alongDeltaMm);
+        }
+
+        /// <summary>
+        /// Origen del gancho para que el vástago pase por el agujero de la placa.
+        /// Visor: Ry(yaw)·Rx(270) lleva Y local a (−sin yaw, 0, −cos yaw).
+        /// </summary>
+        public static void HookOriginOnShankMm(
+            double holeX,
+            double holeZ,
+            double faceOutX,
+            double faceOutZ,
+            out double x,
+            out double z)
+        {
+            var yaw = HookYawRad(faceOutX, faceOutZ);
+            x = holeX + (HookShankLocalYMm * Math.Sin(yaw));
+            z = holeZ + (HookShankLocalYMm * Math.Cos(yaw));
         }
 
         /// <summary>

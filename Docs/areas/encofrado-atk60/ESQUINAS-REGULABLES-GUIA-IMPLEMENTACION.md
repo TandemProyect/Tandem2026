@@ -49,7 +49,9 @@ La resolución debe priorizar el extremo del vértice actual, con fallback a `_T
   Junta relleno/0,75: grapa fija y rigidizador horizontal `1850162` a lo largo de la cara (orientación
   `HorizontalFace`, 2 / 2 / 1 barras a 900-1 800 / 800-1 600 / 600 de cada panel, fijadores a ±200 mm).
   Dentro, el remate normal del módulo. Regla: `Atk60AdjustableCornerHardware.FillerBeforeRegulatedMm`.
-  Otro muro entre 0,30 y 0,45 (módulo 0,75) sigue sin regla: el 0,75 no pasa el cruce.
+  Otro muro entre 0,30 y 0,45 (módulo 0,75): el relleno saldría de 0,15 y no hay panel. El regulado sube
+  a módulo 0,90 (`RegulatedCoverModuleMm`): recto 150 mm más corto (`AxisTrimMm`), relleno 0,30 + 0,75,
+  punta 150 mm fuera del cruce y 150 de madera dentro (02/12/2026).
 - Altura (25/11): grapas, rigidizadores y gancho/placa de la unión van en **cada panel apilado** del
   catálogo (`PanelLevels`: 3,00 → 2,70 + 1,20), no en `Bands()` (con 3,00 solo daba 2,70). En la
   esquina regulable, las dos caras exteriores (0,75, relleno y módulo del muro no regulable) llevan el

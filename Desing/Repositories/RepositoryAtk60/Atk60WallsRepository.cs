@@ -377,7 +377,10 @@ namespace Desing.Repositories.RepositoryAtk60
 
             var selfThickness = ResolveWallWidthMm(self.Wall.Attributes);
             var otherThickness = ResolveWallWidthMm(neighbor.Wall.Attributes);
-            return LCornerFormwork.AxisTrimMm(intoX, intoZ, otherX, otherZ, selfThickness, otherThickness);
+            var regulated = LCornerFormwork.IsRegulatedAtCorner(
+                self.Wall, CornerKeyMm(self.Ex, self.Ez) == key, intoX, intoZ,
+                neighbor.Wall, CornerKeyMm(neighbor.Ex, neighbor.Ez) == key, otherX, otherZ);
+            return LCornerFormwork.AxisTrimMm(intoX, intoZ, otherX, otherZ, selfThickness, otherThickness, regulated);
         }
 
         private static bool IsSquareCorner(List<Atk60TrimSeg> segs, string key)

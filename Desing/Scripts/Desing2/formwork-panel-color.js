@@ -80,16 +80,16 @@ export function wallDimKindWithoutWall(kindId, map) {
     return map[kindId] === true;
 }
 
-/** El modo colores solo cambia paneles verticales. Suplementos, grapas y rigidizadores no. */
+/** El modo colores cambia todos los paneles (verticales y tumbados). Grapas y rigidizadores no. */
 export function formworkColorModePaints(elementType, orientation) {
-    return String(elementType || '').toLowerCase() === 'panel'
-        && String(orientation || '').toLowerCase() === 'vertical';
+    void orientation;
+    return String(elementType || '').toLowerCase() === 'panel';
 }
 
 export function formworkArticleColorHex(articleColor, elementType, enabled, orientation) {
     if (enabled !== true) return null;
     if (String(elementType || '').toLowerCase() !== 'panel') return null;
-    if (orientation != null && String(orientation).toLowerCase() !== 'vertical') return null;
+    void orientation;
     return formworkParseColorHex(articleColor);
 }
 

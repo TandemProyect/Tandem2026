@@ -448,8 +448,14 @@
   <data name="OfferWorkspace_AssemblyPlans_KindCaptureScaled" xml:space="preserve">
     <value>Scaled capture</value>
   </data>
+  <data name="OfferWorkspace_AssemblyPlans_KindDetail" xml:space="preserve">
+    <value>Detail</value>
+  </data>
   <data name="OfferWorkspace_AssemblyPlans_KindFace" xml:space="preserve">
     <value>Face</value>
+  </data>
+  <data name="OfferWorkspace_AssemblyPlans_KindLegend" xml:space="preserve">
+    <value>Legend</value>
   </data>
   <data name="OfferWorkspace_AssemblyPlans_KindPerspective" xml:space="preserve">
     <value>Perspective</value>

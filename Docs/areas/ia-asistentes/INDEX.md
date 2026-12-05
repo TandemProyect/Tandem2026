@@ -24,6 +24,7 @@
 | Comandos y frases por defecto | [`ia-comandos-catalogo.md`](ia-comandos-catalogo.md) |
 | Pantallas de la IA en el visor | [`ia-en-el-visor.md`](ia-en-el-visor.md) |
 | Frases que la IA no comprende: JSON en `App_Data/IA`, endpoints y revisión «analiza el .json» (§16.15) | [`ia-frases-no-comprendidas.md`](ia-frases-no-comprendidas.md) |
+| Informe técnico del asistente (ES / EN / PL): nombre, fabricante y piezas | [`informe-asistente-ia-es.md`](informe-asistente-ia-es.md) |
 
 ## Código común
 

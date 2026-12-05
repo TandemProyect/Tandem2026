@@ -9,9 +9,9 @@ import { GLTFLoader } from '../Design/jsm/loaders/GLTFLoader.js';
 import { createDesing2WorkerTool } from './desing2-worker-tool.js?v=20261022-worker2d';
 import { createDesing2PillarTool } from './desing2-pillar-tool.js';
 import { mountWallEditForm } from './wall-edit-form.js?v=20261120g';
-import { mountWallAiChat, maStlWallAiUiTexts, maStlWallAiBootstrapCompact, maStlWallAiCompactTitle } from './wall-ai-assistant.js?v=20261130q';
-import { maStlDesignAiInit } from './design-ai-assistant.js?v=20261130q';
-import { formworkArticleColorHex, formworkColorModePaints, formworkKeepsFactoryRole, formworkMeshColorHex, formworkModeClickAction, formworkResolveSystemPanelColor, formworkSystemPanelColorHex, wallDimKindWithoutWall } from '../Desing2/formwork-panel-color.js?v=20261130a';
+import { mountWallAiChat, maStlWallAiUiTexts, maStlWallAiBootstrapCompact, maStlWallAiCompactTitle } from './wall-ai-assistant.js?v=20261202i';
+import { maStlDesignAiInit } from './design-ai-assistant.js?v=20261203b';
+import { formworkArticleColorHex, formworkColorModePaints, formworkKeepsFactoryRole, formworkMeshColorHex, formworkModeClickAction, formworkResolveSystemPanelColor, formworkSystemPanelColorHex, wallDimKindWithoutWall } from '../Desing2/formwork-panel-color.js?v=20261202a';
 import { buildDesignWallFaces } from '../Desing2/desing2-wall-faces.js?v=20261127a';
 import { assignCorrelativeWallCornerIds } from '../Desing2/desing2-wall-corner-ids.js?v=20261120a';
 import { mountWallBulkList } from './wall-bulk-list.js?v=20261026p';
@@ -9838,9 +9838,16 @@ function bootMasterArticleDetailsStlViewer() {
     }
 
     function maStlDesing2AfterAtk60SceneChange() {
-        if (!maStlFormworkEnvRig) return;
-        maStlFormworkEnvApplyFormworkShadowState();
-        if (groundShadowVisible) maStlFormworkEnvRefreshShadowFit();
+        if (maStlFormworkEnvRig) {
+            maStlFormworkEnvApplyFormworkShadowState();
+            if (groundShadowVisible) maStlFormworkEnvRefreshShadowFit();
+        }
+        /* Reaplicar opacidad 20 % del muro enfocado tras pintar encofrado. */
+        try {
+            if (maStlDesing2AiWallFocus && typeof maStlDesing2AiApplyWallFocusVisibility === 'function') {
+                maStlDesing2AiApplyWallFocusVisibility();
+            }
+        } catch (_eFocus) { /* enfoque opcional */ }
     }
 
     async function maStlDesing2InsertAtk60SampleOnWalls(walls, opts) {
@@ -27264,6 +27271,10 @@ let maStlWallApplyAllHeightMm = 0;
 
     /** ¿Las cotas del encofrado del muro `wallKey` (IdWall del payload) entran en el alcance? */
     function maStlWallDimKeepsWallKey(wallKey) {
+        /* Modo «edítame el muro N»: solo cotas / IDs de ese muro. */
+        if (maStlDesing2AiWallFocus && maStlDesing2AiWallFocus.keep) {
+            return maStlDesing2AiWallFocus.keep.has(String(wallKey));
+        }
         const sc = maStlWallDimScope();
         if (sc.mode !== 'selected') {
             if (sc.mode !== 'none') return true;
@@ -27571,6 +27582,26 @@ let maStlWallApplyAllHeightMm = 0;
         return out;
     }
 
+    /** Tamaño de panel ATK por código (27904209 → 900 × 2700). */
+    function maStlAtk60PanelCodeSizeMm(code) {
+        const m = /^(?:PANEL_)?(27|24|12)(30|45|60|75|90)\d{4}$/i.exec(String(code || ''));
+        if (!m) return null;
+        return { heightMm: Number(m[1]) * 100, widthMm: Number(m[2]) * 10 };
+    }
+
+    /** Alturas de pieza (mm) de una entrada del índice (cara principal + espejo). */
+    function maStlAtk60ArticleHeightMmList(entry) {
+        const out = [];
+        const pieces = ((entry && entry.front) || []).concat((entry && entry.back) || []);
+        for (let i = 0; i < pieces.length; i++) {
+            const h = Math.round(maStlAtk60ReadPaintNum(pieces[i], 'PieceHeightMm'));
+            if (Number.isFinite(h) && h > 0 && out.indexOf(h) < 0) out.push(h);
+            const sz = maStlAtk60PanelCodeSizeMm(maStlAtk60ReadPaintStr(pieces[i], 'ElementCode'));
+            if (sz && out.indexOf(sz.heightMm) < 0) out.push(sz.heightMm);
+        }
+        return out;
+    }
+
     /** Busca un ID de artículo («7.3») → { id, wall, n, widthMm, alongMm, front, back, meshes } o null. */
     function maStlAtk60FindPanelById(raw) {
         const id = maStlAtk60PanelIdNormalize(raw);
@@ -27579,7 +27610,220 @@ let maStlWallApplyAllHeightMm = 0;
         if (!e) return null;
         return {
             id: e.id, wall: e.wallLabel, wallKey: e.wallKey, n: e.n, widthMm: e.lenMm, alongMm: e.alongMm,
+            heightMmList: maStlAtk60ArticleHeightMmList(e),
             codes: e.codes.slice(), front: e.front.slice(), back: e.back.slice(), meshes: maStlAtk60PanelIdMeshes(e),
+        };
+    }
+
+    function maStlAtk60DimsNear(x, y) {
+        return Math.abs(Number(x) - Number(y)) <= 2;
+    }
+
+    /** ¿La pieza / código encaja con ancho×alto (en cualquier orden)? */
+    function maStlAtk60PieceSizeMatch(item, dim1, dim2) {
+        if (!item) return false;
+        const code = maStlAtk60ReadPaintStr(item, 'ElementCode');
+        const sz = maStlAtk60PanelCodeSizeMm(code);
+        const pw = maStlAtk60ReadPaintNum(item, 'PieceWidthMm');
+        const ph = maStlAtk60ReadPaintNum(item, 'PieceHeightMm');
+        const w = Number.isFinite(pw) && pw > 0 ? pw : (sz ? sz.widthMm : NaN);
+        const h = Number.isFinite(ph) && ph > 0 ? ph : (sz ? sz.heightMm : NaN);
+        if (dim2 == null) {
+            if (sz && (maStlAtk60DimsNear(sz.widthMm, dim1) || maStlAtk60DimsNear(sz.heightMm, dim1))) return true;
+            return (Number.isFinite(w) && maStlAtk60DimsNear(w, dim1))
+                || (Number.isFinite(h) && maStlAtk60DimsNear(h, dim1));
+        }
+        if (sz) {
+            if (maStlAtk60DimsNear(sz.widthMm, dim1) && maStlAtk60DimsNear(sz.heightMm, dim2)) return true;
+            if (maStlAtk60DimsNear(sz.widthMm, dim2) && maStlAtk60DimsNear(sz.heightMm, dim1)) return true;
+        }
+        if (!Number.isFinite(w) || !Number.isFinite(h)) return false;
+        return (maStlAtk60DimsNear(w, dim1) && maStlAtk60DimsNear(h, dim2))
+            || (maStlAtk60DimsNear(w, dim2) && maStlAtk60DimsNear(h, dim1));
+    }
+
+    /** true si wallKey está en la lista/Set de claves del muro enfocado. */
+    function maStlAtk60WallKeyAllowed(wallKey, wallKeys) {
+        if (!wallKeys || (Array.isArray(wallKeys) && !wallKeys.length)) return true;
+        const want = String(wallKey || '');
+        if (!want) return false;
+        if (wallKeys instanceof Set) return wallKeys.has(want);
+        for (let i = 0; i < wallKeys.length; i++) {
+            if (String(wallKeys[i]) === want) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Artículos del encofrado pintado con tamaño de pieza (ancho × alto mm).
+     * Usa PieceWidth/Height y, si faltan, el código (27904209 = 0,90 × 2,70).
+     * @param {number} widthMm
+     * @param {number|null} heightMm
+     * @param {{ wallKeys?: string[]|Set }} [opts] limitar a un muro (modo «edítame el muro N»).
+     */
+    function maStlAtk60FindArticlesBySize(widthMm, heightMm, opts) {
+        opts = opts || {};
+        const a = Math.round(Number(widthMm));
+        const b = heightMm != null && Number.isFinite(Number(heightMm)) ? Math.round(Number(heightMm)) : null;
+        if (!Number.isFinite(a) || a <= 0) return [];
+        const idx = maStlAtk60PanelIdIndex();
+        const out = [];
+        for (let i = 0; i < idx.list.length; i++) {
+            const e = idx.list[i];
+            if (!maStlAtk60WallKeyAllowed(e.wallKey, opts.wallKeys)) continue;
+            const pieces = (e.front || []).concat(e.back || []);
+            let hit = false;
+            if (b == null) {
+                hit = maStlAtk60DimsNear(e.lenMm, a)
+                    || pieces.some(function (it) { return maStlAtk60PieceSizeMatch(it, a, null); });
+            } else {
+                hit = pieces.some(function (it) { return maStlAtk60PieceSizeMatch(it, a, b); });
+                if (!hit) {
+                    /* Columna del ancho pedido + alto por código / piezas. */
+                    const wantW = PANEL_SIZE_LIKE_WIDTH(a, b);
+                    const wantH = wantW === a ? b : a;
+                    if (maStlAtk60DimsNear(e.lenMm, wantW)) {
+                        hit = maStlAtk60ArticleHeightMmList(e).some(function (hh) {
+                            return maStlAtk60DimsNear(hh, wantH);
+                        }) || pieces.some(function (it) {
+                            const sz = maStlAtk60PanelCodeSizeMm(maStlAtk60ReadPaintStr(it, 'ElementCode'));
+                            return sz && maStlAtk60DimsNear(sz.widthMm, wantW) && maStlAtk60DimsNear(sz.heightMm, wantH);
+                        });
+                    }
+                }
+            }
+            if (!hit) continue;
+            const found = maStlAtk60FindPanelById(e.id);
+            if (found) out.push(found);
+        }
+        return out;
+    }
+
+    function PANEL_SIZE_LIKE_WIDTH(a, b) {
+        const widths = MA_STL_PANEL_ID_WIDTHS_MM;
+        if (widths.indexOf(a) >= 0 && widths.indexOf(b) < 0) return a;
+        if (widths.indexOf(b) >= 0 && widths.indexOf(a) < 0) return b;
+        return a <= b ? a : b;
+    }
+
+    /**
+     * Selección visual por tamaño: paneles W×H a opacidad plena, el resto al 20 %.
+     * Recorre el grupo pintado (más fiable que solo el índice de IDs).
+     */
+    function maStlAtk60SelectArticlesBySize(widthMm, heightMm, opts) {
+        opts = opts || {};
+        const articles = maStlAtk60FindArticlesBySize(widthMm, heightMm, opts);
+        const grp = maStlDesing2Atk60SampleGroup;
+        if (!grp || !grp.children || !grp.children.length) {
+            return { ok: false, why: 'no-formwork', articles: articles, count: articles.length };
+        }
+        const a = Math.round(Number(widthMm));
+        const b = heightMm != null && Number.isFinite(Number(heightMm)) ? Math.round(Number(heightMm)) : null;
+        const keepMesh = new Set();
+        const addRoot = function (root) {
+            if (!root) return;
+            root.traverse(function (c) {
+                if (c && c.isMesh) keepMesh.add(c);
+            });
+        };
+        /* 1) Por artículos del índice. */
+        articles.forEach(function (found) {
+            (found.meshes || []).forEach(addRoot);
+            const along0 = Number(found.alongMm);
+            const len = Number(found.widthMm);
+            const wallKey = String(found.wallKey || '');
+            grp.traverse(function (o) {
+                const ud = o && o.userData;
+                if (!ud || ud.maStlAtk60SampleWallId == null) return;
+                if (String(ud.maStlAtk60SampleWallId) !== wallKey) return;
+                const along = Number(ud.maStlAtk60LocalAlongMm);
+                if (!Number.isFinite(along) || !Number.isFinite(along0) || !Number.isFinite(len)) return;
+                if (along < along0 - 1 || along >= along0 + len - 1) return;
+                const code = String(ud.maStlAtk60ElementCode || '').toUpperCase();
+                const type = String(ud.maStlAtk60ElementType || '').toLowerCase();
+                if (type === 'union' || type === 'remate' || code === 'REMATE_WOOD' || /^E\d/.test(code)) return;
+                const sz = maStlAtk60PanelCodeSizeMm(code);
+                const pw = Number(ud.maStlAtk60PieceWidthMm);
+                if (b != null && sz) {
+                    const ok = (maStlAtk60DimsNear(sz.widthMm, a) && maStlAtk60DimsNear(sz.heightMm, b))
+                        || (maStlAtk60DimsNear(sz.widthMm, b) && maStlAtk60DimsNear(sz.heightMm, a));
+                    if (!ok) return;
+                } else if (b == null && sz && !maStlAtk60DimsNear(sz.widthMm, a) && !maStlAtk60DimsNear(sz.heightMm, a)) {
+                    return;
+                } else if (Number.isFinite(pw) && pw > 0 && b == null && !maStlAtk60DimsNear(pw, a)) {
+                    return;
+                }
+                addRoot(o);
+            });
+        });
+        /* 2) Si el índice no dio mallas, barrido directo por código / ancho en todo el grupo. */
+        if (!keepMesh.size && b != null) {
+            grp.traverse(function (o) {
+                const ud = o && o.userData;
+                if (!ud || ud.maStlAtk60SampleWallId == null) return;
+                if (!maStlAtk60WallKeyAllowed(ud.maStlAtk60SampleWallId, opts.wallKeys)) return;
+                const code = String(ud.maStlAtk60ElementCode || '').toUpperCase();
+                const type = String(ud.maStlAtk60ElementType || '').toLowerCase();
+                if (type === 'union' || type === 'remate' || code === 'REMATE_WOOD' || /^E\d/.test(code)) return;
+                const sz = maStlAtk60PanelCodeSizeMm(code);
+                const pw = Number(ud.maStlAtk60PieceWidthMm);
+                let ok = false;
+                if (sz) {
+                    ok = (maStlAtk60DimsNear(sz.widthMm, a) && maStlAtk60DimsNear(sz.heightMm, b))
+                        || (maStlAtk60DimsNear(sz.widthMm, b) && maStlAtk60DimsNear(sz.heightMm, a));
+                }
+                if (!ok && Number.isFinite(pw) && pw > 0) {
+                    const wantW = PANEL_SIZE_LIKE_WIDTH(a, b);
+                    ok = maStlAtk60DimsNear(pw, wantW);
+                }
+                if (ok) addRoot(o);
+            });
+        }
+        if (!keepMesh.size) {
+            return {
+                ok: false,
+                why: articles.length ? 'no-meshes' : 'missing',
+                articles: articles,
+                count: articles.length,
+                ids: articles.map(function (x) { return x.id; }),
+            };
+        }
+        const OP = 0.2;
+        grp.traverse(function (child) {
+            if (!child || !child.isMesh) return;
+            maStlDesing2FadeMesh(child, !keepMesh.has(child), OP);
+        });
+        let ids = articles.map(function (x) { return x.id; });
+        let count = articles.length;
+        if (!count) {
+            /* Contar columnas distintas a partir de las mallas resaltadas. */
+            const colKeys = new Set();
+            keepMesh.forEach(function (mesh) {
+                let o = mesh;
+                while (o) {
+                    const ud = o.userData;
+                    if (ud && ud.maStlAtk60SampleWallId != null && Number.isFinite(Number(ud.maStlAtk60LocalAlongMm))) {
+                        const sz = maStlAtk60PanelCodeSizeMm(ud.maStlAtk60ElementCode);
+                        const ww = sz ? sz.widthMm : (Number(ud.maStlAtk60PieceWidthMm) || 0);
+                        colKeys.add(String(ud.maStlAtk60SampleWallId) + ':' + Math.round(Number(ud.maStlAtk60LocalAlongMm)) + ':' + ww);
+                        break;
+                    }
+                    o = o.parent;
+                }
+            });
+            count = colKeys.size || 1;
+        }
+        window.maStlDesing2AiSelectedArticleIds = ids.length ? ids.slice() : null;
+        window.maStlDesing2AiSelectedArticleId = ids[0] || null;
+        return {
+            ok: true,
+            id: ids[0] || null,
+            ids: ids,
+            count: count,
+            articles: articles,
+            meshes: keepMesh.size,
+            widthMm: a,
+            heightMm: b,
         };
     }
 
@@ -28380,6 +28624,7 @@ let maStlWallApplyAllHeightMm = 0;
                     const type = maStlAtk60ReadPaintStr(it, 'ElementType');
                     const code = maStlAtk60ReadPaintStr(it, 'ElementCode').toUpperCase();
                     if (type !== 'Remate' && code !== 'REMATE_WOOD') continue;
+                    if (maStlAtk60ReadPaintBool(it, 'IsEndTape')) continue;
                     const w = maStlAtk60ReadPaintNum(it, 'PieceWidthMm');
                     const x = maStlAtk60ReadPaintNum(it, 'X');
                     const z = maStlAtk60ReadPaintNum(it, 'Z');
@@ -28606,6 +28851,8 @@ let maStlWallApplyAllHeightMm = 0;
             if (type === 'Union') continue;
             const isRemate = type === 'Remate' || code === 'REMATE_WOOD';
             if (isRemate) {
+                // Las maderas del tape no son remates entre paneles: no se acotan.
+                if (maStlAtk60ReadPaintBool(item, 'IsEndTape')) continue;
                 const remateLen = maStlAtk60ReadPaintNum(item, 'PieceWidthMm');
                 if (remateLen > 15 && remateLen <= 900) {
                     if (!byWall[wallId]) byWall[wallId] = { modules: [], panels: [], remates: [] };
@@ -41216,13 +41463,22 @@ let maStlWallApplyAllHeightMm = 0;
     function maStlDesignAiArticleIdScope(idx, res) {
         const sc = maStlWallDimScope();
         res.scope = sc.mode;
-        const keep = sc.mode === 'none' ? function () { return false; }
-            : sc.mode === 'selected' ? function (e) { return maStlWallDimKeepsWallKey(e.wallKey); } : null;
+        let keep = null;
+        if (maStlDesing2AiWallFocus && maStlDesing2AiWallFocus.keep) {
+            keep = function (e) { return maStlWallDimKeepsWallKey(e.wallKey); };
+            res.scope = 'focus';
+        } else if (sc.mode === 'none') {
+            keep = function () { return false; };
+        } else if (sc.mode === 'selected') {
+            keep = function (e) { return maStlWallDimKeepsWallKey(e.wallKey); };
+        } else if (sc.mode === 'ai' && maStlWallDimAiFocus && maStlWallDimAiFocus.mode === 'wall') {
+            keep = function (e) { return maStlWallDimKeepsWallKey(e.wallKey); };
+        }
         const list = keep ? idx.list.filter(keep) : idx.list;
         res.count = list.length;
         res.walls = new Set(list.map(function (e) { return e.wallLabel; })).size;
         res.sample = maStlDesignAiArticleIdSample(idx, keep);
-        res.noneSelected = sc.mode === 'none';
+        res.noneSelected = sc.mode === 'none' && !maStlDesing2AiWallFocus;
         return res;
     }
 
@@ -41257,6 +41513,244 @@ let maStlWallApplyAllHeightMm = 0;
         }
         return { before: before, changed: before !== 'lines' };
     }
+
+    /**
+     * Modo «edítame el muro N»: el resto al 20 %; encofrado e IDs solo de ese muro.
+     * null = todos a opacidad normal.
+     * @type {null|{ wallId: *, label: string, keys: string[], keep: Set<string> }}
+     */
+    let maStlDesing2AiWallFocus = null;
+    const MA_STL_AI_WALL_FOCUS_OPACITY = 0.2;
+    let maStlDesing2AiWallFocusListenersBound = false;
+
+    /** Claves del muro enfocado: solo este eje (no wallGroupId → evita dejar visibles los hermanos). */
+    function maStlDesing2AiWallFocusKeySet(wall) {
+        const keep = new Set();
+        if (!wall) return keep;
+        if (wall.id != null && wall.id !== '') keep.add(String(wall.id));
+        if (wall.dbId != null && wall.dbId !== '') keep.add(String(wall.dbId));
+        const ud = wall.line && wall.line.userData ? wall.line.userData.maStlUserPlanLine : null;
+        if (ud) {
+            if (ud.id != null && ud.id !== '') keep.add(String(ud.id));
+            /* IdWall del encofrado ≈ id del eje (a veces wallId si no hay id). */
+            const fw = ud.id != null ? ud.id : (ud.wallId != null ? ud.wallId : null);
+            if (fw != null && fw !== '') keep.add(String(fw));
+            if (ud.wallDbId != null && ud.wallDbId !== '') keep.add(String(ud.wallDbId));
+            if (ud.WallDbId != null && ud.WallDbId !== '') keep.add(String(ud.WallDbId));
+        }
+        return keep;
+    }
+
+    function maStlDesing2AiWallFocusMatches(keep, keys) {
+        if (!keep || !keep.size) return true;
+        for (let i = 0; i < keys.length; i++) {
+            if (keys[i] != null && keys[i] !== '' && keep.has(String(keys[i]))) return true;
+        }
+        return false;
+    }
+
+    /** ¿Esta línea de planta pertenece al muro enfocado? (eje o cara del mismo id de eje). */
+    function maStlDesing2AiWallFocusKeepsPlanLine(keep, line) {
+        if (!keep || !keep.size) return true;
+        if (!line) return false;
+        const ud = line.userData && line.userData.maStlUserPlanLine;
+        if (!ud) return false;
+        if (ud.id != null && keep.has(String(ud.id))) return true;
+        let axis = null;
+        try { axis = maStlWall2dToolEditableAxisLineForDimension(line); } catch (_e) { axis = null; }
+        const axisUd = axis && axis.userData ? axis.userData.maStlUserPlanLine : null;
+        return !!(axisUd && axisUd.id != null && keep.has(String(axisUd.id)));
+    }
+
+    function maStlDesing2AiWallFocusClearObject(obj) {
+        if (!obj || !obj.userData) return;
+        if (obj.userData.maStlAiFocusHidden) {
+            obj.visible = obj.userData.maStlAiFocusPrevVisible !== false;
+            delete obj.userData.maStlAiFocusHidden;
+            delete obj.userData.maStlAiFocusPrevVisible;
+        }
+        if (obj.isMesh && obj.userData.maStlAiFocusFaded) {
+            maStlDesing2FadeMesh(obj, false);
+            delete obj.userData.maStlAiFocusFaded;
+        }
+        if (obj.userData.maStlAiFocusLineMat && obj.material) {
+            obj.material = obj.userData.maStlAiFocusLineMat;
+            delete obj.userData.maStlAiFocusLineMat;
+            delete obj.userData.maStlAiFocusLineFaded;
+        }
+    }
+
+    function maStlDesing2AiWallFocusFadeMesh(obj) {
+        if (!obj || !obj.isMesh) return;
+        maStlDesing2FadeMesh(obj, true, MA_STL_AI_WALL_FOCUS_OPACITY);
+        obj.userData.maStlAiFocusFaded = true;
+    }
+
+    function maStlDesing2AiWallFocusFadeLine(obj) {
+        if (!obj || !obj.material) return;
+        if (!obj.userData.maStlAiFocusLineMat) {
+            obj.userData.maStlAiFocusLineMat = obj.material;
+        }
+        const base = obj.userData.maStlAiFocusLineMat;
+        let fade = obj.userData.maStlAiFocusLineFadeMat;
+        if (!fade || fade.userData.maStlAiFocusBase !== base.uuid) {
+            fade = base.clone();
+            fade.transparent = true;
+            fade.opacity = MA_STL_AI_WALL_FOCUS_OPACITY;
+            fade.depthWrite = false;
+            fade.userData = { maStlAiFocusBase: base.uuid };
+            obj.userData.maStlAiFocusLineFadeMat = fade;
+        }
+        obj.material = fade;
+        obj.userData.maStlAiFocusLineFaded = true;
+        if (obj.visible === false && obj.userData.maStlAiFocusHidden) {
+            obj.visible = obj.userData.maStlAiFocusPrevVisible !== false;
+            delete obj.userData.maStlAiFocusHidden;
+            delete obj.userData.maStlAiFocusPrevVisible;
+        }
+    }
+
+    function maStlDesing2AiApplyWallFocusVisibility() {
+        const keep = maStlDesing2AiWallFocus && maStlDesing2AiWallFocus.keep;
+        /* Líneas de planta (eje + caras). */
+        if (maStlUserLinesGroup) {
+            const ch = maStlUserLinesGroup.children || [];
+            for (let i = 0; i < ch.length; i++) {
+                const ln = ch[i];
+                if (!maStlIsUserFloorPlanLineObject(ln)) continue;
+                const ud = ln.userData && ln.userData.maStlUserPlanLine;
+                if (!ud) continue;
+                if (!keep || maStlDesing2AiWallFocusKeepsPlanLine(keep, ln)) {
+                    maStlDesing2AiWallFocusClearObject(ln);
+                } else {
+                    maStlDesing2AiWallFocusFadeLine(ln);
+                }
+            }
+        }
+        /* Encofrado ATK-60: opacidad 20 % en el resto. */
+        const grp = maStlDesing2Atk60SampleGroup;
+        if (grp) {
+            grp.traverse(function (o) {
+                if (!o || !o.isMesh) return;
+                if (!keep) {
+                    maStlDesing2AiWallFocusClearObject(o);
+                    return;
+                }
+                let onFocus = false;
+                let node = o;
+                while (node) {
+                    const id = node.userData && node.userData.maStlAtk60SampleWallId;
+                    if (id != null && keep.has(String(id))) { onFocus = true; break; }
+                    node = node.parent;
+                }
+                if (onFocus) maStlDesing2AiWallFocusClearObject(o);
+                else maStlDesing2AiWallFocusFadeMesh(o);
+            });
+        }
+        /* Muros 3D. */
+        if (maStlWall3dMeshesGroup) {
+            maStlWall3dMeshesGroup.traverse(function (o) {
+                if (!o || !o.isMesh || !o.userData || !o.userData.maStlWall3dGenerated) return;
+                if (!keep) {
+                    maStlDesing2AiWallFocusClearObject(o);
+                    return;
+                }
+                const keys = [];
+                if (o.userData.maStlPhaseWallId) keys.push(o.userData.maStlPhaseWallId);
+                if (o.userData.maStlPhaseLineId) keys.push(o.userData.maStlPhaseLineId);
+                if (Array.isArray(o.userData.maStlPhaseWallIds)) {
+                    o.userData.maStlPhaseWallIds.forEach(function (k) { keys.push(k); });
+                }
+                if (maStlDesing2AiWallFocusMatches(keep, keys)) maStlDesing2AiWallFocusClearObject(o);
+                else maStlDesing2AiWallFocusFadeMesh(o);
+            });
+        }
+    }
+
+    /** Filtra muros del payload de Encofrar al muro enfocado (si hay enfoque). */
+    function maStlDesing2AiFilterFormworkWalls(walls) {
+        if (!maStlDesing2AiWallFocus || !maStlDesing2AiWallFocus.keep) return walls || [];
+        const keep = maStlDesing2AiWallFocus.keep;
+        return (walls || []).filter(function (w) {
+            if (!w) return false;
+            const attrs = w.Attributes && typeof w.Attributes === 'object' ? w.Attributes : w;
+            const keys = [
+                w.Id, w.LineId, w.id, w.wallId,
+                attrs.id, attrs.Id, attrs.wallId, attrs.LineId, attrs._idObject,
+                attrs.wallDbId, attrs.WallDbId,
+            ];
+            return maStlDesing2AiWallFocusMatches(keep, keys);
+        });
+    }
+
+    function maStlDesing2AiBindWallFocusListeners() {
+        if (maStlDesing2AiWallFocusListenersBound) return;
+        maStlDesing2AiWallFocusListenersBound = true;
+        const reapply = function () {
+            if (!maStlDesing2AiWallFocus) return;
+            window.setTimeout(function () {
+                if (maStlDesing2AiWallFocus) maStlDesing2AiApplyWallFocusVisibility();
+            }, 0);
+        };
+        document.addEventListener('desing2-formwork-settled', reapply);
+        document.addEventListener('desing2-wall3d-ready', reapply);
+    }
+
+    function maStlDesing2AiFocusWall(idOrWall) {
+        maStlDesing2AiBindWallFocusListeners();
+        const wall = idOrWall && typeof idOrWall === 'object' && idOrWall.id != null
+            ? idOrWall
+            : maStlDesignAiFindWall(idOrWall);
+        if (!wall) return { ok: false, why: 'missing' };
+        const keep = maStlDesing2AiWallFocusKeySet(wall);
+        maStlDesing2AiWallFocus = {
+            wallId: wall.id,
+            label: wall.label != null ? String(wall.label) : String(wall.id),
+            keys: Array.from(keep),
+            keep: keep,
+        };
+        maStlDesing2AiApplyWallFocusVisibility();
+        try {
+            if (wall.line && typeof maStlSelectUserFloorLine === 'function') maStlSelectUserFloorLine(wall.line);
+            else if (wall.line) maStlUserFloorLineSelected = wall.line;
+        } catch (_e) { /* selección opcional */ }
+        /* Cotas / IDs de paneles solo de este muro. */
+        try {
+            maStlDesignAiSetCotasFocus({ mode: 'wall', axisId: String(wall.id) });
+        } catch (_eCotas) { /* opcional */ }
+        return {
+            ok: true,
+            wall: wall,
+            label: maStlDesing2AiWallFocus.label,
+            keys: maStlDesing2AiWallFocus.keys.slice(),
+        };
+    }
+
+    function maStlDesing2AiShowAllWalls() {
+        const had = !!maStlDesing2AiWallFocus;
+        maStlDesing2AiWallFocus = null;
+        maStlDesing2AiApplyWallFocusVisibility();
+        try {
+            if (maStlWallDimAiFocus && maStlWallDimAiFocus.mode === 'wall') {
+                maStlDesignAiSetCotasFocus(null);
+            }
+        } catch (_e) { /* opcional */ }
+        return { ok: true, changed: had };
+    }
+
+    function maStlDesing2AiFocusedWall() {
+        if (!maStlDesing2AiWallFocus) return null;
+        return {
+            wallId: maStlDesing2AiWallFocus.wallId,
+            label: maStlDesing2AiWallFocus.label,
+            keys: maStlDesing2AiWallFocus.keys.slice(),
+        };
+    }
+
+    window.maStlDesing2AiFilterFormworkWalls = maStlDesing2AiFilterFormworkWalls;
+    window.maStlDesing2AiFocusedWallKeys = function () {
+        return maStlDesing2AiWallFocus ? maStlDesing2AiWallFocus.keys.slice() : null;
+    };
 
     /** Un solo paso de Deshacer para toda la orden; `fn` hace los cambios sin deshacer propio. */
     function maStlDesignAiWithUndo(label, fn) {
@@ -41479,12 +41973,20 @@ let maStlWallApplyAllHeightMm = 0;
                 return res;
             }
             if (res.noFormwork) return res;
+            /* Con muro enfocado: mantener cotas/IDs solo de ese muro (no borrar el foco). */
+            if (maStlDesing2AiWallFocus && maStlDesing2AiWallFocus.wallId != null) {
+                maStlDesignAiSetCotasFocus({ mode: 'wall', axisId: String(maStlDesing2AiWallFocus.wallId) });
+            } else if (maStlWallDimAiFocus && maStlWallDimAiFocus.mode !== 'wall') {
+                maStlWallDimAiFocus = null;
+            } else if (!maStlDesing2AiWallFocus && maStlWallDimAiFocus) {
+                maStlWallDimAiFocus = null;
+            }
             if (was) {
                 res.already = true;
+                maStlWallDimRefreshScanAndDraw();
                 maStlDesignAiArticleIdScope(idx, res);
                 return res;
             }
-            if (maStlWallDimAiFocus) maStlWallDimAiFocus = null;
             maStlWallDimSetKind('article-id', true);
             if (!maStlIsWallDimToolActive()) maStlStartWallDimToolModesToolbar();
             else maStlWallDimRefreshScanAndDraw();
@@ -41497,6 +41999,15 @@ let maStlWallApplyAllHeightMm = 0;
         /** Índice de IDs de artículo por muro y búsqueda de uno («7.3») para órdenes futuras. */
         articleIds: maStlAtk60PanelIdSummary,
         findArticle: maStlAtk60FindPanelById,
+        /** Artículos por tamaño de pieza (ancho × alto mm), p. ej. 900 × 2700. */
+        findArticlesBySize: maStlAtk60FindArticlesBySize,
+        /** Selección visual por tamaño W×H (resto al 20 %). opts.wallKeys limita al muro enfocado. */
+        selectArticlesBySize: maStlAtk60SelectArticlesBySize,
+        /** «Edítame el muro N»: oculta el resto; comandos de paneles solo cuentan ese muro. */
+        focusWall: maStlDesing2AiFocusWall,
+        /** «Mostrar todos los muros»: quita el enfoque. */
+        showAllWalls: maStlDesing2AiShowAllWalls,
+        focusedWall: maStlDesing2AiFocusedWall,
         /**
          * Selecciona uno o varios artículos («5.5», «5.5 5.6 5.7»): esos a opacidad plena, el resto al 20 %.
          * @param {string|string[]} rawIds
@@ -41525,8 +42036,10 @@ let maStlWallApplyAllHeightMm = 0;
                 });
             };
             const addBySpan = function (found) {
+                const before = keepMesh.size;
                 (found.meshes || []).forEach(addRoot);
-                if (found.meshes && found.meshes.length) return;
+                /* Si el índice no aportó mallas reales, barrer el vano por posición. */
+                if (keepMesh.size > before) return;
                 const along0 = Number(found.alongMm);
                 const len = Number(found.widthMm);
                 const wallKey = String(found.wallKey || '');
@@ -42504,7 +43017,20 @@ let maStlWallApplyAllHeightMm = 0;
                 maStlFormworkEnvHorizonColorHex()
             );
         }
-        renderer.render(scene, camMain);
+        // Ejes, reglas, ancla y resaltes de ayuda no salen en la foto; se restauran tras el render.
+        var helpers = [
+            maStlXyzAxesGroup, maStlUcsAxesGroup, maStlRulersGroup, maStlRulerAnchorMarkerGroup,
+            maStlInsertionPickHighlightGroup, maStlGridIntersectionPickHighlightGroup,
+            maStlLineToolVertexSnapHighlightGroup, maStlStretchJunctionSnapHighlightGroup,
+            maStlCurvedWallGuideGroup
+        ];
+        var helpersVisible = helpers.map(function (g) { return !!(g && g.visible); });
+        helpers.forEach(function (g) { if (g) g.visible = false; });
+        try {
+            renderer.render(scene, camMain);
+        } finally {
+            helpers.forEach(function (g, i) { if (g) g.visible = helpersVisible[i]; });
+        }
         var gl = renderer.getContext();
         var w = gl.drawingBufferWidth;
         var h = gl.drawingBufferHeight;

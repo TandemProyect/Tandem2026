@@ -135,6 +135,8 @@ namespace Desing.Repositories.RepositoryCommun
         public double NormalZ { get; set; }
         public double FaceSign { get; set; }
         public bool IsMirrored { get; set; }
+        /// <summary>Madera que forma el tape del extremo. No es un remate entre paneles: no se acota.</summary>
+        public bool IsEndTape { get; set; }
         public double ModuleLengthMm { get; set; }
         public int ModuleIndex { get; set; }
         public int ModuleCountInWall { get; set; }

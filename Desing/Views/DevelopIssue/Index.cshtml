@@ -39,6 +39,12 @@
 <div class="card mb-4">
     <div class="card-body" style="padding:5px">
         @Html.AntiForgeryToken()
+        <ul class="nav nav-tabs mb-2 develop-issue-tabs" role="tablist">
+            <li class="nav-item"><button type="button" class="nav-link active" data-issue-tab="ALL">@DevelopIssue.Tab_All</button></li>
+            <li class="nav-item"><button type="button" class="nav-link" data-issue-tab="OPEN">@DevelopIssue.Tab_Open</button></li>
+            <li class="nav-item"><button type="button" class="nav-link" data-issue-tab="IN_PROGRESS">@DevelopIssue.Tab_InProgress</button></li>
+            <li class="nav-item"><button type="button" class="nav-link" data-issue-tab="CLOSED">@DevelopIssue.Tab_Closed</button></li>
+        </ul>
         <table id="ListDevelopIssues" class="table table-hover" cellspacing="0" style="width: 100%">
             <thead>
                 <tr>
@@ -55,7 +61,7 @@
             <tbody>
                 @foreach (var i in Model)
                 {
-                    <tr data-issue-id="@i.IdObject">
+                    <tr data-issue-id="@i.IdObject" data-issue-state="@i.TextState" class="develop-issue-row--@((i.TextState ?? "OPEN").ToLowerInvariant())">
                         <td><a href="@Url.Action("Details", "DevelopIssue", new { id = i.IdObject })" title="@DevelopIssue.List_OpenTooltip">@i.TextLabel</a></td>
                         <td data-order="@i.TextType"><span class="badge rounded-pill @DevelopIssueCodes.TypeBadge(i.TextType)">@DevelopIssueCodes.TypeText(i.TextType)</span></td>
                         <td data-order="@Array.IndexOf(DevelopIssueCodes.Urgencies, i.TextUrgency)"><span class="badge rounded-pill @DevelopIssueCodes.UrgencyBadge(i.TextUrgency)">@DevelopIssueCodes.UrgencyText(i.TextUrgency)</span></td>
@@ -76,6 +82,12 @@
 
 @section scripts
 {
+    <style>
+        /* Fila con el color de su estado (mismo tono que la etiqueta Estado). */
+        #ListDevelopIssues tbody tr.develop-issue-row--open > td { background-color: rgba(var(--bs-info-rgb), .10); }
+        #ListDevelopIssues tbody tr.develop-issue-row--in_progress > td { background-color: rgba(var(--bs-warning-rgb), .12); }
+        #ListDevelopIssues tbody tr.develop-issue-row--closed > td { background-color: rgba(var(--bs-success-rgb), .12); }
+    </style>
     <script>
         window.developIssueI18n = { confirmDelete: @Html.Raw(JsonConvert.SerializeObject(DevelopIssue.Js_ConfirmDelete)) };
         window.developIssueUrls = { deleteIssue: '@Url.Action("Delete", "DevelopIssue")' };
@@ -92,5 +104,5 @@
             $('#ListDevelopIssues').DataTable(options);
         });
     </script>
-    <script src="@Url.Content("~/Scripts/Intranet/develop-issue.js")"></script>
+    <script src="@Url.Content("~/Scripts/Intranet/develop-issue.js")?v=20261205"></script>
 }

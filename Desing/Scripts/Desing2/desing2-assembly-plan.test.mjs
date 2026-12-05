@@ -249,5 +249,13 @@ check('ventana grande: mínimo 2400', C.captureLongFor(1000, 1000, 2400, 6000) =
 check('con escala: mm reales por px de la imagen', near(C.capturedMmPerPx(10, 1000, 2500), 4));
 check('borde: sin datos de escala = 0 (sin escala)', C.capturedMmPerPx(0, 1000, 2500) === 0 && C.capturedMmPerPx(10, 0, 2500) === 0);
 
+/* ---------- detalles y leyendas ---------- */
+const A = await import('./desing2-assembly-attachments.js');
+check('id de página de detalle', A.attachmentItemId({ id: 7, kind: 'detail' }, 2) === 'd7-p2');
+check('id de leyenda (una imagen)', A.attachmentItemId({ id: 9, kind: 'legend' }, 1) === 'l9');
+check('nombre: una página sin número', A.attachmentItemTitle({ name: 'Unión' }, 1, 1) === 'Unión');
+check('nombre: varias páginas con «p. n»', A.attachmentItemTitle({ name: 'Unión' }, 3, 4) === 'Unión · p. 3');
+check('A4 apaisado a 2000 px de lado largo', near(A.pdfRenderScale(842, 595, 2000) * 842, 2000));
+check('borde: página sin medidas no divide por cero', Number.isFinite(A.pdfRenderScale(0, 0, 2000)));
 console.log(failed === 0 ? 'OK desing2-assembly-plan' : 'FALLOS: ' + failed);
 process.exit(failed === 0 ? 0 : 1);

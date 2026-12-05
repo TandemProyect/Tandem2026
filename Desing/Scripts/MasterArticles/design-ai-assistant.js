@@ -29,7 +29,8 @@ import {
     maStlWallAiParseNumberWords, maStlWallAiParseMeasure, maStlWallAiYesNo, maStlWallAiCompactArea, maStlWallAiCompactRect,
     maStlWallAiSwapCombos, maStlWallAiPartitionCombos, maStlWallAiParseSwapChoice, maStlWallAiPanelPairs,
     maStlWallAiMergeReplace, maStlWallAiSwapRule,
-} from './wall-ai-assistant.js?v=20261130q';
+    MA_STL_WALL_AI_PANEL_WIDTHS_MM, maStlWallAiNormalizeStock, maStlWallAiMergeStock, maStlWallAiPanelWidthMm,
+} from './wall-ai-assistant.js?v=20261202i';
 import {
     maStlAiCatalogLoad, maStlAiCatalogOnChange, maStlAiCatalogReplies, maStlAiCatalogPhrases, maStlAiCatalogLongest,
     maStlAiCatalogEnv, maStlAiCatalogEnvLabel, maStlAiCatalogSaveEnv, maStlAiCatalogEnvTarget, maStlAiCatalogGet, maStlAiCatalogUserRules,
@@ -200,6 +201,19 @@ export const MA_STL_DESIGN_AI_TEXT = {
         articleSelectCleared: 'He quitado la selección de artículo (todos a opacidad normal).',
         articleSelectNone: 'No había ningún artículo seleccionado.',
         articleSelectWalls: 'Esos artículos están en muros distintos ({0}). Elige paneles del mismo muro.',
+        panelSizeAsk: '¿Qué tamaño? Por ejemplo «Paneles 2,70 x 0,90» o «selecciona paneles 0,90 x 2,70».',
+        panelSizeNone: 'No hay paneles de {0} × {1} en el encofrado. Di «encofra» si aún no lo has calculado.',
+        panelSizeNoFormwork: 'Aún no hay encofrado. Di «encofra» y vuelve a seleccionar por tamaño.',
+        panelSizeFail: 'No he podido seleccionar los paneles de ese tamaño.',
+        panelSizeOk: 'Hay {0} paneles de {1} × {2} seleccionados (el resto al 20 %). Si solo tienes N, dímelo («solo 3», «solo tengo 3»…) y sustituyo el resto con 0,60 / 0,45 / 0,30 (sin regulables 0,75).',
+        panelSizeOkZero: 'No hay paneles de {0} × {1}.',
+        panelStockNoPending: 'Antes selecciona los paneles por tamaño («selecciona todos los paneles de 0,90 x 2,70») y luego dime «solo 3» / «solo tengo 3».',
+        panelStockAskQty: '¿Cuántos tienes? Por ejemplo «solo 3», «solo tengo 3», «pues solo tengo 3» o «máximo 3».',
+        panelStockNoChange: 'Ya estás en {0} o menos paneles de {1} × {2}: no cambio nada.',
+        panelStockApplying: 'Rehaciendo el encofrado… un momento.',
+        panelStockApplied: 'Hecho: como mucho {0} paneles de {1} × {2}. He remoldeado {3} muro(s) con 0,60 / 0,45 / 0,30 (sin paneles regulables 0,75).',
+        panelStockFail: 'No he podido aplicar el límite de paneles en el encofrado.',
+        panelStockWidthFail: 'El remoldeo automático solo aplica a anchos de panel ATK (0,30…0,90). «{0}» no entra en esa regla; usa «dame opciones» sobre la selección.',
         panelOptAsk: 'Selecciona un artículo o varios (p. ej. «abre 5.5 5.6 y 5.7») y di «dame opciones».',
         panelOptMissing: 'No encuentro el artículo «{0}».',
         panelOptNoFormwork: 'Aún no hay encofrado. Di «encofra» y vuelve a pedirme opciones.',
@@ -220,10 +234,15 @@ export const MA_STL_DESIGN_AI_TEXT = {
         panelOptSpanV: 'vano de pie: {0}',
         panelOptSpanT: 'vano tumbado: {0}',
         formOpened: 'Abro el formulario del {0} con todas las pestañas (Muro, Tapes, Puntales, Acotar e IA).',
+        formFocused: 'Trabajo solo con el {0}: el resto queda al 20 %. Al encofrar y al mostrar IDs de paneles solo cuento este muro. Di «mostrar todos los muros» para ver el diseño completo.',
         formFail: 'No he podido abrir el formulario de ese muro.',
         formAlready: 'El formulario del {0} ya está abierto.',
         formClosed: 'He cerrado el formulario.',
         formNotOpen: 'No hay ningún formulario de muro abierto.',
+        wallsShowAll: 'Vuelven a verse todos los muros.',
+        wallsShowAllAlready: 'Ya se ven todos los muros.',
+        wallsFocusFail: 'No he podido ocultar el resto de muros.',
+        panelSizeOkFocus: 'En el {3} hay {0} paneles de {1} × {2} (el resto del muro al 20 %). Si solo tienes N, dímelo («solo 3») y sustituyo el resto con 0,60 / 0,45 / 0,30 (sin regulables 0,75).',
         formTabNames: { muro: 'Muro', tapes: 'Tapes', props: 'Puntales', dim: 'Acotar', ai: 'Asistente IA' },
         formTabOpened: 'Pestaña «{0}».',
         formTabFail: 'No he podido abrir esa pestaña del formulario.',
@@ -430,6 +449,19 @@ export const MA_STL_DESIGN_AI_TEXT = {
         articleSelectCleared: 'Article selection cleared (full opacity again).',
         articleSelectNone: 'No article was selected.',
         articleSelectWalls: 'Those articles are on different walls ({0}). Pick panels on the same wall.',
+        panelSizeAsk: 'Which size? E.g. “Panels 2.70 x 0.90” or “select panels 0.90 x 2.70”.',
+        panelSizeNone: 'There are no {0} × {1} panels in the formwork. Say “formwork” if it is not calculated yet.',
+        panelSizeNoFormwork: 'There is no formwork yet. Say “formwork” and select by size again.',
+        panelSizeFail: 'I could not select panels of that size.',
+        panelSizeOk: 'There are {0} panels of {1} × {2} selected (rest at 20%). If you only have N, say so (“only 3”, “I only have 3”…) and I will replace the rest with 0.60 / 0.45 / 0.30 (no adjustable 0.75).',
+        panelSizeOkZero: 'There are no panels of {0} × {1}.',
+        panelStockNoPending: 'First select panels by size (“select all 0.90 x 2.70 panels”), then say “only 3” / “I only have 3”.',
+        panelStockAskQty: 'How many do you have? E.g. “only 3”, “I only have 3” or “max 3”.',
+        panelStockNoChange: 'You already have {0} or fewer panels of {1} × {2}: nothing to change.',
+        panelStockApplying: 'Remoulding formwork… one moment.',
+        panelStockApplied: 'Done: at most {0} panels of {1} × {2}. Remoulded {3} wall(s) with 0.60 / 0.45 / 0.30 (no adjustable 0.75 panels).',
+        panelStockFail: 'I could not apply the panel stock limit to the formwork.',
+        panelStockWidthFail: 'Auto remould only works for ATK panel widths (0.30…0.90). “{0}” is outside that rule; use “give me options” on the selection.',
         panelOptAsk: 'Select one or more articles (e.g. “open 5.5 5.6 and 5.7”) and say “give me options”.',
         panelOptMissing: 'I cannot find article “{0}”.',
         panelOptNoFormwork: 'There is no formwork yet. Say “formwork” and ask for options again.',
@@ -450,10 +482,15 @@ export const MA_STL_DESIGN_AI_TEXT = {
         panelOptSpanV: 'upright span: {0}',
         panelOptSpanT: 'lying span: {0}',
         formOpened: 'Opening the form for {0} with all tabs (Wall, Tapes, Props, Dimension and AI).',
+        formFocused: 'Working only on {0}: the rest is at 20%. Formwork and panel IDs apply only to this wall. Say “show all walls” to see the full design.',
         formFail: 'I could not open the form for that wall.',
         formAlready: 'The form for {0} is already open.',
         formClosed: 'I closed the form.',
         formNotOpen: 'There is no wall form open.',
+        wallsShowAll: 'All walls are visible again.',
+        wallsShowAllAlready: 'All walls are already visible.',
+        wallsFocusFail: 'I could not hide the other walls.',
+        panelSizeOkFocus: 'On {3} there are {0} panels of {1} × {2} (rest of the wall at 20%). If you only have N, say so (“only 3”) and I will replace the rest with 0.60 / 0.45 / 0.30 (no adjustable 0.75).',
         formTabNames: { muro: 'Wall', tapes: 'Tapes', props: 'Props', dim: 'Dimension', ai: 'AI Assistant' },
         formTabOpened: 'Tab «{0}».',
         formTabFail: 'I could not open that form tab.',
@@ -606,6 +643,8 @@ export function maStlDesignAiLex(text) {
     let s = String(text || '').toLowerCase();
     try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_e) { /* sin normalize */ }
     s = s.replace(/[º°]/g, ' \u00b0 ').replace(/[’`´]/g, "'");
+    /* «0, 90» / «2, 70» (coma + espacio del dictado) → decimal. */
+    s = s.replace(/(\d),\s+(\d)/g, '$1.$2');
     s = s.replace(/(\d)\s+(?:coma|punto|point|dot)\s+(\d)/g, '$1.$2');
     /* «en 0,0» / «en el 0,0» / «en el punto 2,3» / «at 1,5»: coordenadas XY (no decimal).
      * No toca «0,0,0» ni «10 x 0,30 x 4». No reescribe «desde 1,5 m» (coma decimal). */
@@ -1710,24 +1749,79 @@ registerDesignAiCommand({
         if (r.missing != null) return wallMissingReply(r, T);
         if (!r.wall) return ask(s, this, p, 'wall', T.askWall);
         /* Pasa el muro completo (con .line) para no fallar por id number/string. */
-        const res = B.openWallForm(r.wall);
-        if (!res || !res.ok) return { reply: T.formFail };
-        s.lastWallId = (res.wall || r.wall).id;
+        const w = r.wall;
+        let focused = null;
+        if (typeof B.focusWall === 'function') {
+            focused = B.focusWall(w);
+            if (focused && focused.ok) {
+                s.focusWallId = (focused.wall || w).id;
+                s.focusWallKeys = (focused.keys || []).slice();
+            }
+        }
+        const res = B.openWallForm(w);
+        if (!res || !res.ok) {
+            if (focused && focused.ok) {
+                /* Al menos el enfoque visual sirvió. */
+                const name = wallName(focused.wall || w, T);
+                return { reply: fmt(T.formFocused, name), speech: fmt(T.formFocused, name), lang: T.lang };
+            }
+            return { reply: T.formFail };
+        }
+        s.lastWallId = (res.wall || w).id;
         try {
             s.lastSelSeq = typeof B.selectionSeq === 'function' ? B.selectionSeq() : null;
         } catch (_e) { s.lastSelSeq = null; }
-        /* ok:false a propósito: finishCmdRes no sustituye el texto por «Hecho.» */
-        return {
-            reply: fmt(T.formOpened, wallName(res.wall || r.wall, T)),
-            speech: fmt(T.formOpened, wallName(res.wall || r.wall, T)),
-            lang: T.lang,
-        };
+        const name = wallName(res.wall || w, T);
+        const reply = focused && focused.ok
+            ? fmt(T.formFocused, name) + '\n' + fmt(T.formOpened, name)
+            : fmt(T.formOpened, name);
+        return { reply: reply, speech: reply, lang: T.lang };
     },
-    help: { es: 'Abrir o cerrar el formulario del muro', en: 'Open or close the wall form' },
-    short: { es: 'formulario del muro', en: 'wall form' },
+    help: { es: 'Abrir el formulario del muro y trabajar solo con él (resto al 20 %; encofrado e IDs solo de ese muro)', en: 'Open the wall form and work only on it (rest at 20%; formwork and IDs only for that wall)' },
+    short: { es: 'editar el muro', en: 'edit wall' },
     examples: {
-        es: ['edítame el muro 7', 'Abre el muro 7', 'Cierra el formulario', 'Cierra el formualrio', 'abre el formulario del muro 3'],
-        en: ['edit wall 7', 'open wall 7', 'close the form', 'open the wall 3 form'],
+        es: ['edítame el muro 7', 'edita el muro 3', 'Abre el muro 7', 'Cierra el formulario', 'abre el formulario del muro 3'],
+        en: ['edit wall 7', 'edit wall 3', 'open wall 7', 'close the form', 'open the wall 3 form'],
+    },
+});
+
+/** «mostrar todos los muros» / «enséñame todos» → quita el enfoque de un solo muro. */
+function wantsShowAllWalls(p) {
+    const t = String(p.norm || '');
+    if (!t) return false;
+    if (/\b(mostrar|muestra|muestrame|ensena|ensenar|ensename|ver|show|display)\b/.test(t)
+        && /\b(todos|todas|todo|all|everything)\b/.test(t)
+        && /\b(muros|muro|walls|wall|diseno|design)\b/.test(t)) return true;
+    if (/\b(mostrar|muestra|show)\b/.test(t) && /\b(todos|all)\b/.test(t) && (p.words || []).length <= 4) return true;
+    return false;
+}
+
+registerDesignAiCommand({
+    id: 'wall.showAll',
+    edits: false,
+    params: [],
+    score: function (p) {
+        if (!wantsShowAllWalls(p)) return 0;
+        if (otherVerb(p, ['show', 'list', 'ids', 'dims', 'hide'])) return 0;
+        if (p.catalogCmd && (p.catalogCmd.aiId === 'wall.showAll' || p.catalogCmd.code === 'WALL_SHOW_ALL')) return 1.01;
+        return 0.98;
+    },
+    run: function (p, s, T) {
+        const B = bridgeOf(s);
+        if (!B || !B.isReady()) return { reply: T.notReady };
+        if (typeof B.showAllWalls !== 'function') return { reply: T.wallsFocusFail, lang: T.lang };
+        const res = B.showAllWalls();
+        s.focusWallId = null;
+        s.focusWallKeys = null;
+        if (!res || !res.ok) return { reply: T.wallsFocusFail, lang: T.lang };
+        const reply = res.changed ? T.wallsShowAll : T.wallsShowAllAlready;
+        return { reply: reply, speech: reply, lang: T.lang };
+    },
+    help: { es: 'Volver a mostrar todos los muros (quitar el enfoque de uno solo)', en: 'Show all walls again (clear single-wall focus)' },
+    short: { es: 'mostrar todos los muros', en: 'show all walls' },
+    examples: {
+        es: ['mostrar todos los muros', 'muéstrame todos los muros', 'enséñame todos los muros', 'ver todos los muros'],
+        en: ['show all walls', 'display all walls', 'show everything'],
     },
 });
 
@@ -2552,6 +2646,8 @@ registerDesignAiCommand({
     params: [{ name: 'mostrar / ocultar', required: false, help: '«muéstrame los id de los paneles», «elementos», «oculta los id de artículo»' }],
     score: function (p) {
         if (articleIdOf(p)) return 0;
+        /* «seleccionar paneles 2,70 x 0,90» es tamaño, no IDs. */
+        if (panelSizeOf(p)) return 0;
         if (otherVerb(p, ['ids', 'hide', 'del', 'show', 'list', 'article'])) return 0;
         const art = articleQ(p);
         if (art < 0.8) return 0;
@@ -2604,6 +2700,8 @@ registerDesignAiCommand({
     edits: false,
     params: [{ name: 'artículo', required: true, help: '«1.1», «5.5 5.6 y 5.7»' }],
     score: function (p) {
+        /* «0,90 x 2,70» es tamaño de panel, no ID «0.90». */
+        if (panelSizeOf(p)) return 0;
         if (wantsClearArticleSelect(p) && !articleIdsOf(p).length) {
             if (otherVerb(p, ['hide', 'del', 'show', 'article', 'editForm'])) return 0;
             return 0.96;
@@ -2621,6 +2719,7 @@ registerDesignAiCommand({
         const B = bridgeOf(s);
         if (!B || !B.isReady()) return { reply: T.notReady };
         s.articleOptions = null;
+        s.panelStock = null;
         if (wantsClearArticleSelect(p) && !articleIdsOf(p).length) {
             if (typeof B.clearArticleSelection !== 'function') return { reply: T.articleSelectFail, lang: T.lang };
             const cleared = B.clearArticleSelection();
@@ -2657,6 +2756,426 @@ registerDesignAiCommand({
         en: ['open 5.5 5.6 and 5.7', 'select 5.5', 'open 5.5', 'edit 5.5', 'show 5.5', 'clear article selection'],
     },
 });
+
+/** Anchos / altos habituales ATK para puntuar «2,70 x 0,90» / «270 x 900» / «27x90». */
+const PANEL_SIZE_WIDTHS_MM = [300, 450, 600, 750, 900];
+const PANEL_SIZE_HEIGHTS_MM = [900, 1200, 1500, 1800, 2400, 2700];
+
+/** Candidatos en mm para una cifra suelta (m / cm / mm / taquigrafía 27→2700). */
+function panelSizeExpandMm(v, dec, unit) {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n <= 0) return [];
+    const out = [];
+    const add = function (mm) {
+        const m = Math.round(mm);
+        if (m >= 50 && m <= 6000 && out.indexOf(m) < 0) out.push(m);
+    };
+    if (unit === 'm') add(n * 1000);
+    else if (unit === 'cm') add(n * 10);
+    else if (unit === 'mm') add(n);
+    else if (dec || (n > 0 && n < 10)) {
+        add(n * 1000); /* 2,70 → 2700 · 0,90 → 900 */
+    } else {
+        const i = Math.round(n);
+        add(i); /* mm */
+        if (i >= 10 && i < 1000) add(i * 10); /* cm → mm: 270→2700, 90→900 */
+        if (i >= 10 && i < 100) add(i * 100); /* 27→2700, 90→9000 (se filtra luego) */
+    }
+    return out;
+}
+
+function panelSizeScorePair(widthMm, heightMm) {
+    if (!(widthMm > 0) || !(heightMm > 0) || widthMm === heightMm) return -1;
+    let s = 0;
+    if (PANEL_SIZE_WIDTHS_MM.indexOf(widthMm) >= 0) s += 4;
+    else if (widthMm >= 250 && widthMm <= 1200) s += 1;
+    if (PANEL_SIZE_HEIGHTS_MM.indexOf(heightMm) >= 0) s += 4;
+    else if (heightMm >= 800 && heightMm <= 4000) s += 1;
+    /* Preferir alto > ancho (panel de pie). */
+    if (heightMm > widthMm) s += 1;
+    if (widthMm > heightMm && PANEL_SIZE_WIDTHS_MM.indexOf(heightMm) >= 0 && PANEL_SIZE_HEIGHTS_MM.indexOf(widthMm) >= 0) {
+        /* Está al revés: se puntúa la orientación corregida fuera. */
+        s -= 2;
+    }
+    return s;
+}
+
+/** Elige la mejor interpretación (ancho × alto en mm) entre candidatos. */
+function panelSizePickBest(candsA, candsB) {
+    let best = null;
+    let bestScore = 0;
+    const consider = function (w, h) {
+        const sc = panelSizeScorePair(w, h);
+        if (sc > bestScore) {
+            bestScore = sc;
+            best = { widthMm: w, heightMm: h, score: sc };
+        }
+    };
+    for (let i = 0; i < candsA.length; i++) {
+        for (let j = 0; j < candsB.length; j++) {
+            consider(candsA[i], candsB[j]);
+            consider(candsB[j], candsA[i]); /* «2,70 x 0,90» o «0,90 x 2,70» */
+        }
+    }
+    /* ≥ 5: al menos un lado de catálogo + el otro plausible (evita «70 x 0»). */
+    return best && bestScore >= 5 ? best : null;
+}
+
+/**
+ * Lee «2,70 x 0,90» / «270 x 900» / «27x90» / «0,90 por 2,70» → { widthMm, heightMm }.
+ * width = ancho de panel (p. ej. 900), height = alto (p. ej. 2700).
+ */
+function panelSizeOf(p) {
+    const toks = (p && p.toks) || [];
+    for (let i = 0; i + 2 < toks.length; i++) {
+        const a = toks[i];
+        const b = toks[i + 2];
+        if (!(a && a.t === 'n' && !a.ref && !a.angle && b && b.t === 'n' && !b.ref && !b.angle)) continue;
+        if (!isPorTok(toks[i + 1])) continue;
+        const ca = panelSizeExpandMm(a.v, !!a.dec, a.unit || null);
+        const cb = panelSizeExpandMm(b.v, !!b.dec, b.unit || null);
+        const pick = panelSizePickBest(ca, cb);
+        if (pick) return { widthMm: pick.widthMm, heightMm: pick.heightMm };
+    }
+    /* Fallback por texto: «27x90», «270×900», «2,70 x 0, 90» (coma con espacio).
+     * También «2 70 x 0 90» tras normalize (coma → espacio). */
+    const raw = String((p && (p.text || p.norm)) || '');
+    let cleaned = raw.toLowerCase()
+        .replace(/(\d),\s+(\d)/g, '$1,$2')
+        .replace(/(\d)\s+(?:coma|punto|point|dot)\s+(\d)/g, '$1.$2')
+        .replace(/(\d)\s+(\d{2})\s*(?:x|×|por)\s*(\d)\s+(\d{2})\b/gi, '$1.$2 x $3.$4')
+        .replace(/(\d)\s+(\d{2})\s*(?:x|×|por)\s*(\d+[.,]?\d*)\b/gi, '$1.$2 x $3')
+        .replace(/[×x]/gi, ' x ')
+        .replace(/\bpor\b/gi, ' x ');
+    const m = cleaned.match(/(\d+[.,]?\d*)\s*x\s*(\d+[.,]?\d*)/);
+    if (m) {
+        const va = Number(String(m[1]).replace(',', '.'));
+        const vb = Number(String(m[2]).replace(',', '.'));
+        const decA = /[.,]/.test(m[1]);
+        const decB = /[.,]/.test(m[2]);
+        const pick = panelSizePickBest(panelSizeExpandMm(va, decA, null), panelSizeExpandMm(vb, decB, null));
+        if (pick) return { widthMm: pick.widthMm, heightMm: pick.heightMm };
+    }
+    return null;
+}
+
+function wantsPanelSizeSelect(p) {
+    if (!panelSizeOf(p)) return false;
+    const t = String(p.norm || '');
+    if (/\b(opcion|opciones|options?|alternativa)\b/.test(t)) return false;
+    if (/\b(solo|solamente|only|just)\b/.test(t) && /\b(tengo|have|quedan|queda)\b/.test(t)) return false;
+    /* Verbo de selección / formulario. */
+    if (q(p, 'show') >= 0.65 || q(p, 'article') >= 0.65 || q(p, 'editForm') >= 0.65) return true;
+    if (/\b(todos|todas|all|seleccion\w*|selecion\w*|select\w*|muestra\w*|ensena\w*|abre\w*|open|marc\w*|resalt\w*|busca\w*|find)\b/.test(t)) return true;
+    /* «Paneles 2,70 x 0,90» / «Panel 270x90» sin verbo: basta con tamaño + panel. */
+    if (/\b(panel|paneles|panels|placa|placas|articulo|articulos|article|articles|pieza|piezas|elemento|elementos)\b/.test(t)) return true;
+    /* Solo el tamaño («2,70 x 0,90» / «270x90»): frase corta sin muro. */
+    const wc = (p.words || []).filter(function (w) { return !/^(de|del|of|a|el|la|los|las|the|por|x|y|and|con|with)$/.test(w); }).length;
+    if (wc <= 1 && !q(p, 'wall') && !q(p, 'draw') && !q(p, 'make') && !q(p, 'change')) return true;
+    return false;
+}
+
+registerDesignAiCommand({
+    id: 'panel.selectSize',
+    edits: false,
+    params: [{ name: 'tamaño', required: true, help: '«0,90 x 2,70»' }],
+    score: function (p) {
+        if (!wantsPanelSizeSelect(p)) return 0;
+        /* No bloquear por «list»/«ids» — el tamaño manda sobre mostrar IDs. */
+        if (otherVerb(p, ['show', 'article', 'editForm', 'list', 'options', 'ids', 'hide'])) return 0;
+        if (p.catalogCmd && (p.catalogCmd.aiId === 'panel.selectSize' || p.catalogCmd.code === 'PANEL_SELECT_SIZE')) return 1.02;
+        if (/\b(todos|todas|all)\b/.test(String(p.norm || ''))) return 1.01;
+        /* Por encima de panel.ids (0,97) cuando hay tamaño claro. */
+        return 1.0;
+    },
+    run: function (p, s, T) {
+        const B = bridgeOf(s);
+        if (!B || !B.isReady()) return { reply: T.notReady };
+        const size = panelSizeOf(p);
+        if (!size) return { reply: T.panelSizeAsk, lang: T.lang };
+        s.articleOptions = null;
+        if (typeof B.findArticlesBySize !== 'function' || typeof B.selectArticles !== 'function') {
+            return { reply: T.panelSizeFail, lang: T.lang };
+        }
+        const wLab = panelOptFmtWidth(size.widthMm, T.lang);
+        const hLab = panelOptFmtWidth(size.heightMm, T.lang);
+        const wallKeys = focusWallKeysOf(s);
+        const sizeOpts = wallKeys ? { wallKeys: wallKeys } : {};
+        if (typeof B.showArticleIds === 'function') {
+            try { B.showArticleIds(true); } catch (_eIds) { /* opcional */ }
+        }
+        let res = null;
+        if (typeof B.selectArticlesBySize === 'function') {
+            res = B.selectArticlesBySize(size.widthMm, size.heightMm, sizeOpts);
+        } else if (typeof B.findArticlesBySize === 'function' && typeof B.selectArticles === 'function') {
+            const articles0 = B.findArticlesBySize(size.widthMm, size.heightMm, sizeOpts) || [];
+            if (!articles0.length) {
+                s.panelStock = null;
+                return { reply: fmt(T.panelSizeNone, wLab, hLab), speech: fmt(T.panelSizeOkZero, wLab, hLab), lang: T.lang };
+            }
+            res = B.selectArticles(articles0.map(function (a) { return a.id; }));
+            if (res && res.ok) res.articles = articles0;
+        } else {
+            return { reply: T.panelSizeFail, lang: T.lang };
+        }
+        if (!res || !res.ok) {
+            if (res && res.why === 'no-formwork') return { reply: T.panelSizeNoFormwork, lang: T.lang };
+            if (res && (res.why === 'missing' || !(res.count > 0))) {
+                s.panelStock = null;
+                return { reply: fmt(T.panelSizeNone, wLab, hLab), speech: fmt(T.panelSizeOkZero, wLab, hLab), lang: T.lang };
+            }
+            return { reply: T.panelSizeFail, lang: T.lang };
+        }
+        const articles = res.articles || [];
+        const count = articles.length || res.count || (res.ids && res.ids.length) || 0;
+        if (!count) {
+            s.panelStock = null;
+            return { reply: fmt(T.panelSizeNone, wLab, hLab), speech: fmt(T.panelSizeOkZero, wLab, hLab), lang: T.lang };
+        }
+        s.panelStock = {
+            widthMm: size.widthMm,
+            heightMm: size.heightMm,
+            count: count,
+            articles: articles.map(function (a) {
+                return { id: a.id, wallKey: a.wallKey, wall: a.wall };
+            }),
+        };
+        /* Sin ok:true — finishCmdRes sustituiría el texto por «Hecho.» y se pierde la cantidad. */
+        let reply;
+        if (wallKeys && wallKeys.length) {
+            const focus = (typeof B.focusedWall === 'function' && B.focusedWall()) || null;
+            const wName = focus && focus.label != null
+                ? wallName({ label: focus.label, id: focus.wallId }, T)
+                : wallName({ label: s.focusWallId, id: s.focusWallId }, T);
+            reply = fmt(T.panelSizeOkFocus, count, wLab, hLab, wName);
+        } else {
+            reply = fmt(T.panelSizeOk, count, wLab, hLab);
+        }
+        return { reply: reply, speech: reply, lang: T.lang };
+    },
+    help: { es: 'Seleccionar todos los paneles de un tamaño («0,90 x 2,70»): el resto al 20 %', en: 'Select all panels of a size («0.90 x 2.70»): the rest at 20%' },
+    short: { es: 'seleccionar paneles por tamaño', en: 'select panels by size' },
+    examples: {
+        es: [
+            'Paneles 2,70 x 0,90',
+            'Panel 270x90',
+            'selecciona paneles 2,70 x 0,90',
+            'selecciona todos los paneles de 2,70 x 0,90',
+            'selecciona todos los paneles de 270 x 900',
+            'selecciona todos los paneles de 27x90',
+            'selecciona todos los paneles de 0,90 x 2,70',
+        ],
+        en: [
+            'Panels 2.70 x 0.90',
+            'Panel 270x90',
+            'select panels 2.70 x 0.90',
+            'select all 2.70 x 0.90 panels',
+            'select all 270 x 900 panels',
+            'select all 27x90 panels',
+            'select all 0.90 x 2.70 panels',
+        ],
+    },
+});
+
+/** Relleno / muletillas que no cuentan en «pues solo tengo 3», «vale, solo 3», etc. */
+const PANEL_STOCK_FILLER = {
+    pues: 1, bueno: 1, vale: 1, ok: 1, okay: 1, mira: 1, oye: 1, entonces: 1, ahora: 1,
+    a: 1, ver: 1, eh: 1, ah: 1, mm: 1, este: 1, esta: 1, eso: 1, puesi: 1, buenu: 1,
+    well: 1, so: 1, then: 1, please: 1, por: 1, favor: 1, gracias: 1,
+};
+const PANEL_STOCK_MARKERS = {
+    solo: 1, solamente: 1, unicamente: 1, only: 1, just: 1,
+    tengo: 1, tenemos: 1, tngo: 1, tng: 1, have: 1, got: 1, has: 1,
+    quedan: 1, queda: 1, quedame: 1, dejame: 1, deja: 1, dejo: 1, left: 1,
+    hay: 1, dispono: 1, dispongo: 1, disponemos: 1,
+    maximo: 1, max: 1, maximum: 1, como: 1, mas: 1, more: 1, than: 1,
+    usa: 1, usar: 1, use: 1, pon: 1, poner: 1, leave: 1, keep: 1,
+    limite: 1, limit: 1, hasta: 1, until: 1, con: 1, with: 1,
+};
+const PANEL_STOCK_NEG = {
+    ninguno: 1, ninguna: 1, ningun: 1, nada: 1, cero: 1, zero: 1, none: 1, sin: 1, not: 1,
+};
+const PANEL_STOCK_UNIT = {
+    panel: 1, paneles: 1, panels: 1, placa: 1, placas: 1, pieza: 1, piezas: 1,
+    pieces: 1, ud: 1, uds: 1, unidad: 1, unidades: 1, unit: 1, units: 1,
+    modulo: 1, modulos: 1, module: 1, modules: 1,
+};
+
+function panelStockLooksLikeLimit(n) {
+    if (!n) return false;
+    if (/\b(opcion|opciones|options?|alternativa|cancela|cancel|seleccion|select|abre|open|muestra|show)\b/.test(n)) {
+        return false;
+    }
+    return /\b(solo|solamente|unicamente|only|just|tengo|tenemos|quedan|queda|quedame|dejame|deja|hay|dispongo|disponemos|maximo|maximum|ninguno|ninguna|nada|cero|zero|none|paneles|panels|piezas|pieces|uds|unidades|limite|limit|hasta|usa|usar|pon|poner|keep|leave|with|con)\b/.test(n)
+        || /^(?:\d+|cero|zero|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|veinte|thirty|three|two|one|four|five|six|seven|eight|nine|ten)(?:\s+\w+){0,6}$/.test(n);
+}
+
+/**
+ * Cantidad tras seleccionar por tamaño:
+ * «solo 3», «solo tengo 3», «pues solo tengo 3», «solamente tres», «me quedan 2»,
+ * «máximo 3», «nada», «3 paneles», «three», etc.
+ */
+function panelStockQtyOf(text, lang) {
+    const n = maStlWallAiNormalize(String(text || ''));
+    if (!n) return null;
+    if (/\b(opcion|opciones|options?|alternativa|cancela|cancel)\b/.test(n)) return null;
+    const rawToks = n.split(' ').filter(Boolean);
+    const toks = rawToks.filter(function (t) { return !PANEL_STOCK_FILLER[t]; });
+    if (!toks.length) return null;
+
+    let hasMarker = false;
+    let hasNeg = false;
+    let hasUnit = false;
+    toks.forEach(function (t) {
+        if (PANEL_STOCK_MARKERS[t]) hasMarker = true;
+        if (PANEL_STOCK_NEG[t]) hasNeg = true;
+        if (PANEL_STOCK_UNIT[t]) hasUnit = true;
+    });
+    /* «no tengo» / «no hay» / «sin paneles» → 0 */
+    if (hasNeg && (hasMarker || hasUnit || toks.length <= 4)) return 0;
+    if (/\b(no\s+tengo|no\s+hay|sin\s+paneles|without\s+panels|dont\s+have|do\s+not\s+have)\b/.test(n)) return 0;
+
+    const nums = [];
+    for (let i = 0; i < toks.length; i++) {
+        if (!/^\d+$/.test(toks[i])) continue;
+        const v = Number(toks[i]);
+        if (!Number.isFinite(v) || v < 0 || v > 5000) continue;
+        const prev = toks[i - 1] || '';
+        const next = toks[i + 1] || '';
+        /* «0 90» (medida) o «x 2 70»: no es cantidad. */
+        if (prev === '0' || next === 'x' || next === 'por' || prev === 'x' || prev === 'por') continue;
+        if (/^(30|45|60|75|90|120|240|270)$/.test(toks[i]) && (prev === 'de' || prev === 'of' || next === 'x' || next === 'por')) continue;
+        nums.push({ i: i, v: Math.floor(v), next: next });
+    }
+    if (nums.length) {
+        /* Preferir la cifra junto a marcador/unidad; si no, la primera. */
+        let pick = nums[0];
+        for (let k = 0; k < nums.length; k++) {
+            const prev = toks[nums[k].i - 1] || '';
+            const next = nums[k].next || '';
+            if (PANEL_STOCK_MARKERS[prev] || PANEL_STOCK_UNIT[next] || PANEL_STOCK_UNIT[prev]) {
+                pick = nums[k];
+                break;
+            }
+        }
+        if (hasMarker || hasUnit || toks.length <= 8 || panelStockLooksLikeLimit(n)) return pick.v;
+    }
+
+    const cleaned = toks.filter(function (t) {
+        return !PANEL_STOCK_MARKERS[t] && !PANEL_STOCK_UNIT[t] && !PANEL_STOCK_NEG[t]
+            && !/^(de|del|of|the|los|las|el|la|un|una|a|en|me|te|se|nos|que|than|more|no|mas)$/.test(t);
+    }).join(' ');
+    const words = maStlWallAiParseNumberWords(cleaned);
+    if (words != null && Number.isInteger(words) && words >= 0 && words <= 5000) {
+        if (hasMarker || hasUnit || hasNeg || toks.length <= 8 || panelStockLooksLikeLimit(n)) return words;
+    }
+    return null;
+}
+
+function countPanelWidthInElements(elements, widthMm, wallKey) {
+    let n = 0;
+    const key = wallKey != null ? String(wallKey) : '';
+    (elements || []).forEach(function (el) {
+        if (!el) return;
+        const type = String(el.ElementType != null ? el.ElementType : el.elementType || '').toLowerCase();
+        const code = String(el.ElementCode != null ? el.ElementCode : el.elementCode || '');
+        if (type === 'union' || type === 'remate' || /^e\d/i.test(code) || code.toUpperCase() === 'REMATE_WOOD') return;
+        const wKey = String(el.IdWall != null ? el.IdWall : el.idWall || '');
+        if (key && wKey && wKey !== key) return;
+        const pw = Number(el.PieceWidthMm != null ? el.PieceWidthMm : el.pieceWidthMm);
+        const codeW = maStlWallAiPanelWidthMm(code);
+        const ww = Number.isFinite(pw) && pw > 0 ? pw : codeW;
+        if (ww != null && Math.abs(ww - widthMm) <= 1) n++;
+    });
+    return n;
+}
+
+/** Panel regulable (0,75): caro; al sustituir no se usa — solo 0,60 / 0,45 / 0,30. */
+const PANEL_REGULABLE_MM = 750;
+
+/** Aplica «solo N» al diseño (presupuesto compartido entre muros) sin pedir opciones. */
+function panelStockApplyLimit(s, T, maxCount) {
+    const st = s.panelStock;
+    if (!st || !st.articles || !st.articles.length) return { reply: T.panelStockNoPending, lang: T.lang };
+    const B = bridgeOf(s);
+    if (!B || !B.isReady() || typeof B.formworkForWall !== 'function') {
+        return { reply: T.panelStockFail, lang: T.lang };
+    }
+    const wLab = panelOptFmtWidth(st.widthMm, T.lang);
+    const hLab = panelOptFmtWidth(st.heightMm, T.lang);
+    if (MA_STL_WALL_AI_PANEL_WIDTHS_MM.indexOf(st.widthMm) < 0) {
+        return { reply: fmt(T.panelStockWidthFail, wLab), lang: T.lang };
+    }
+    if (maxCount >= st.count) {
+        s.panelStock = null;
+        return { reply: fmt(T.panelStockNoChange, st.count, wLab, hLab), lang: T.lang };
+    }
+    const byWall = [];
+    const seen = {};
+    st.articles.forEach(function (a) {
+        const k = String(a.wallKey);
+        if (!seen[k]) {
+            seen[k] = { wallKey: k, wall: a.wall, count: 0 };
+            byWall.push(seen[k]);
+        }
+        seen[k].count++;
+    });
+    let remaining = Math.max(0, Math.floor(Number(maxCount)));
+    const widthMm = st.widthMm;
+    /* Sustitución: limitar el ancho pedido y excluir el regulable 0,75. */
+    const stockItems = function (item) {
+        const list = [item];
+        if (widthMm !== PANEL_REGULABLE_MM) {
+            list.push({ mm: PANEL_REGULABLE_MM, max: null, exclude: true });
+        }
+        return list;
+    };
+    return byWall.reduce(function (p, wall) {
+        return p.then(function (acc) {
+            const fw = B.formworkForWall(wall.wallKey);
+            if (!fw || typeof fw.previewWall !== 'function' || typeof fw.applyWall !== 'function') {
+                acc.errors++;
+                return acc;
+            }
+            const item = remaining <= 0
+                ? { mm: widthMm, max: null, exclude: true }
+                : { mm: widthMm, max: remaining, exclude: false };
+            const current = maStlWallAiNormalizeStock(typeof fw.wallAttr === 'function' ? fw.wallAttr('_PanelStock') : null);
+            const next = maStlWallAiMergeStock(current, stockItems(item));
+            return Promise.resolve(fw.previewWall({ attrs: { _PanelStock: next } })).then(function (after) {
+                if (!after || !after.ok) {
+                    acc.errors++;
+                    return acc;
+                }
+                return Promise.resolve(fw.applyWall(after.idWall, after.elements, { _PanelStock: next })).then(function () {
+                    const used = countPanelWidthInElements(after.elements, widthMm, after.idWall || wall.wallKey);
+                    if (remaining > 0) remaining = Math.max(0, remaining - used);
+                    acc.applied++;
+                    return acc;
+                });
+            }, function () {
+                acc.errors++;
+                return acc;
+            });
+        });
+    }, Promise.resolve({ applied: 0, errors: 0 })).then(function (acc) {
+        s.panelStock = null;
+        s.articleOptions = null;
+        if (typeof B.clearArticleSelection === 'function') {
+            try { B.clearArticleSelection(); } catch (_e) { /* */ }
+        }
+        if (!acc.applied) return { reply: T.panelStockFail, lang: T.lang };
+        const reply = fmt(T.panelStockApplied, Math.floor(Number(maxCount)), wLab, hLab, acc.applied);
+        return { reply: reply, speech: reply, lang: T.lang, ok: true };
+    });
+}
+
+function answerPanelStock(s, text, T) {
+    if (!s.panelStock) return null;
+    const qty = panelStockQtyOf(text, T.lang);
+    if (qty == null) return { reply: T.panelStockAskQty, lang: T.lang };
+    return panelStockApplyLimit(s, T, qty);
+}
 
 /** Ancho formateado en m sin unidad (0,90 / 0.90), como el cambio de paneles del muro. */
 function panelOptFmtWidth(mm, lang) {
@@ -2768,17 +3287,21 @@ function panelOptBuildChoices(articles, T) {
         seen[key] = true;
         out.push({ kind: kind, useMm: useMm.slice() });
     };
+    /* Sin regulable 0,75 (caro): para 0,90 → 0,60+0,30 · 0,45+0,45 · 0,30+0,30+0,30. */
+    const noReg = { excludeMm: [PANEL_REGULABLE_MM] };
     if (sameW && width0 >= 450) {
-        maStlWallAiSwapCombos(width0, {}).slice(0, 8).forEach(function (c) { add('each', c); });
+        maStlWallAiSwapCombos(width0, noReg).slice(0, 8).forEach(function (c) { add('each', c); });
     }
     if (contiguous && sameW) {
         const spanMm = Math.round(Number(sorted[sorted.length - 1].alongMm) + Number(sorted[sorted.length - 1].widthMm) - Number(sorted[0].alongMm));
         const heightMm = (panelOptPairsOf(sorted[0])[0] || {}).pieceHeightMm || 2700;
         const current = sorted.map(function () { return width0; });
-        maStlWallAiPartitionCombos(spanMm, { maxPieces: 6, minPieces: 2, excludeExact: [current] })
-            .slice(0, 10).forEach(function (c) { add('spanV', c); });
-        maStlWallAiPartitionCombos(heightMm, { maxPieces: 5, minPieces: 2 })
-            .slice(0, 8).forEach(function (c) { add('spanT', c); });
+        maStlWallAiPartitionCombos(spanMm, {
+            maxPieces: 6, minPieces: 2, excludeExact: [current], excludeMm: [PANEL_REGULABLE_MM],
+        }).slice(0, 10).forEach(function (c) { add('spanV', c); });
+        maStlWallAiPartitionCombos(heightMm, {
+            maxPieces: 5, minPieces: 2, excludeMm: [PANEL_REGULABLE_MM],
+        }).slice(0, 8).forEach(function (c) { add('spanT', c); });
     }
     return out.slice(0, 16);
 }
@@ -2929,6 +3452,7 @@ registerDesignAiCommand({
     run: function (p, s, T) {
         const B = bridgeOf(s);
         if (!B || !B.isReady()) return { reply: T.notReady };
+        s.panelStock = null;
         const ids = panelOptResolveIds(p);
         if (!ids.length) return { reply: T.panelOptAsk, lang: T.lang };
         if (typeof B.findArticle !== 'function') return { reply: T.panelOptFail, lang: T.lang };
@@ -3531,7 +4055,28 @@ function answersAsk(ans, need) {
 
 /** Sesión nueva (al abrir/cerrar el panel): último muro de la IA, pregunta pendiente, confirmación pendiente. */
 export function maStlDesignAiNewSession(bridge) {
-    return { bridge: bridge || null, lastWallId: null, ask: null, pending: null, articleOptions: null, lang: null, proposals: [], learn: null };
+    return {
+        bridge: bridge || null, lastWallId: null, ask: null, pending: null,
+        articleOptions: null, panelStock: null, focusWallId: null, focusWallKeys: null,
+        lang: null, proposals: [], learn: null,
+    };
+}
+
+/** Claves del muro enfocado («edítame el muro N»), o null si se ven todos. */
+function focusWallKeysOf(s) {
+    if (s && Array.isArray(s.focusWallKeys) && s.focusWallKeys.length) return s.focusWallKeys.slice();
+    try {
+        const B = bridgeOf(s);
+        const f = B && typeof B.focusedWall === 'function' ? B.focusedWall() : null;
+        if (f && Array.isArray(f.keys) && f.keys.length) {
+            if (s) {
+                s.focusWallId = f.wallId;
+                s.focusWallKeys = f.keys.slice();
+            }
+            return f.keys.slice();
+        }
+    } catch (_e) { /* */ }
+    return null;
 }
 
 function finishCmdRes(res, cmd, s, T, pre, lostFormwork) {
@@ -3922,6 +4467,7 @@ export function maStlDesignAiHandleMessage(session, text, history) {
         s.pending = null;
         s.ask = null;
         s.articleOptions = null;
+        s.panelStock = null;
         s.learn = null;
         return tag(startLearnReview(s, T));
     }
@@ -3949,10 +4495,25 @@ export function maStlDesignAiHandleMessage(session, text, history) {
             if (ans) return tag(ans);
         }
     }
+    /* Tras seleccionar por tamaño: «solo 3» / «pues solo tengo 3» / «máximo 3»… remoldea sin opciones. */
+    if (s.panelStock) {
+        const stockCmd = maStlDesignAiBestCommand(p);
+        const otherStock = stockCmd && stockCmd.score >= 0.85 && stockCmd.cmd
+            && stockCmd.cmd.id !== 'help' && stockCmd.cmd.id !== 'cancel'
+            && stockCmd.cmd.id !== 'panel.selectSize';
+        const qty = panelStockQtyOf(text, lang);
+        const limitLike = qty != null || panelStockLooksLikeLimit(String(p.norm || ''));
+        if (otherStock && !limitLike) {
+            s.panelStock = null;
+        } else if (limitLike) {
+            return tag(answerPanelStock(s, text, T));
+        }
+    }
     if (q(p, 'cancel') >= 0.8 && p.words.length <= 3) {
         s.ask = null;
         s.pending = null;
         s.articleOptions = null;
+        s.panelStock = null;
         return tag({ reply: T.cancelled });
     }
     const best = maStlDesignAiBestCommand(p);

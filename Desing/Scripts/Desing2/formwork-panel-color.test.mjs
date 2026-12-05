@@ -27,10 +27,10 @@ assertEqual('cero del maestro no pinta', formworkArticleColorHex('0', 'Panel', t
 assertEqual('grapa con color no pinta', formworkArticleColorHex('#00FF00', 'Union', true), null);
 assertEqual('modo colores apagado', formworkArticleColorHex('#0000FF', 'Panel', false), null);
 assertEqual('modo colores usa el negro del maestro', formworkArticleColorHex('#000000', 'Panel', true, 'Vertical'), 0x000000);
-assertEqual('modo colores no pinta el suplemento', formworkArticleColorHex('#000000', 'Panel', true, 'Tumbado'), null);
+assertEqual('modo colores pinta el panel tumbado con su color', formworkArticleColorHex('#00AAFF', 'Panel', true, 'Tumbado'), 0x00aaff);
 assertEqual('modo colores sin orientación sigue pintando', formworkArticleColorHex('#000000', 'Panel', true), 0x000000);
 assertEqual('modo colores pinta panel vertical', formworkColorModePaints('Panel', 'Vertical'), true);
-assertEqual('modo colores no toca el suplemento', formworkColorModePaints('Panel', 'Tumbado'), false);
+assertEqual('modo colores pinta el panel tumbado', formworkColorModePaints('Panel', 'Tumbado'), true);
 assertEqual('modo colores no toca la grapa', formworkColorModePaints('Union', 'Vertical'), false);
 assertEqual('puntal exterior conserva su color', formworkKeepsFactoryRole('prop'), true);
 assertEqual('tubo interior del puntal conserva su color', formworkKeepsFactoryRole('prop-inner'), true);

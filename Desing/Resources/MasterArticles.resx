@@ -448,11 +448,32 @@
   <data name="StlPreview_AssemblyPlanWorking" xml:space="preserve">
     <value>Generando plano de montaje…</value>
   </data>
+  <data name="StlPreview_AssemblySheetAttachDelete" xml:space="preserve">
+    <value>Borrar el documento (de todos los diseños)</value>
+  </data>
+  <data name="StlPreview_AssemblySheetAttachDeleteConfirm" xml:space="preserve">
+    <value>¿Borrar «{0}»? Desaparece de todos los diseños.</value>
+  </data>
+  <data name="StlPreview_AssemblySheetAttachDetail" xml:space="preserve">
+    <value>Adjuntar PDF</value>
+  </data>
+  <data name="StlPreview_AssemblySheetAttachLegend" xml:space="preserve">
+    <value>Adjuntar Word</value>
+  </data>
+  <data name="StlPreview_AssemblySheetAttachLoading" xml:space="preserve">
+    <value>Cargando…</value>
+  </data>
+  <data name="StlPreview_AssemblySheetAttachUploading" xml:space="preserve">
+    <value>Subiendo documento…</value>
+  </data>
   <data name="StlPreview_AssemblySheetBuilding" xml:space="preserve">
     <value>Preparando vistas…</value>
   </data>
   <data name="StlPreview_AssemblySheetClose" xml:space="preserve">
     <value>Cerrar</value>
+  </data>
+  <data name="StlPreview_AssemblySheetCountsSoon" xml:space="preserve">
+    <value>Recuentos: próximamente</value>
   </data>
   <data name="StlPreview_AssemblySheetDate" xml:space="preserve">
     <value>Fecha</value>
@@ -462,6 +483,9 @@
   </data>
   <data name="StlPreview_AssemblySheetDesign" xml:space="preserve">
     <value>Diseño</value>
+  </data>
+  <data name="StlPreview_AssemblySheetDetailsEmpty" xml:space="preserve">
+    <value>No hay detalles: adjunta un PDF</value>
   </data>
   <data name="StlPreview_AssemblySheetDrag" xml:space="preserve">
     <value>Arrástrala a la hoja</value>
@@ -486,6 +510,9 @@
   </data>
   <data name="StlPreview_AssemblySheetLegend" xml:space="preserve">
     <value>Leyenda de paneles</value>
+  </data>
+  <data name="StlPreview_AssemblySheetLegendsEmpty" xml:space="preserve">
+    <value>No hay leyendas: adjunta un Word (.docx)</value>
   </data>
   <data name="StlPreview_AssemblySheetNav" xml:space="preserve">
     <value>Rueda: zoom · Arrastrar el papel o botón central: mover</value>
@@ -561,6 +588,18 @@
   </data>
   <data name="StlPreview_AssemblySheetStyleNormal" xml:space="preserve">
     <value>Normal</value>
+  </data>
+  <data name="StlPreview_AssemblySheetTabCounts" xml:space="preserve">
+    <value>Recuentos</value>
+  </data>
+  <data name="StlPreview_AssemblySheetTabDetails" xml:space="preserve">
+    <value>Detalles</value>
+  </data>
+  <data name="StlPreview_AssemblySheetTabLegends" xml:space="preserve">
+    <value>Leyendas</value>
+  </data>
+  <data name="StlPreview_AssemblySheetTabViews" xml:space="preserve">
+    <value>Vistas</value>
   </data>
   <data name="StlPreview_AssemblySheetTitle" xml:space="preserve">
     <value>Generar PDF</value>

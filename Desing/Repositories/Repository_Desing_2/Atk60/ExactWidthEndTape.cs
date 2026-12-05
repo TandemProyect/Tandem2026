@@ -2174,6 +2174,7 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 Orientation = "Vertical",
                 ImportPath = string.Empty,
                 Color = "wood-remate",
+                IsEndTape = true,
                 X = originX,
                 Y = anchor.Y,
                 Z = originZ,

@@ -303,6 +303,7 @@
     <Compile Include="Controllers\DesignToolsController.cs" />
     <Compile Include="Controllers\Desing_2Controller.cs" />
     <Compile Include="Controllers\Desing_2Controller.AiCommands.cs" />
+    <Compile Include="Controllers\Desing_2Controller.AssemblyAttachments.cs" />
     <Compile Include="Controllers\Desing_2Controller.AssemblyPlans.cs" />
     <Compile Include="Controllers\Desing_2Controller.AiUnknownPhrases.cs" />
     <Compile Include="Controllers\TandemXrApiController.cs" />
@@ -516,6 +517,7 @@
     <Compile Include="Repositories\RepositoryDesing2\DesignWallRepository.cs" />
     <Compile Include="Repositories\RepositoryDesing2\DesignWorkerRepository.cs" />
     <Compile Include="Repositories\RepositoryDesing2\DesignWallArticleRepository.cs" />
+    <Compile Include="Repositories\RepositoryDesing2\AssemblyAttachmentRepository.cs" />
     <Compile Include="Repositories\RepositoryDesing2\DesignAssemblyPlanRepository.cs" />
     <Compile Include="Repositories\RepositoryDesing2\DesignAssemblyViewRepository.cs" />
     <Compile Include="Repositories\RepositoryDesing2\DesignWallFaceBuilder.cs" />
@@ -3595,6 +3597,14 @@
     <Content Include="Scripts\Desing2\desing2-assembly-plan.js" />
     <Content Include="Scripts\Desing2\desing2-assembly-view-frame.js" />
     <Content Include="Scripts\Desing2\desing2-assembly-view-dims.js" />
+    <Content Include="Scripts\Desing2\desing2-assembly-attachments.js" />
+    <Content Include="Scripts\vendor\assembly-sheet\html2canvas.min.js" />
+    <Content Include="Scripts\vendor\assembly-sheet\LICENSE-html2canvas.txt" />
+    <Content Include="Scripts\vendor\assembly-sheet\LICENSE-mammoth.txt" />
+    <Content Include="Scripts\vendor\assembly-sheet\LICENSE-pdfjs.txt" />
+    <Content Include="Scripts\vendor\assembly-sheet\mammoth.browser.min.js" />
+    <Content Include="Scripts\vendor\assembly-sheet\pdf.min.js" />
+    <Content Include="Scripts\vendor\assembly-sheet\pdf.worker.min.js" />
     <Content Include="Scripts\Desing2\desing2-assembly-view-pdf.js" />
     <Content Include="Scripts\Desing2\desing2-assembly-sheet.js" />
     <Content Include="Scripts\Desing2\desing2-assembly-sheet-editor.js" />
@@ -3627,6 +3637,10 @@
     <Content Include="Scripts\MasterArticles\master-article-aps-dwg-viewer-boot.js" />
     <Content Include="Scripts\MasterArticles\vendor\three-dxf-loader.js" />
     <Content Include="Views\MasterArticles\Edit.cshtml" />
+    <Content Include="Views\MasterArticles\_MasterArticleCountStlPanelBoot.cshtml" />
+    <Content Include="Views\MasterArticles\_MasterArticleCountStlPanelStyles.cshtml" />
+    <Content Include="Views\MasterArticles\_MasterArticleEditCountStlPanel.cshtml" />
+    <Content Include="Views\Shared\_LayoutClientOfferPopup.cshtml" />
     <Content Include="Views\MasterArticles\Index.cshtml" />
     <Content Include="Views\Desing_2\Viewer.cshtml" />
     <Content Include="Views\Desing_2\_Desing2ModeToolBar.cshtml" />

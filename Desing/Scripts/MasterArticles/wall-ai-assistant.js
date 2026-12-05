@@ -87,6 +87,7 @@ export const MA_STL_WALL_AI_TEXT = {
     stockConfirm: '¿Aplico el cambio? Solo se vuelve a encofrar este muro; el resto del encofrado no se toca.',
     stockApply: 'Sí, aplicar',
     stockApplying: 'Aplicando…',
+    working: 'Un momento…',
     stockApplied: 'Hecho: he vuelto a encofrar solo este muro ({0} piezas). La regla queda en el muro mientras trabajas en este diseño (todavía no se guarda en la base de datos).',
     stockUndo: 'Deshacer',
     stockUndone: 'Deshecho: el muro vuelve a como estaba.',
@@ -274,6 +275,7 @@ export const MA_STL_WALL_AI_TEXT_EN = {
     stockConfirm: 'Shall I apply it? Only this wall is formed again; the rest of the formwork is not touched.',
     stockApply: 'Yes, apply',
     stockApplying: 'Applying…',
+    working: 'One moment…',
     stockApplied: 'Done: I formed this wall again ({0} pieces). The rule stays on the wall while you work on this design (it is not saved in the database yet).',
     stockUndo: 'Undo',
     stockUndone: 'Undone: the wall is back as it was.',
@@ -2095,14 +2097,16 @@ export function maStlWallAiSwapCombos(widthMm, opts) {
  * Particiones de un vano (suma exacta): anchos de catálogo ≤ total.
  * Para remocular varios paneles juntos o apilar tumbados (alturas).
  * @param {number} totalMm
- * @param {{ maxPieces?: number, minPieces?: number, excludeExact?: number[][] }} [opts]
+ * @param {{ maxPieces?: number, minPieces?: number, excludeExact?: number[][], excludeMm?: number[] }} [opts]
  */
 export function maStlWallAiPartitionCombos(totalMm, opts) {
     opts = opts || {};
     const total = Math.round(Number(totalMm) || 0);
     if (total < 300) return [];
-    const widths = MA_STL_WALL_AI_PANEL_WIDTHS_MM.filter(function (w) { return w <= total; })
-        .sort(function (a, b) { return b - a; });
+    const ex = opts.excludeMm || [];
+    const widths = MA_STL_WALL_AI_PANEL_WIDTHS_MM.filter(function (w) {
+        return w <= total && ex.indexOf(w) < 0;
+    }).sort(function (a, b) { return b - a; });
     const maxPieces = opts.maxPieces || 6;
     const minPieces = opts.minPieces != null ? opts.minPieces : 1;
     const out = [];
@@ -3287,7 +3291,11 @@ function ensureVoiceStyle() {
         + '.ma-stl-wall-ai__listening--anim .ma-stl-wall-ai__bar:nth-child(2n){animation-delay:.15s}'
         + '.ma-stl-wall-ai__listening--anim .ma-stl-wall-ai__bar:nth-child(3n){animation-delay:.3s}'
         + '.ma-stl-wall-ai__listening--anim .ma-stl-wall-ai__bar:nth-child(4n){animation-delay:.45s}'
-        + '.ma-stl-wall-ai__listening-dot{animation:maStlWallAiPulse 1.2s ease-out infinite}';
+        + '.ma-stl-wall-ai__listening-dot{animation:maStlWallAiPulse 1.2s ease-out infinite}'
+        + '@keyframes maStlWallAiSpin{to{transform:rotate(360deg)}}'
+        + '.ma-stl-wall-ai__pending-row{display:inline-flex;align-items:center;gap:8px}'
+        + '.ma-stl-wall-ai__spinner{display:inline-block;width:14px;height:14px;border:2px solid #cbd5e1;'
+        + 'border-top-color:#2563eb;border-radius:50%;animation:maStlWallAiSpin .7s linear infinite;flex:0 0 auto}';
     document.head.appendChild(st);
 }
 
@@ -4325,7 +4333,19 @@ export function mountWallAiChat(container, options) {
         who.style.opacity = '0.75';
         who.style.marginBottom = '2px';
         const body = document.createElement('div');
-        body.textContent = text;
+        if (extra && extra.pending) {
+            body.className = 'ma-stl-wall-ai__pending-row';
+            const spin = document.createElement('span');
+            spin.className = 'ma-stl-wall-ai__spinner';
+            spin.setAttribute('aria-hidden', 'true');
+            const label = document.createElement('span');
+            label.textContent = text;
+            body.appendChild(spin);
+            body.appendChild(label);
+            b.setAttribute('aria-busy', 'true');
+        } else {
+            body.textContent = text;
+        }
         b.appendChild(who);
         b.appendChild(body);
         if (hasTable) b.appendChild(renderTable(extra.table));
@@ -4340,7 +4360,11 @@ export function mountWallAiChat(container, options) {
     /** Añade una respuesta del asistente ({ reply, table?, buttons? }) al historial y al log. */
     function pushAssistant(res) {
         const text = res && res.reply != null ? String(res.reply) : '';
-        const entry = { role: 'assistant', text: text, table: res && res.table, buttons: res && res.buttons, confirm: res && res.confirm, apply: res && res.apply, cancel: res && res.cancel, swap: res && res.swap, lang: res && res.lang };
+        const entry = {
+            role: 'assistant', text: text, table: res && res.table, buttons: res && res.buttons,
+            confirm: res && res.confirm, apply: res && res.apply, cancel: res && res.cancel,
+            swap: res && res.swap, lang: res && res.lang, pending: !!(res && res.pending),
+        };
         if (!entry.text && !entry.table) return;
         history.push(entry);
         bubble('assistant', entry.text, entry);
@@ -4392,6 +4416,9 @@ export function mountWallAiChat(container, options) {
         input.value = '';
         autoGrow();
         setBusy(true);
+        /* Aviso inmediato: si el cálculo tarda, el usuario ve que sigue trabajando. */
+        const workingText = T.working || (T.lang === 'en' ? 'One moment…' : 'Un momento…');
+        pushAssistant({ reply: workingText, pending: true, speak: false });
         const sourceLanguage = fromVoice === true && voiceVT
             ? (String(voiceVT.lang || '').toLowerCase().indexOf('en') === 0 ? 'en' : 'es')
             : (String(T.lang || 'es').toLowerCase().indexOf('en') === 0 ? 'en' : 'es');
@@ -4404,7 +4431,10 @@ export function mountWallAiChat(container, options) {
             Promise.resolve()
                 .then(function () { return handler(ctx, text, history.slice()); })
                 .then(function (res) {
-                    if (res) pushAssistant(res);
+                    if (res) {
+                        if (res.pendingText) pushAssistant({ reply: res.pendingText, pending: true, speak: false });
+                        pushAssistant(res);
+                    }
                     const acts = res && Array.isArray(res.actions) ? res.actions : [];
                     if (acts.length && options.onActions) options.onActions(acts, ctx);
                 })

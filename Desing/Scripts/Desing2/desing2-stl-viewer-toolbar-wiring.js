@@ -2081,6 +2081,18 @@
                 }
                 console.warn('ATK60 fallback: usando ejes 3D de escena por wallModelSource vacío.');
             }
+            /* IA «edítame el muro N»: encofrar solo ese muro. */
+            if (typeof window.maStlDesing2AiFilterFormworkWalls === 'function'
+                && typeof window.maStlDesing2AiFocusedWallKeys === 'function'
+                && window.maStlDesing2AiFocusedWallKeys()) {
+                const focused = window.maStlDesing2AiFilterFormworkWalls(walls);
+                if (!focused || !focused.length) {
+                    window.alert('ATK60: el muro enfocado no está entre los muros 3D a encofrar.');
+                    settleFormworkEarly('El muro enfocado no tiene sólido 3D para encofrar.');
+                    return;
+                }
+                walls = focused;
+            }
 
             if (formPhase > 0) {
                 const picked = phaseWallIds(formPhase);

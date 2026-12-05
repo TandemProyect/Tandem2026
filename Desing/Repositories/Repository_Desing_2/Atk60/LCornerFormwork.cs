@@ -2505,8 +2505,12 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                     var cornerB = ReferenceEquals(owner, a) ? cornerOther : cornerOwner;
                     // Por encima del muro más bajo no hay panel que unir: la grapa no sube con la esquina.
                     var clampTopMm = Math.Min(a.HeightMm, b.HeightMm);
-                    PlaceEndClamps(outElements, a, endsA[ia], b.ThicknessMm, intoBx, intoBz, clampTopMm);
-                    PlaceEndClamps(outElements, b, endsB[ib], a.ThicknessMm, intoAx, intoAz, clampTopMm);
+                    var regulatedAb = UniversalRegulatedRun(
+                        CornerTypeAtVertex(a, endsA[ia], b, endsB[ib]), a, b);
+                    PlaceEndClamps(outElements, a, endsA[ia], b.ThicknessMm, intoBx, intoBz, clampTopMm,
+                        ReferenceEquals(regulatedAb, a));
+                    PlaceEndClamps(outElements, b, endsB[ib], a.ThicknessMm, intoAx, intoAz, clampTopMm,
+                        ReferenceEquals(regulatedAb, b));
                     PlaceStiffenerIfStacked(outElements, cornerOwner, ownerAtEnd, cornerOther, otherAtEnd);
                 }
             }
@@ -2976,11 +2980,16 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             double otherX,
             double otherZ,
             double selfThicknessMm,
-            double otherThicknessMm)
+            double otherThicknessMm,
+            bool regulatedUniversal = false)
         {
             int moduleMm;
             int remateMm;
             ExteriorCoverMm(otherThicknessMm, out moduleMm, out remateMm);
+            if (regulatedUniversal)
+            {
+                moduleMm = Atk60AdjustableCornerHardware.RegulatedCoverModuleMm(moduleMm);
+            }
             var cross = (intoX * otherZ) - (intoZ * otherX);
             if (Math.Abs(cross) < 1e-9)
             {
@@ -3087,6 +3096,9 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 int coverMm;
                 int coverRemateMm;
                 ExteriorCoverMm(otherThicknessMm, out coverMm, out coverRemateMm);
+                var regulatedCoverMm = Atk60AdjustableCornerHardware.RegulatedCoverModuleMm(coverMm);
+                coverRemateMm += regulatedCoverMm - coverMm;
+                coverMm = regulatedCoverMm;
                 fillerMm = Atk60AdjustableCornerHardware.FillerBeforeRegulatedMm(coverMm);
                 moduleMm = Atk60AdjustableCornerHardware.RegulatedPanelMm;
                 // Con relleno el recto acaba en el módulo de siempre: dentro lleva su remate.
@@ -3504,7 +3516,7 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
         /// Gancho 1920811 y placa 10443020 en la cara exterior del run
         /// regulado (roja si Universal_X). Fuera del hormigón, 120 mm al marco.
         /// Agujero del 0,75 según esquina + espesor (0,30 → 2º, 0,25 → 3º,
-        /// 0,20 → 4º). Gancho sigue a la placa. Rotación no se toca.
+        /// 0,20 → 4º). El vástago del gancho pasa por el agujero de la placa. Rotación no se toca.
         /// </summary>
         private static void PlaceCornerUnionHookAndPlate(
             List<Atk60ElementPaintItem> outElements,
@@ -3547,6 +3559,7 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             int coverMm;
             int coverRemateMm;
             ExteriorCoverMm(regulatedOther.ThicknessMm, out coverMm, out coverRemateMm);
+            coverMm = Atk60AdjustableCornerHardware.RegulatedCoverModuleMm(coverMm);
             var regulatedSpanMm = Atk60AdjustableCornerHardware.FillerBeforeRegulatedMm(coverMm)
                 + Atk60AdjustableCornerHardware.RegulatedPanelMm;
             var tipSign = regulatedAtEnd ? 1d : -1d;
@@ -3556,15 +3569,18 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             var tipToCrossingMm = tipSign * (tipAlong - crossingAlong);
             var holeFromTipMm = Atk60AdjustableCornerHardware.HoleFromTipMm(tipToCrossingMm);
             var plateDelta = tipSign * (tipToCrossingMm - holeFromTipMm);
-            var hookDelta = plateDelta + (tipSign * Atk60AdjustableCornerHardware.HookFromHoleTowardTipMm);
 
-            double hookX;
-            double hookZ;
+            double holeX;
+            double holeZ;
             Atk60AdjustableCornerHardware.WorldMm(
                 cornerX, cornerZ, faceOutX, faceOutZ, regulated.Ux, regulated.Uz,
                 Atk60AdjustableCornerHardware.HookFaceMm,
-                hookDelta,
-                out hookX, out hookZ);
+                plateDelta,
+                out holeX, out holeZ);
+            double hookX;
+            double hookZ;
+            Atk60AdjustableCornerHardware.HookOriginOnShankMm(
+                holeX, holeZ, faceOutX, faceOutZ, out hookX, out hookZ);
             double plateX;
             double plateZ;
             Atk60AdjustableCornerHardware.WorldMm(
@@ -3921,6 +3937,26 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             return AttrExtraAsString(attrs, "_Tape_0");
         }
 
+        /// <summary>
+        /// Para el recorte del recto: si en esta esquina Universal este muro es el regulado.
+        /// Misma regla que PlaceCorner (tipo por extremo y eje X/Y).
+        /// </summary>
+        internal static bool IsRegulatedAtCorner(
+            Desing2FormworkWallDto selfWall,
+            bool selfAtEnd,
+            double selfUx,
+            double selfUz,
+            Desing2FormworkWallDto otherWall,
+            bool otherAtEnd,
+            double otherUx,
+            double otherUz)
+        {
+            var self = new Run { Wall = selfWall, Ux = selfUx, Uz = selfUz };
+            var other = new Run { Wall = otherWall, Ux = otherUx, Uz = otherUz };
+            var cornerType = CornerTypeAtVertex(self, selfAtEnd, other, otherAtEnd);
+            return ReferenceEquals(UniversalRegulatedRun(cornerType, self, other), self);
+        }
+
         private static Run UniversalRegulatedRun(string cornerType, Run owner, Run other)
         {
             if (!IsUniversalCornerType(cornerType))
@@ -4275,11 +4311,17 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             double otherThicknessMm,
             double intoOtherX,
             double intoOtherZ,
-            double maxHeightMm = 0d)
+            double maxHeightMm = 0d,
+            bool regulatedUniversal = false)
         {
             int moduleMm;
             int remateMm;
             ExteriorCoverMm(otherThicknessMm, out moduleMm, out remateMm);
+            if (regulatedUniversal)
+            {
+                var regulatedModuleMm = Atk60AdjustableCornerHardware.RegulatedCoverModuleMm(moduleMm);
+                remateMm += regulatedModuleMm - moduleMm;
+            }
             var inside = ((run.NormalX * intoOtherX) + (run.NormalZ * intoOtherZ)) > 0d;
             var exteriorPrimary = !inside;
             var woodInside = remateMm > 10;

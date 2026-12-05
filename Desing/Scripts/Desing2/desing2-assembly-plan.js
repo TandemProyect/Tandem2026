@@ -11,7 +11,7 @@ import { STLLoader } from '@masterarticles/STLLoader';
 import { assemblyFaceMatrix } from './desing2-assembly-view-frame.js?v=20261125a';
 import { assemblyDimChains, buildAssemblyDims } from './desing2-assembly-view-dims.js?v=20261126a';
 import { pieceKey, designSignature } from './desing2-assembly-sheet.js?v=20261202c';
-import { openSheetEditor } from './desing2-assembly-sheet-editor.js?v=20261202m';
+import { openSheetEditor } from './desing2-assembly-sheet-editor.js?v=20261202o';
 import { listCaptures, addCapture, deleteCapture, nextCaptureName, imageSize, windowCropRect, captureLongFor, cropDataUrl, capturedMmPerPx } from './desing2-assembly-captures.js?v=20261202b';
 
 const FRAME_HEX = 0xefb608;
@@ -599,7 +599,7 @@ function applyAssemblyColors(holders, on) {
     for (let i = 0; i < (holders || []).length; i++) {
         const el = holders[i].userData.assemblyElement || {};
         const match = /^#?([0-9a-fA-F]{6})$/.exec(String(el.Color || '').trim());
-        const paintHex = on && el.IsPanel && !el.Lying && match ? parseInt(match[1], 16) : null;
+        const paintHex = on && el.IsPanel && match ? parseInt(match[1], 16) : null;
         holders[i].traverse(function (mesh) {
             if (!mesh || !mesh.isMesh || mesh.material === lineFillMaterial || mesh.userData.assemblyPart !== 'frame') return;
             const target = paintHex != null ? paintHex : mesh.userData.assemblyBaseHex;
@@ -1026,7 +1026,8 @@ function mount() {
         viewOpen = false;
         selectedFaceId = 0;
         setPdfView(null, '');
-        showFaces(false, null);
+        // Las leyendas F-n de las caras salen en la captura (sin cara resaltada).
+        showFaces(true, null);
         if (modalEl) {
             modalEl.hidden = true;
             modalEl.setAttribute('aria-hidden', 'true');
@@ -1387,6 +1388,17 @@ function mount() {
                 designId: lastDesignId,
                 signature: currentSig,
                 saveUrl: listText('data-sheet-save-url', ''),
+                attachments: listText('data-att-list-url', '') ? {
+                    listUrl: listText('data-att-list-url', ''),
+                    uploadUrl: listText('data-att-upload-url', ''),
+                    deleteUrl: listText('data-att-delete-url', ''),
+                    libs: {
+                        pdf: listText('data-lib-pdfjs', ''),
+                        pdfWorker: listText('data-lib-pdfjs-worker', ''),
+                        mammoth: listText('data-lib-mammoth', ''),
+                        html2canvas: listText('data-lib-html2canvas', ''),
+                    },
+                } : null,
                 context: listText('data-sheet-context', ''),
                 logoUrl: listText('data-sheet-logo', ''),
                 pdfLib: listText('data-pdf-lib', ''),
@@ -1411,6 +1423,19 @@ function mount() {
                     styleLines: listText('data-sheet-style-lines', 'Líneas'),
                     fit: listText('data-sheet-fit', 'Encuadrar'),
                     save: listText('data-sheet-save', 'Guardar'),
+                    tabViews: listText('data-tab-views', 'Vistas'),
+                    tabDetails: listText('data-tab-details', 'Detalles'),
+                    tabLegends: listText('data-tab-legends', 'Leyendas'),
+                    tabCounts: listText('data-tab-counts', 'Recuentos'),
+                    attachDetail: listText('data-att-detail', 'Adjuntar PDF'),
+                    attachLegend: listText('data-att-legend', 'Adjuntar Word'),
+                    attachLoading: listText('data-att-loading', 'Cargando…'),
+                    attachUploading: listText('data-att-uploading', 'Subiendo documento…'),
+                    detailsEmpty: listText('data-att-details-empty', 'No hay detalles: adjunta un PDF'),
+                    legendsEmpty: listText('data-att-legends-empty', 'No hay leyendas: adjunta un Word (.docx)'),
+                    countsSoon: listText('data-att-counts-soon', 'Recuentos: próximamente'),
+                    deleteAttachment: listText('data-att-delete', 'Borrar el documento (de todos los diseños)'),
+                    deleteAttachmentConfirm: listText('data-att-delete-confirm', '¿Borrar «{0}»? Desaparece de todos los diseños.'),
                     saveHint: listText('data-sheet-save-hint', 'Guardar el plano y sus vistas en PDF (se ven en la oferta)'),
                     saveAskName: listText('data-sheet-save-ask', 'Nombre del plano de montaje'),
                     saveDefaultName: listText('data-sheet-save-default', 'Plano de montaje'),

@@ -23,8 +23,12 @@ namespace Desing.Repositories.RepositoryAtk60
             failed += Check("0,30 agujero a 100 de la punta", Atk60AdjustableCornerHardware.HoleFromTipMm(150d), 100d);
             failed += Check("borde: punta pegada al cruce → 1º", Atk60AdjustableCornerHardware.HoleNumber(20d), 1d);
             failed += Check("borde: 0,22 cae al agujero más cercano (3º)", Atk60AdjustableCornerHardware.HoleNumber(230d), 3d);
-            failed += Check("gancho cara 20 (100 hacia el muro)", Atk60AdjustableCornerHardware.HookFaceMm, 20d);
-            failed += Check("gancho X como estaba (80)", Atk60AdjustableCornerHardware.HookFromHoleTowardTipMm, 80d);
+            failed += Check("gancho cara 70", Atk60AdjustableCornerHardware.HookFaceMm, 70d);
+            double shankX;
+            double shankZ;
+            Atk60AdjustableCornerHardware.HookOriginOnShankMm(50d, 20d, 0d, 1d, out shankX, out shankZ);
+            failed += Check("cara +Z: vástago en el agujero (origen X 47,5)", shankX, 47.5d);
+            failed += Check("cara +Z: origen Z sin cambio", shankZ, 20d);
 
             // Dibujo de Juan 25/11: otro muro de más de 0,45 → relleno + 0,75 a 150 del cruce.
             failed += Check("otro 0,60 (módulo 900) → relleno 0,30", Atk60AdjustableCornerHardware.FillerBeforeRegulatedMm(900), 300d);
@@ -50,7 +54,7 @@ namespace Desing.Repositories.RepositoryAtk60
                 0d, 0d, ox, oz, 0d, 1d,
                 Atk60AdjustableCornerHardware.HookFaceMm, -30d,
                 out x, out z);
-            failed += Check("borde primaria al hueco X", x, -20d);
+            failed += Check("borde primaria al hueco X", x, -70d);
             failed += Check("borde primaria al hueco Z", z, -30d);
 
             failed += Check(

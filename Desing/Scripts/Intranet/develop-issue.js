@@ -75,4 +75,57 @@
             else if (r && r.message) window.alert(r.message);
         });
     });
+
+    /* Pestañas Todos / Abiertos / En proceso / Cerrados. La última elegida se guarda por usuario en cookie. */
+    var TAB_STATES = ['ALL', 'OPEN', 'IN_PROGRESS', 'CLOSED'];
+    var activeTab = 'ALL';
+
+    function tabCookieName() {
+        var user = $('meta[name="dt-user"]').attr('content') || 'anon';
+        return 'develop_issue_tab_' + encodeURIComponent(user);
+    }
+
+    function readTabCookie() {
+        var name = tabCookieName() + '=';
+        var parts = document.cookie.split(';');
+        for (var i = 0; i < parts.length; i++) {
+            var c = parts[i].replace(/^\s+/, '');
+            if (c.indexOf(name) === 0) return decodeURIComponent(c.substring(name.length));
+        }
+        return '';
+    }
+
+    function writeTabCookie(value) {
+        document.cookie = tabCookieName() + '=' + encodeURIComponent(value) +
+            '; path=/; max-age=' + (365 * 24 * 3600) + '; SameSite=Lax';
+    }
+
+    if ($.fn.dataTable) {
+        $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
+            if (settings.nTable.id !== 'ListDevelopIssues' || activeTab === 'ALL') return true;
+            var row = settings.aoData[dataIndex];
+            var state = row && row.nTr ? $(row.nTr).attr('data-issue-state') : '';
+            return state === activeTab;
+        });
+    }
+
+    function applyTab(tab, save) {
+        if (TAB_STATES.indexOf(tab) < 0) tab = 'ALL';
+        activeTab = tab;
+        $('.develop-issue-tabs [data-issue-tab]').each(function () {
+            $(this).toggleClass('active', $(this).attr('data-issue-tab') === tab);
+        });
+        if (save) writeTabCookie(tab);
+        if ($.fn.dataTable && $.fn.dataTable.isDataTable('#ListDevelopIssues')) {
+            $('#ListDevelopIssues').DataTable().draw();
+        }
+    }
+
+    $(document).on('click', '.develop-issue-tabs [data-issue-tab]', function () {
+        applyTab($(this).attr('data-issue-tab'), true);
+    });
+
+    $(function () {
+        if ($('.develop-issue-tabs').length) applyTab(readTabCookie() || 'ALL', false);
+    });
 }(window, window.jQuery));

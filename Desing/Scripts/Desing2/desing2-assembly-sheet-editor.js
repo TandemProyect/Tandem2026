@@ -7,6 +7,7 @@
 import { SHEET_SIZES, SHEET_SCALES, sheetLayout, itemPaperSize, placedInside, dropPosition, sheetScaleText, panelLegend, sheetPdfDefinition } from './desing2-assembly-sheet.js?v=20261202c';
 import { renderView, loadPdfMake, viewPdfDefinition } from './desing2-assembly-view-pdf.js?v=20261201b';
 import { capturePdfDefinition } from './desing2-assembly-captures.js?v=20261202b';
+import { listAttachments, uploadAttachment, deleteAttachment, renderPdfPages, renderDocx, attachmentItemId, attachmentItemTitle } from './desing2-assembly-attachments.js?v=20261202a';
 
 const STORE_PREFIX = 'desing2-assembly-sheet:';
 const CAPTION_MM = 7;
@@ -28,11 +29,19 @@ function addStyle() {
         '.d2-sheet__foot{display:flex;align-items:center;gap:.4rem;padding-top:.5rem;font-size:.8rem}' +
         '.d2-sheet__foot select{font-size:.8rem;padding:.1rem .3rem;border:1px solid #9aa5b1;border-radius:.25rem;background:#fff}' +
         '.d2-sheet__right{width:17rem;display:flex;flex-direction:column;min-height:0}' +
+        '.d2-sheet__tabs{display:flex;gap:2px;border-bottom:1px solid #1f2933;margin-bottom:-1px}' +
+        '.d2-sheet__tab{flex:1;border:1px solid #9aa5b1;border-bottom:none;border-radius:.35rem .35rem 0 0;background:#eef1f4;font-size:.72rem;padding:.25rem .1rem;cursor:pointer;color:#334155;white-space:nowrap}' +
+        '.d2-sheet__tab.is-on{background:#fff;border-color:#1f2933;font-weight:700;color:#0f172a}' +
+        '.d2-sheet__tabtools{display:flex;gap:.4rem;align-items:center;padding:.4rem .5rem;background:#fff;border-left:1px solid #1f2933;border-right:1px solid #1f2933}' +
+        '.d2-sheet__tabtools[hidden]{display:none}.d2-sheet__tabmsg{font-size:.75rem;color:#52606d}' +
+        '.d2-sheet__del{position:absolute;left:.3rem;top:.3rem;font-size:.75rem;line-height:1;padding:.15rem .3rem;border:1px solid #d92d20;border-radius:.25rem;background:#fff;color:#d92d20;cursor:pointer}' +
         '.d2-sheet__list{flex:1;overflow-y:auto;min-height:0;background:#fff;border:1px solid #1f2933;padding:.5rem;display:flex;flex-direction:column;gap:.5rem}' +
         '.d2-sheet__thumb{border:1px solid #1f2933;background:#fff;padding:.3rem;cursor:grab;font-size:.75rem}' +
         '.d2-sheet__thumb img{display:block;width:100%;max-height:9rem;object-fit:contain;pointer-events:none}' +
         '.d2-sheet__thumb small{color:#52606d}.d2-sheet__thumb.is-placed{opacity:.55}' +
         '.d2-sheet__busy{color:#52606d;font-size:.8rem;padding:.3rem}' +
+        '.d2-sheet__tabload{order:-1;display:flex;align-items:center;gap:.6rem;padding:.6rem;color:#1f2933;font-size:.85rem;font-weight:600}' +
+        '.d2-sheet__tabload .d2-sheet__spin{width:1.6rem;height:1.6rem;border-width:.22rem;flex:0 0 auto}' +
         '.d2-sheet__stage{position:absolute;left:0;top:0;transform-origin:0 0}' +
         '.d2-sheet__paper{position:absolute;left:0;top:0;background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.25)}' +
         '.d2-sheet__stage.is-over .d2-sheet__paper{box-shadow:0 0 0 3px #f59e0b}' +
@@ -239,6 +248,42 @@ export function openSheetEditor(opts) {
     const busyEl = el('div', 'd2-sheet__busy', t.building || 'Preparando vistas…');
     list.appendChild(busyEl);
     const scale = labeledSelect(t.defaultScale || 'Escala por defecto', SHEET_SCALES, function (s) { return '1/' + s; });
+    /* Pestañas: Vistas (las de siempre), Detalles (PDF), Leyendas (Word) y Recuentos (más adelante). */
+    const TABS = [
+        { id: 'views', label: t.tabViews || 'Vistas' },
+        { id: 'details', label: t.tabDetails || 'Detalles', kind: 'detail', accept: '.pdf,application/pdf' },
+        { id: 'legends', label: t.tabLegends || 'Leyendas', kind: 'legend', accept: '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
+        { id: 'counts', label: t.tabCounts || 'Recuentos' },
+    ];
+    let activeTab = 'views';
+    /** Texto del cargador de Detalles / Leyendas mientras se convierten los documentos (null = cargados). */
+    const attachLoading = { detail: null, legend: null };
+    if (opts.attachments) {
+        attachLoading.detail = t.detailsLoading || 'Cargando detalles…';
+        attachLoading.legend = t.legendsLoading || 'Cargando leyendas…';
+    }
+    const tabBar = el('div', 'd2-sheet__tabs');
+    const tabBtns = {};
+    TABS.forEach(function (tab) {
+        const b = el('button', 'd2-sheet__tab', tab.label);
+        b.type = 'button';
+        b.addEventListener('click', function () { setTab(tab.id); });
+        tabBtns[tab.id] = b;
+        tabBar.appendChild(b);
+    });
+    const tabTools = el('div', 'd2-sheet__tabtools');
+    const attachBtn = el('button', 'btn btn-sm btn-primary');
+    attachBtn.type = 'button';
+    const attachInput = el('input');
+    attachInput.type = 'file';
+    attachInput.multiple = true;
+    attachInput.hidden = true;
+    const tabMsg = el('span', 'd2-sheet__tabmsg');
+    tabTools.appendChild(attachBtn);
+    tabTools.appendChild(attachInput);
+    tabTools.appendChild(tabMsg);
+    right.appendChild(tabBar);
+    right.appendChild(tabTools);
     right.appendChild(list);
     right.appendChild(scale.foot);
     const loader = el('div', 'd2-sheet__loader');
@@ -443,9 +488,42 @@ export function openSheetEditor(opts) {
         return Math.round(size.width) + ' × ' + Math.round(size.height) + ' mm';
     }
 
+    function tabOf(id) {
+        for (let i = 0; i < TABS.length; i++) if (TABS[i].id === id) return TABS[i];
+        return TABS[0];
+    }
+
+    function setTab(id) {
+        activeTab = tabOf(id).id;
+        const tab = tabOf(activeTab);
+        Object.keys(tabBtns).forEach(function (k) { tabBtns[k].classList.toggle('is-on', k === activeTab); });
+        tabTools.hidden = !tab.kind;
+        if (tab.kind) {
+            attachBtn.innerHTML = '<i class="icon-base ri ri-attachment-line" aria-hidden="true"></i> ' +
+                escHtml(tab.kind === 'detail' ? (t.attachDetail || 'Adjuntar PDF') : (t.attachLegend || 'Adjuntar Word'));
+            attachInput.accept = tab.accept;
+            tabMsg.textContent = attachState[tab.kind] || '';
+        }
+        paintList();
+    }
+
     function paintList() {
-        list.querySelectorAll('.d2-sheet__thumb').forEach(function (n) { n.remove(); });
-        items.forEach(function (item) {
+        list.querySelectorAll('.d2-sheet__thumb, .d2-sheet__tabempty').forEach(function (n) { n.remove(); });
+        busyEl.hidden = activeTab !== 'views' || !busyEl.textContent;
+        const shown = items.filter(function (item) { return (item.group || 'views') === activeTab; });
+        const loadingText = attachLoading[tabOf(activeTab).kind] || '';
+        if (loadingText) {
+            const row = el('div', 'd2-sheet__tabempty d2-sheet__tabload');
+            row.appendChild(el('div', 'd2-sheet__spin'));
+            row.appendChild(el('div', '', loadingText));
+            list.insertBefore(row, busyEl);
+        } else if (activeTab !== 'views' && !shown.length) {
+            const msg = activeTab === 'counts'
+                ? (t.countsSoon || 'Recuentos: próximamente')
+                : (activeTab === 'details' ? (t.detailsEmpty || 'No hay detalles: adjunta un PDF') : (t.legendsEmpty || 'No hay leyendas: adjunta un Word (.docx)'));
+            list.insertBefore(el('div', 'd2-sheet__tabempty d2-sheet__busy', msg), busyEl);
+        }
+        shown.forEach(function (item) {
             const th = el('div', 'd2-sheet__thumb' + (store.placed[item.id] ? ' is-placed' : ''));
             th.draggable = true;
             th.title = t.dragHint || 'Arrástrala a la hoja';
@@ -466,6 +544,20 @@ export function openSheetEditor(opts) {
                     removePlaced(item.id);
                 });
                 th.appendChild(un);
+            }
+            if (item.attId) {
+                // Detalle o leyenda: se borra del servidor y desaparece de todos los diseños.
+                const del = el('button', 'd2-sheet__del');
+                del.type = 'button';
+                del.innerHTML = '<i class="icon-base ri ri-delete-bin-line" aria-hidden="true"></i>';
+                del.title = t.deleteAttachment || 'Borrar el documento (de todos los diseños)';
+                del.setAttribute('aria-label', del.title);
+                del.addEventListener('click', function (ev) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    removeAttachment(item.attId, item.attName);
+                });
+                th.appendChild(del);
             }
             th.addEventListener('dragstart', function (ev) {
                 ev.dataTransfer.setData(DRAG_TYPE, item.id);
@@ -797,6 +889,8 @@ export function openSheetEditor(opts) {
     }
 
     function kindOf(item) {
+        if (item.group === 'details') return 'detail';
+        if (item.group === 'legends') return 'legend';
         if (item.id === 'persp') return 'perspective';
         if (/^c/.test(item.id)) return item.noScale ? 'capture' : 'capture-scaled';
         return 'face';
@@ -932,6 +1026,117 @@ export function openSheetEditor(opts) {
         if (closed) return;
         busyEl.textContent = items.length ? '' : (t.empty || 'No hay vistas');
         busyEl.hidden = items.length > 0;
+        // Después de las vistas, los detalles y leyendas (las que ya estuvieran en la hoja vuelven a salir).
+        loadAttachments('detail').then(function () { return loadAttachments('legend'); });
     });
+
+    /* ---------- detalles y leyendas (globales) ---------- */
+    const attachState = { detail: '', legend: '' };
+    const attachLoaded = new Set();
+    const att = opts.attachments || null;
+    if (!att) TABS.forEach(function (tab) { if (tab.kind) tabBtns[tab.id].disabled = true; });
+
+    function setAttachMsg(kind, text) {
+        attachState[kind] = text || '';
+        if (tabOf(activeTab).kind === kind) tabMsg.textContent = attachState[kind];
+    }
+
+    /** Pasa el documento a imagen(es) y lo añade a su pestaña. */
+    function addAttachment(a) {
+        if (closed || attachLoaded.has(a.id)) return Promise.resolve();
+        attachLoaded.add(a.id);
+        const group = a.kind === 'detail' ? 'details' : 'legends';
+        const pages = a.kind === 'detail' ? renderPdfPages(a, att.libs) : renderDocx(a, att.libs).then(function (img) { return [Object.assign({ page: 1, pages: 1 }, img)]; });
+        return pages.then(function (list) {
+            if (closed) return;
+            list.forEach(function (p) {
+                const item = {
+                    id: attachmentItemId(a, p.page),
+                    title: attachmentItemTitle(a, p.page, p.pages),
+                    noScale: true,
+                    dataUrl: p.dataUrl,
+                    realWidthMm: p.width,
+                    realHeightMm: p.height,
+                    built: null,
+                    variants: {},
+                    group: group,
+                    attId: a.id,
+                    attName: a.name,
+                };
+                items.push(item);
+                byId.set(item.id, item);
+            });
+            paintList();
+            draw();
+        }).catch(function (err) {
+            attachLoaded.delete(a.id);
+            notify(a.name + ': ' + ((err && err.message) || 'error'));
+        });
+    }
+
+    function loadAttachments(kind) {
+        if (!att || closed) return Promise.resolve();
+        const base = kind === 'detail' ? (t.detailsLoading || 'Cargando detalles…') : (t.legendsLoading || 'Cargando leyendas…');
+        function progress(text) {
+            attachLoading[kind] = text;
+            if (tabOf(activeTab).kind === kind) paintList();
+        }
+        progress(base);
+        return listAttachments(att.listUrl + (att.listUrl.indexOf('?') >= 0 ? '&' : '?') + 'kind=' + kind)
+            .then(function (rows) {
+                let chain2 = Promise.resolve();
+                rows.forEach(function (a, i) {
+                    chain2 = chain2.then(function () {
+                        progress(base + ' ' + (i + 1) + '/' + rows.length);
+                        return addAttachment(a);
+                    });
+                });
+                return chain2.then(function () { setAttachMsg(kind, ''); });
+            })
+            .catch(function (err) { setAttachMsg(kind, (err && err.message) || 'Error'); })
+            .then(function () { progress(null); });
+    }
+
+    attachBtn.addEventListener('click', function () { attachInput.value = ''; attachInput.click(); });
+    attachInput.addEventListener('change', function () {
+        const tab = tabOf(activeTab);
+        const files = Array.prototype.slice.call(attachInput.files || []);
+        if (!tab.kind || !files.length || !att) return;
+        attachBtn.disabled = true;
+        setLoading(true, t.attachUploading || 'Subiendo documento…').then(function () {
+            let chain3 = Promise.resolve();
+            files.forEach(function (file) {
+                chain3 = chain3.then(function () {
+                    return uploadAttachment(att.uploadUrl, tab.kind, file)
+                        .then(function (a) { return addAttachment(a); })
+                        .catch(function (err) { notify(file.name + ': ' + ((err && err.message) || 'error')); });
+                });
+            });
+            return chain3;
+        }).then(function () {
+            setLoading(false);
+            attachBtn.disabled = false;
+        });
+    });
+
+    /** Borra el documento del servidor (todos los diseños) y lo quita de la hoja. */
+    function removeAttachment(attId, name) {
+        if (!att) return;
+        if (!window.confirm(fmt(t.deleteAttachmentConfirm || '¿Borrar «{0}»? Desaparece de todos los diseños.', [name]))) return;
+        deleteAttachment(att.deleteUrl, attId).then(function () {
+            for (let i = items.length - 1; i >= 0; i--) {
+                if (items[i].attId !== attId) continue;
+                byId.delete(items[i].id);
+                delete store.placed[items[i].id];
+                items.splice(i, 1);
+            }
+            attachLoaded.delete(attId);
+            save();
+            draw();
+            paintList();
+        }).catch(function (err) { notify((err && err.message) || 'Error'); });
+    }
+
+    setTab('views');
     return { close: close };
 }

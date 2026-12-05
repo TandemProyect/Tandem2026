@@ -259,6 +259,18 @@
   <data name="State_OPEN" xml:space="preserve">
     <value>Open</value>
   </data>
+  <data name="Tab_All" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="Tab_Closed" xml:space="preserve">
+    <value>Closed</value>
+  </data>
+  <data name="Tab_InProgress" xml:space="preserve">
+    <value>In progress</value>
+  </data>
+  <data name="Tab_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
   <data name="Toast_Created" xml:space="preserve">
     <value>“{0}” created.</value>
   </data>
