@@ -285,9 +285,11 @@ SELECT a.TextCode AS Code, a.TextColor1 AS Color
 
                 string color;
                 var elementCode = item.ElementCode.Trim();
-                if (!byCode.TryGetValue(elementCode, out color))
+                // El 0,75 regulable sale con el código de su GLB (27754219); en el maestro es 27104219.
+                if (!byCode.TryGetValue(elementCode, out color)
+                    && !byCode.TryGetValue(ArticleCodeKey(elementCode), out color))
                 {
-                    byCode.TryGetValue(ArticleCodeKey(elementCode), out color);
+                    byCode.TryGetValue(Atk60MaterialCountCodeMap.ToMasterTextCode(ArticleCodeKey(elementCode)), out color);
                 }
 
                 if (!string.IsNullOrWhiteSpace(color))

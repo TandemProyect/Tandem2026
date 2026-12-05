@@ -1,4 +1,5 @@
 @model Desing.Helpers.DevelopIssueRow
+@using Desing.Helpers
 @using Desing.Resources
 @{
     ViewBag.Title = DevelopIssue.Page_EditTitle;
@@ -9,7 +10,7 @@
         <a href="@Url.Action("Index", "Home")">@DevelopIssue.Common_Home</a> /
         @DevelopIssue.Common_Develop /
         <a href="@Url.Action("Index", "DevelopIssue")">@DevelopIssue.Index_Breadcrumb</a> /
-    </span> @Model.TextLabel
+    </span> @DevelopIssueCodes.IdBadge(Model.TextType, Model.IdObject) @Model.TextLabel
 </h4>
 
 <div class="card mb-4">

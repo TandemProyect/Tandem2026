@@ -1,0 +1,10 @@
+@model Desing.Helpers.DevelopIssueRow
+@using Desing.Helpers
+@using Desing.Resources
+@* Estado editable en la lista y en la ficha: al cambiar se guarda por AJAX (develop-issue.js, SetState). *@
+<select class="form-select form-select-sm develop-issue-state-select js-issue-state" data-issue-id="@Model.IdObject" data-v="@Model.TextState" aria-label="@DevelopIssue.Col_State">
+    @foreach (var c in DevelopIssueStates.ChoicesFor(Model.TextState))
+    {
+        <option value="@c" selected="@(c == Model.TextState)">@DevelopIssueCodes.StateText(c)</option>
+    }
+</select>

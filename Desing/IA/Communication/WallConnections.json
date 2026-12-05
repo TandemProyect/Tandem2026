@@ -1,6 +1,6 @@
 {
-  "generatedAtUtc": "2026-12-05T09:40:32.829Z",
-  "pageUrl": "https://localhost:44384/Desing_2/Viewer?offerId=2&designId=40028",
+  "generatedAtUtc": "2026-12-05T16:06:49.506Z",
+  "pageUrl": "https://localhost:44384/Desing_2/Viewer?offerId=10002&designId=40030",
   "schema": "WallConnections.v1",
   "source": "Desing_2",
   "units": {
@@ -35,39 +35,39 @@
       "p1NodeId": "N1",
       "p2NodeId": "N2",
       "p1": {
-        "xMm": 0,
+        "xMm": 250,
         "yMm": 0,
         "zMm": 0,
-        "xM": 0,
+        "xM": 0.25,
         "yM": 0,
         "zM": 0
       },
       "p2": {
-        "xMm": 2880,
+        "xMm": 1450,
         "yMm": 0,
         "zMm": 0,
-        "xM": 2.88,
+        "xM": 1.45,
         "yM": 0,
         "zM": 0
       },
-      "lengthMm": 2880,
+      "lengthMm": 1200,
       "wallGroupId": 1,
       "wallId": "1",
       "wallRole": "axis",
       "_idObject": 1,
       "_TypeMesh": "Wall",
-      "_Datalong": 2.88,
-      "_DataWith": 0.25,
-      "_DataHeight": 2.7,
+      "_Datalong": 1.2,
+      "_DataWith": 0.22,
+      "_DataHeight": 0.9,
       "_XRotation": 0,
       "_YrRtation": 0,
       "_ZRotation": 0,
       "_IsFormwork": true,
       "_IsUniversalPanel": true,
       "_CHeck750R": true,
-      "_CHeckTypeFormworkMode": false,
+      "_CHeckTypeFormworkMode": true,
       "_CHeckDimWall": true,
-      "_XCoordinate": 1440,
+      "_XCoordinate": 850,
       "_YCoordinate": 0,
       "_ZCoordinate": 0,
       "_Tape_0": "TapeS3",
@@ -81,12 +81,12 @@
       "_CHeckBracketOutside": false,
       "_CHeckRijiInside": true,
       "_CHeckRijiOutside": true,
-      "_CHeckPropInside": false,
+      "_CHeckPropInside": true,
       "_CHeckPropOutside": true,
       "_CHeckPropInsideInf": false,
-      "_CHeckPropOutsideInf": true,
-      "WallDbId": 40842,
-      "wallDbId": 40842,
+      "_CHeckPropOutsideInf": false,
+      "WallDbId": 40851,
+      "wallDbId": 40851,
       "IsSpecial": false,
       "isSpecial": false
     },
@@ -96,44 +96,44 @@
       "p1NodeId": "N3",
       "p2NodeId": "N4",
       "p1": {
-        "xMm": 0,
+        "xMm": 250,
         "yMm": 0,
-        "zMm": 125,
-        "xM": 0,
+        "zMm": 110,
+        "xM": 0.25,
         "yM": 0,
-        "zM": 0.125
+        "zM": 0.11
       },
       "p2": {
-        "xMm": 2880,
+        "xMm": 1450,
         "yMm": 0,
-        "zMm": 125,
-        "xM": 2.88,
+        "zMm": 110,
+        "xM": 1.45,
         "yM": 0,
-        "zM": 0.125
+        "zM": 0.11
       },
-      "lengthMm": 2880,
+      "lengthMm": 1200,
       "wallGroupId": 1,
       "wallId": "2",
       "wallRole": "face",
       "linkOffsetFromLineId": 1,
-      "numberOffsetMm": 125,
+      "numberOffsetMm": 110,
       "numberWallFaceSideSign": 1,
       "_idObject": 2,
       "_TypeMesh": "Wall",
-      "_Datalong": 2.88,
-      "_DataWith": 0.25,
-      "_DataHeight": 2.7,
+      "_Datalong": 1.2,
+      "_DataWith": 0.22,
+      "_DataHeight": 0.9,
       "_XRotation": 0,
       "_YrRtation": 0,
       "_ZRotation": 0,
       "_IsFormwork": true,
       "_IsUniversalPanel": true,
       "_CHeck750R": true,
-      "_CHeckTypeFormworkMode": false,
+      "_CHeckTypeFormworkMode": true,
       "_CHeckDimWall": true,
-      "_XCoordinate": 1440,
+      "_XCoordinate": 850,
       "_YCoordinate": 0,
-      "_ZCoordinate": 125,
+      "_ZCoordinate": 110,
       "_Tape_0": null,
       "_Tape_1": "Tipo 1",
       "_Tape_2": "Tipo 1",
@@ -143,12 +143,12 @@
       "_CHeckBracketOutside": false,
       "_CHeckRijiInside": true,
       "_CHeckRijiOutside": true,
-      "_CHeckPropInside": false,
+      "_CHeckPropInside": true,
       "_CHeckPropOutside": true,
       "_CHeckPropInsideInf": false,
-      "_CHeckPropOutsideInf": true,
-      "WallDbId": 40843,
-      "wallDbId": 40843,
+      "_CHeckPropOutsideInf": false,
+      "WallDbId": 40852,
+      "wallDbId": 40852,
       "IsSpecial": false,
       "isSpecial": false
     },
@@ -158,44 +158,44 @@
       "p1NodeId": "N5",
       "p2NodeId": "N6",
       "p1": {
-        "xMm": 0,
+        "xMm": 250,
         "yMm": 0,
-        "zMm": -125,
-        "xM": 0,
+        "zMm": -110,
+        "xM": 0.25,
         "yM": 0,
-        "zM": -0.125
+        "zM": -0.11
       },
       "p2": {
-        "xMm": 2880,
+        "xMm": 1450,
         "yMm": 0,
-        "zMm": -125,
-        "xM": 2.88,
+        "zMm": -110,
+        "xM": 1.45,
         "yM": 0,
-        "zM": -0.125
+        "zM": -0.11
       },
-      "lengthMm": 2880,
+      "lengthMm": 1200,
       "wallGroupId": 1,
       "wallId": "3",
       "wallRole": "face",
       "linkOffsetFromLineId": 1,
-      "numberOffsetMm": 125,
+      "numberOffsetMm": 110,
       "numberWallFaceSideSign": -1,
       "_idObject": 3,
       "_TypeMesh": "Wall",
-      "_Datalong": 2.88,
-      "_DataWith": 0.25,
-      "_DataHeight": 2.7,
+      "_Datalong": 1.2,
+      "_DataWith": 0.22,
+      "_DataHeight": 0.9,
       "_XRotation": 0,
       "_YrRtation": 0,
       "_ZRotation": 0,
       "_IsFormwork": true,
       "_IsUniversalPanel": true,
       "_CHeck750R": true,
-      "_CHeckTypeFormworkMode": false,
+      "_CHeckTypeFormworkMode": true,
       "_CHeckDimWall": true,
-      "_XCoordinate": 1440,
+      "_XCoordinate": 850,
       "_YCoordinate": 0,
-      "_ZCoordinate": -125,
+      "_ZCoordinate": -110,
       "_Tape_0": null,
       "_Tape_1": "Tipo 1",
       "_Tape_2": "Tipo 1",
@@ -205,12 +205,12 @@
       "_CHeckBracketOutside": false,
       "_CHeckRijiInside": true,
       "_CHeckRijiOutside": true,
-      "_CHeckPropInside": false,
+      "_CHeckPropInside": true,
       "_CHeckPropOutside": true,
       "_CHeckPropInsideInf": false,
-      "_CHeckPropOutsideInf": true,
-      "WallDbId": 40844,
-      "wallDbId": 40844,
+      "_CHeckPropOutsideInf": false,
+      "WallDbId": 40853,
+      "wallDbId": 40853,
       "IsSpecial": false,
       "isSpecial": false
     }
@@ -233,10 +233,10 @@
     {
       "id": "N1",
       "point": {
-        "xMm": 0,
+        "xMm": 250,
         "yMm": 0,
         "zMm": 0,
-        "xM": 0,
+        "xM": 0.25,
         "yM": 0,
         "zM": 0
       },
@@ -251,10 +251,10 @@
     {
       "id": "N2",
       "point": {
-        "xMm": 2880,
+        "xMm": 1450,
         "yMm": 0,
         "zMm": 0,
-        "xM": 2.88,
+        "xM": 1.45,
         "yM": 0,
         "zM": 0
       },
@@ -269,12 +269,12 @@
     {
       "id": "N3",
       "point": {
-        "xMm": 0,
+        "xMm": 250,
         "yMm": 0,
-        "zMm": 125,
-        "xM": 0,
+        "zMm": 110,
+        "xM": 0.25,
         "yM": 0,
-        "zM": 0.125
+        "zM": 0.11
       },
       "incidentEndpoints": [
         {
@@ -287,12 +287,12 @@
     {
       "id": "N4",
       "point": {
-        "xMm": 2880,
+        "xMm": 1450,
         "yMm": 0,
-        "zMm": 125,
-        "xM": 2.88,
+        "zMm": 110,
+        "xM": 1.45,
         "yM": 0,
-        "zM": 0.125
+        "zM": 0.11
       },
       "incidentEndpoints": [
         {
@@ -305,12 +305,12 @@
     {
       "id": "N5",
       "point": {
-        "xMm": 0,
+        "xMm": 250,
         "yMm": 0,
-        "zMm": -125,
-        "xM": 0,
+        "zMm": -110,
+        "xM": 0.25,
         "yM": 0,
-        "zM": -0.125
+        "zM": -0.11
       },
       "incidentEndpoints": [
         {
@@ -323,12 +323,12 @@
     {
       "id": "N6",
       "point": {
-        "xMm": 2880,
+        "xMm": 1450,
         "yMm": 0,
-        "zMm": -125,
-        "xM": 2.88,
+        "zMm": -110,
+        "xM": 1.45,
         "yM": 0,
-        "zM": -0.125
+        "zM": -0.11
       },
       "incidentEndpoints": [
         {
@@ -344,10 +344,10 @@
     {
       "nodeId": "N1",
       "point": {
-        "xMm": 0,
+        "xMm": 250,
         "yMm": 0,
         "zMm": 0,
-        "xM": 0,
+        "xM": 0.25,
         "yM": 0,
         "zM": 0
       },
@@ -371,12 +371,12 @@
           "numberWallFaceSideSign": 1,
           "endpoint": "p1",
           "point": {
-            "xMm": 0,
+            "xMm": 250,
             "yMm": 0,
-            "zMm": 125,
-            "xM": 0,
+            "zMm": 110,
+            "xM": 0.25,
             "yM": 0,
-            "zM": 0.125
+            "zM": 0.11
           }
         },
         {
@@ -386,12 +386,12 @@
           "numberWallFaceSideSign": -1,
           "endpoint": "p1",
           "point": {
-            "xMm": 0,
+            "xMm": 250,
             "yMm": 0,
-            "zMm": -125,
-            "xM": 0,
+            "zMm": -110,
+            "xM": 0.25,
             "yM": 0,
-            "zM": -0.125
+            "zM": -0.11
           }
         }
       ],
@@ -400,10 +400,10 @@
     {
       "nodeId": "N2",
       "point": {
-        "xMm": 2880,
+        "xMm": 1450,
         "yMm": 0,
         "zMm": 0,
-        "xM": 2.88,
+        "xM": 1.45,
         "yM": 0,
         "zM": 0
       },
@@ -427,12 +427,12 @@
           "numberWallFaceSideSign": 1,
           "endpoint": "p2",
           "point": {
-            "xMm": 2880,
+            "xMm": 1450,
             "yMm": 0,
-            "zMm": 125,
-            "xM": 2.88,
+            "zMm": 110,
+            "xM": 1.45,
             "yM": 0,
-            "zM": 0.125
+            "zM": 0.11
           }
         },
         {
@@ -442,12 +442,12 @@
           "numberWallFaceSideSign": -1,
           "endpoint": "p2",
           "point": {
-            "xMm": 2880,
+            "xMm": 1450,
             "yMm": 0,
-            "zMm": -125,
-            "xM": 2.88,
+            "zMm": -110,
+            "xM": 1.45,
             "yM": 0,
-            "zM": -0.125
+            "zM": -0.11
           }
         }
       ],
@@ -456,12 +456,12 @@
     {
       "nodeId": "N3",
       "point": {
-        "xMm": 0,
+        "xMm": 250,
         "yMm": 0,
-        "zMm": 125,
-        "xM": 0,
+        "zMm": 110,
+        "xM": 0.25,
         "yM": 0,
-        "zM": 0.125
+        "zM": 0.11
       },
       "junctionType": "Free",
       "axisEndpoints": [],
@@ -473,12 +473,12 @@
           "numberWallFaceSideSign": 1,
           "endpoint": "p1",
           "point": {
-            "xMm": 0,
+            "xMm": 250,
             "yMm": 0,
-            "zMm": 125,
-            "xM": 0,
+            "zMm": 110,
+            "xM": 0.25,
             "yM": 0,
-            "zM": 0.125
+            "zM": 0.11
           }
         },
         {
@@ -488,12 +488,12 @@
           "numberWallFaceSideSign": -1,
           "endpoint": "p1",
           "point": {
-            "xMm": 0,
+            "xMm": 250,
             "yMm": 0,
-            "zMm": -125,
-            "xM": 0,
+            "zMm": -110,
+            "xM": 0.25,
             "yM": 0,
-            "zM": -0.125
+            "zM": -0.11
           }
         }
       ],
@@ -502,12 +502,12 @@
     {
       "nodeId": "N4",
       "point": {
-        "xMm": 2880,
+        "xMm": 1450,
         "yMm": 0,
-        "zMm": 125,
-        "xM": 2.88,
+        "zMm": 110,
+        "xM": 1.45,
         "yM": 0,
-        "zM": 0.125
+        "zM": 0.11
       },
       "junctionType": "Free",
       "axisEndpoints": [],
@@ -519,12 +519,12 @@
           "numberWallFaceSideSign": 1,
           "endpoint": "p2",
           "point": {
-            "xMm": 2880,
+            "xMm": 1450,
             "yMm": 0,
-            "zMm": 125,
-            "xM": 2.88,
+            "zMm": 110,
+            "xM": 1.45,
             "yM": 0,
-            "zM": 0.125
+            "zM": 0.11
           }
         },
         {
@@ -534,12 +534,12 @@
           "numberWallFaceSideSign": -1,
           "endpoint": "p2",
           "point": {
-            "xMm": 2880,
+            "xMm": 1450,
             "yMm": 0,
-            "zMm": -125,
-            "xM": 2.88,
+            "zMm": -110,
+            "xM": 1.45,
             "yM": 0,
-            "zM": -0.125
+            "zM": -0.11
           }
         }
       ],
@@ -548,12 +548,12 @@
     {
       "nodeId": "N5",
       "point": {
-        "xMm": 0,
+        "xMm": 250,
         "yMm": 0,
-        "zMm": -125,
-        "xM": 0,
+        "zMm": -110,
+        "xM": 0.25,
         "yM": 0,
-        "zM": -0.125
+        "zM": -0.11
       },
       "junctionType": "Free",
       "axisEndpoints": [],
@@ -565,12 +565,12 @@
           "numberWallFaceSideSign": 1,
           "endpoint": "p1",
           "point": {
-            "xMm": 0,
+            "xMm": 250,
             "yMm": 0,
-            "zMm": 125,
-            "xM": 0,
+            "zMm": 110,
+            "xM": 0.25,
             "yM": 0,
-            "zM": 0.125
+            "zM": 0.11
           }
         },
         {
@@ -580,12 +580,12 @@
           "numberWallFaceSideSign": -1,
           "endpoint": "p1",
           "point": {
-            "xMm": 0,
+            "xMm": 250,
             "yMm": 0,
-            "zMm": -125,
-            "xM": 0,
+            "zMm": -110,
+            "xM": 0.25,
             "yM": 0,
-            "zM": -0.125
+            "zM": -0.11
           }
         }
       ],
@@ -594,12 +594,12 @@
     {
       "nodeId": "N6",
       "point": {
-        "xMm": 2880,
+        "xMm": 1450,
         "yMm": 0,
-        "zMm": -125,
-        "xM": 2.88,
+        "zMm": -110,
+        "xM": 1.45,
         "yM": 0,
-        "zM": -0.125
+        "zM": -0.11
       },
       "junctionType": "Free",
       "axisEndpoints": [],
@@ -611,12 +611,12 @@
           "numberWallFaceSideSign": 1,
           "endpoint": "p2",
           "point": {
-            "xMm": 2880,
+            "xMm": 1450,
             "yMm": 0,
-            "zMm": 125,
-            "xM": 2.88,
+            "zMm": 110,
+            "xM": 1.45,
             "yM": 0,
-            "zM": 0.125
+            "zM": 0.11
           }
         },
         {
@@ -626,12 +626,12 @@
           "numberWallFaceSideSign": -1,
           "endpoint": "p2",
           "point": {
-            "xMm": 2880,
+            "xMm": 1450,
             "yMm": 0,
-            "zMm": -125,
-            "xM": 2.88,
+            "zMm": -110,
+            "xM": 1.45,
             "yM": 0,
-            "zM": -0.125
+            "zM": -0.11
           }
         }
       ],
@@ -641,7 +641,7 @@
   "generatedWallModel": {
     "mode": "wall3d",
     "system": "Atk-60",
-    "generatedAtUtc": "2026-12-05T09:40:32.828Z",
+    "generatedAtUtc": "2026-12-05T16:06:49.506Z",
     "counts": {
       "generatedMeshes": 1,
       "sourceLines": 2,

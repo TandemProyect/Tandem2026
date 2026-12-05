@@ -164,6 +164,8 @@
             $.ajax({ url: root.getAttribute('data-save-url'), type: 'POST', data: data, processData: false, contentType: false })
                 .done(function (r) {
                     if (r && r.ok) {
+                        /* La imagen editada es un mensaje nuevo del chat. */
+                        if (r.reload) { window.location.reload(); return; }
                         card.find('img').first().attr('src', r.url);
                         card.find('.js-issue-image-link').attr('href', r.url);
                         close();

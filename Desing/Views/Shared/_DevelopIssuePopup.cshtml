@@ -8,10 +8,8 @@
     .dev-issue-pop--bug .dev-issue-pop__head { background: #dc2626; }
     .dev-issue-pop select[data-v] { border-left-width: 4px; font-weight: 600; }
     .dev-issue-pop select[data-v="LOW"] { border-color: #94a3b8; background-color: #f1f5f9; color: #475569; }
-    .dev-issue-pop select[data-v="MEDIUM"], .dev-issue-pop select[data-v="IN_PROGRESS"] { border-color: #f59e0b; background-color: #fef3c7; color: #92400e; }
+    .dev-issue-pop select[data-v="MEDIUM"] { border-color: #f59e0b; background-color: #fef3c7; color: #92400e; }
     .dev-issue-pop select[data-v="URGENT"] { border-color: #dc2626; background-color: #fee2e2; color: #991b1b; }
-    .dev-issue-pop select[data-v="OPEN"] { border-color: #0ea5e9; background-color: #e0f2fe; color: #075985; }
-    .dev-issue-pop select[data-v="CLOSED"] { border-color: #16a34a; background-color: #dcfce7; color: #166534; }
     .dev-issue-pop select[data-v] option { background: #fff; color: #334155; font-weight: 400; }
     .dev-issue-pop__title { flex: 1; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dev-issue-pop__close { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #fff; cursor: pointer; }
@@ -36,6 +34,8 @@
     .dev-issue-shot__hint { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); padding: 4px 10px; border-radius: 6px; background: #0f172a; color: #fff; font-size: 12px; pointer-events: none; }
     .dev-issue-shot__rect { position: fixed; border: 2px solid #2563eb; background: rgba(37,99,235,.12); pointer-events: none; display: none; }
 </style>
+@* Color de cada estado (también el de la lista y la ficha de US y Bugs, que llevan este pop-up). *@
+@Html.Partial("_DevelopIssueStateStyles")
 
 <div id="developIssuePopup" class="dev-issue-pop" role="dialog" aria-label="@DevelopIssue.Popup_Title" data-function="DevelopIssue"
      data-create-url="@Url.Action("Create", "DevelopIssue")"
@@ -109,4 +109,4 @@
         </div>
     </form>
 </div>
-<script src="@Url.Content("~/Scripts/Intranet/develop-issue-popup.js?v=20261126a")"></script>
+<script src="@Url.Content("~/Scripts/Intranet/develop-issue-popup.js?v=20261205a")"></script>

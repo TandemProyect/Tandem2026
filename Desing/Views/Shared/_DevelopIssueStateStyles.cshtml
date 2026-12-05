@@ -1,0 +1,12 @@
+@using Desing.Helpers
+@* Colores de los estados de US y Bugs (TSql_DevelopIssueState): desplegables de la lista, la ficha y el pop-up,
+   fondo de las filas de la lista y punto de cada pestaña. Código y color ya vienen validados (DevelopIssueStates). *@
+<style>
+@foreach (var s in DevelopIssueStates.All())
+{
+@:.develop-issue-state-select[data-v="@s.TextCode"], .dev-issue-pop select[data-v="@s.TextCode"] { border-color: @s.TextColor; background-color: @DevelopIssueStates.Rgba(s.TextColor, 0.14); color: @DevelopIssueStates.Shade(s.TextColor, 0.55); }
+@:#DevelopIssuesList tbody tr[data-issue-state="@s.TextCode"] > td { background-color: @DevelopIssueStates.Rgba(s.TextColor, 0.1); }
+@:.develop-issue-dot[data-v="@s.TextCode"] { background-color: @s.TextColor; }
+@:.develop-issue-state-pill[data-v="@s.TextCode"] { border-color: @s.TextColor; background-color: @DevelopIssueStates.Rgba(s.TextColor, 0.14); color: @DevelopIssueStates.Shade(s.TextColor, 0.55); }
+}
+</style>

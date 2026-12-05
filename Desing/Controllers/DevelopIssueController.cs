@@ -36,7 +36,11 @@ namespace Desing.Controllers
             var issue = Load(id);
             if (issue == null) return HttpNotFound();
 
-            ViewBag.IssueDetails = DevelopIssueRepository.ListDetails(db, issue.IdObject);
+            ViewBag.Timeline = DevelopIssueRepository.BuildTimeline(
+                DevelopIssueRepository.ListChat(db, issue.IdObject),
+                DevelopIssueRepository.ListStateHistory(db, issue.IdObject));
+            ViewBag.ChatEnabled = DevelopIssueRepository.ChatTablesExist(db);
+            ViewBag.CurrentUserId = IntranetAuditHelper.ResolveCurrentUserId(User);
             ViewBag.Assessments = DevelopIssueRepository.ListAssessments(db, issue.IdObject);
             ViewBag.Audit = IntranetAuditHelper.BuildDisplay(
                 db, issue.LinkMadeBy, issue.LinModifiedBy, issue.AddDateMade, issue.AddLastDateChange, issue.Ntimeschanged);
@@ -55,7 +59,7 @@ namespace Desing.Controllers
             {
                 TextType = DevelopIssueCodes.Types.Contains(type) ? type : "US",
                 TextUrgency = "MEDIUM",
-                TextState = "OPEN",
+                TextState = DevelopIssueCodes.States.FirstOrDefault() ?? "OPEN",
                 DateIssue = DateTime.Today
             };
             return View(model);
@@ -81,10 +85,12 @@ namespace Desing.Controllers
 
             var userId = IntranetAuditHelper.ResolveCurrentUserId(User);
             var id = DevelopIssueRepository.InsertIssue(db, model, userId);
-            SaveDetails(id, model.TextLabel, observation, files, wallFiles, userId);
+            // El texto y los adjuntos del alta son el primer mensaje del chat; el histórico solo anota el estado inicial.
+            var chatId = PostMessage(id, model.TextLabel, observation, SaveFiles(id, files, wallFiles), userId);
+            DevelopIssueRepository.RecordStateChange(db, id, model.TextLabel, null, model.TextState, null, null, userId, false);
 
             var created = string.Format(DevelopIssue.Toast_Created, model.TextLabel.Trim());
-            if (ajax) return Json(new { ok = true, id, message = created, url = Url.Action("Details", new { id }) });
+            if (ajax) return Json(new { ok = true, id, chatId, message = created, url = Url.Action("Details", new { id }) });
             TempData["DevelopIssueOk"] = created;
             return RedirectToAction("Details", new { id });
         }
@@ -103,24 +109,35 @@ namespace Desing.Controllers
             var persisted = Load(model?.IdObject);
             if (persisted == null) return HttpNotFound();
 
-            ValidateIssue(model);
+            ValidateIssue(model, persisted.TextState);
             if (!ModelState.IsValid) return View(model);
 
-            DevelopIssueRepository.UpdateIssue(db, model, IntranetAuditHelper.ResolveCurrentUserId(User));
+            var userId = IntranetAuditHelper.ResolveCurrentUserId(User);
+            DevelopIssueRepository.UpdateIssue(db, model, userId);
+            if (model.TextState != persisted.TextState)
+                DevelopIssueRepository.RecordStateChange(db, model.IdObject, model.TextLabel, persisted.TextState, model.TextState, null, null, userId, false);
             TempData["DevelopIssueOk"] = string.Format(DevelopIssue.Toast_Saved, model.TextLabel.Trim());
             return RedirectToAction("Details", new { id = model.IdObject });
         }
 
+        /// <summary>
+        /// Mensaje nuevo del chat. Con <paramref name="state"/> distinto del actual, es un cambio de estado: texto y
+        /// adjuntos van al histórico. Con <paramref name="chatId"/> (pop-up de alta), los adjuntos se suman a ese mensaje.
+        /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult AddDetail(long id, string observation, IEnumerable<HttpPostedFileBase> captures, IEnumerable<HttpPostedFileBase> walls)
+        public ActionResult AddDetail(long id, string observation, IEnumerable<HttpPostedFileBase> captures, IEnumerable<HttpPostedFileBase> walls, string state, long? chatId)
         {
             var issue = Load(id);
             if (issue == null) return Request.IsAjaxRequest() ? (ActionResult)Json(new { ok = false, message = DevelopIssue.Err_NotFound }) : HttpNotFound();
 
             var files = ValidCaptures(captures);
             var wallFiles = ValidWalls(walls);
-            if (string.IsNullOrWhiteSpace(observation) && files.Count == 0 && wallFiles.Count == 0 && ModelState.IsValid)
+            state = (state ?? "").Trim().ToUpperInvariant();
+            var changesState = state.Length > 0 && state != issue.TextState;
+            if (changesState && !DevelopIssueCodes.States.Contains(state))
+                ModelState.AddModelError("state", DevelopIssue.Err_InvalidValue);
+            if (!changesState && string.IsNullOrWhiteSpace(observation) && files.Count == 0 && wallFiles.Count == 0 && ModelState.IsValid)
             {
                 ModelState.AddModelError("observation", DevelopIssue.Err_DetailEmpty);
             }
@@ -131,20 +148,33 @@ namespace Desing.Controllers
                 var error = string.Join(" ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
                 if (ajax) return Json(new { ok = false, message = error });
                 TempData["DevelopIssueError"] = error;
-                return RedirectToAction("Details", new { id });
+                TempData["DevelopIssueDraft"] = observation;
+                return Redirect(Url.Action("Details", new { id }) + "#issue-chat");
             }
 
-            SaveDetails(id, issue.TextLabel, observation, files, wallFiles, IntranetAuditHelper.ResolveCurrentUserId(User));
+            var userId = IntranetAuditHelper.ResolveCurrentUserId(User);
+            var saved = SaveFiles(id, files, wallFiles);
+            if (changesState)
+            {
+                DevelopIssueRepository.RecordStateChange(db, id, issue.TextLabel, issue.TextState, state, observation, saved, userId, true);
+            }
+            else if (!(chatId.HasValue && DevelopIssueRepository.ChatTablesExist(db)
+                       && DevelopIssueRepository.AppendChatFiles(db, id, chatId.Value, saved, userId)))
+            {
+                PostMessage(id, issue.TextLabel, observation, saved, userId);
+            }
+
             if (ajax) return Json(new { ok = true, message = DevelopIssue.Toast_DetailAdded });
-            TempData["DevelopIssueOk"] = DevelopIssue.Toast_DetailAdded;
-            return RedirectToAction("Details", new { id });
+            return Redirect(Url.Action("Details", new { id }) + "#issue-chat");
         }
 
-        /// <summary>Guarda la captura editada como fichero nuevo; el original se conserva en disco.</summary>
+        /// <summary>La captura editada es un mensaje nuevo del chat: la original no se toca.</summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
         public JsonResult SaveDetailImage(long id, long detailId, HttpPostedFileBase image)
         {
+            var issue = Load(id);
+            if (issue == null) return Json(new { ok = false, message = DevelopIssue.Err_NotFound });
             var files = ValidCaptures(new[] { image });
             if (files.Count == 0 || !ModelState.IsValid)
             {
@@ -152,9 +182,9 @@ namespace Desing.Controllers
                 return Json(new { ok = false, message = string.IsNullOrEmpty(error) ? DevelopIssue.Err_ImageFormat : error });
             }
 
-            var path = SaveCapture(id, image);
-            var n = DevelopIssueRepository.UpdateDetailImage(db, id, detailId, path, IntranetAuditHelper.ResolveCurrentUserId(User));
-            return Json(new { ok = n > 0, message = n > 0 ? DevelopIssue.Toast_ImageSaved : DevelopIssue.Err_NotFound, url = Url.Content("~" + path) });
+            var saved = SaveFiles(id, files, new List<HttpPostedFileBase>());
+            PostMessage(id, issue.TextLabel, null, saved, IntranetAuditHelper.ResolveCurrentUserId(User));
+            return Json(new { ok = true, reload = true, message = DevelopIssue.Toast_ImageSaved, url = Url.Content("~" + saved[0].Path) });
         }
 
         /// <summary>Descarga el .tnwall adjunto con su nombre original (IIS no sirve esa extensión como estático).</summary>
@@ -179,6 +209,57 @@ namespace Desing.Controllers
             return Json(new { ok = n > 0, message = n > 0 ? DevelopIssue.Toast_Deleted : DevelopIssue.Err_NotFound });
         }
 
+        /// <summary>
+        /// Cambio de estado desde el desplegable de la lista o de la ficha, con su observación y adjuntos.
+        /// Queda en el histórico de estados (solo lectura).
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public JsonResult SetState(long id, string state, string observation, IEnumerable<HttpPostedFileBase> captures, IEnumerable<HttpPostedFileBase> walls)
+        {
+            state = (state ?? "").Trim().ToUpperInvariant();
+            var issue = Load(id);
+            if (issue == null) return Json(new { ok = false, message = DevelopIssue.Err_NotFound });
+            // El estado actual vale aunque esté desactivado: no hay cambio.
+            if (!DevelopIssueCodes.States.Contains(state) && state != issue.TextState)
+                return Json(new { ok = false, message = DevelopIssue.Err_InvalidValue });
+
+            var files = ValidCaptures(captures);
+            var wallFiles = ValidWalls(walls);
+            if (!ModelState.IsValid)
+                return Json(new { ok = false, message = string.Join(" ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Distinct()) });
+
+            if (state != issue.TextState)
+            {
+                var saved = new List<DevelopIssueSavedFile>();
+                saved.AddRange(files.Select(f => new DevelopIssueSavedFile { Kind = "IMAGE", Label = Path.GetFileName(f.FileName), Path = SaveCapture(id, f) }));
+                saved.AddRange(wallFiles.Select(f => new DevelopIssueSavedFile { Kind = "WALL", Label = Path.GetFileName(f.FileName), Path = SaveCapture(id, f) }));
+                DevelopIssueRepository.RecordStateChange(
+                    db, id, issue.TextLabel, issue.TextState, state, observation, saved,
+                    IntranetAuditHelper.ResolveCurrentUserId(User), true);
+            }
+
+            return Json(new
+            {
+                ok = true,
+                state,
+                text = DevelopIssueCodes.StateText(state),
+                order = DevelopIssueStates.Order(state)
+            });
+        }
+
+        /// <summary>Descarga un .tnwall adjunto a un cambio de estado.</summary>
+        public ActionResult DownloadHistoryFile(long id, long fileId)
+        {
+            if (Load(id) == null) return HttpNotFound();
+            var file = DevelopIssueRepository.GetStateHistoryFile(db, id, fileId);
+            if (file == null || string.IsNullOrWhiteSpace(file.TextFilePath)) return HttpNotFound();
+            var physical = Server.MapPath("~" + file.TextFilePath);
+            if (!System.IO.File.Exists(physical)) return HttpNotFound();
+            var name = string.IsNullOrWhiteSpace(file.TextLabel) ? Path.GetFileName(physical) : file.TextLabel;
+            return File(physical, "application/octet-stream", name);
+        }
+
         /// <summary>Valoración orientativa con la IA de la intranet (título, observaciones y capturas).</summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -191,7 +272,7 @@ namespace Desing.Controllers
 
             var userId = IntranetAuditHelper.ResolveCurrentUserId(User);
             var language = System.Threading.Thread.CurrentThread.CurrentUICulture.TwoLetterISOLanguageName;
-            var details = DevelopIssueRepository.ListDetails(db, id);
+            var details = DevelopIssueRepository.ListConversation(db, id);
             try
             {
                 var result = await DevelopIssueAssessmentService.AssessAsync(issue, details, Server.MapPath, language);
@@ -232,7 +313,7 @@ namespace Desing.Controllers
             return Json(new
             {
                 issue = AgentIssueJson(issue, null),
-                details = DevelopIssueRepository.ListDetails(db, id).Select(d => new
+                details = DevelopIssueRepository.ListConversation(db, id).Select(d => new
                 {
                     id = d.IdObject,
                     date = d.AddDateMade.ToString("s"),
@@ -267,7 +348,7 @@ namespace Desing.Controllers
             size = (size ?? "").Trim().ToUpperInvariant();
             state = (state ?? "").Trim().ToUpperInvariant();
             if (size.Length > 0 && !DevelopIssueCodes.Sizes.Contains(size)) return Json(new { ok = false, message = "size: SMALL | MEDIUM | LARGE" });
-            if (state.Length > 0 && !DevelopIssueCodes.States.Contains(state)) return Json(new { ok = false, message = "state: OPEN | IN_PROGRESS | CLOSED" });
+            if (state.Length > 0 && !DevelopIssueCodes.States.Contains(state)) return Json(new { ok = false, message = "state: " + string.Join(" | ", DevelopIssueCodes.States) });
             if (size.Length > 0 && !DevelopIssueRepository.AssessmentTableExists(db)) return Json(new { ok = false, message = DevelopIssue.Msg_NoTable });
 
             const string agentUser = "agent";
@@ -279,10 +360,10 @@ namespace Desing.Controllers
                     TextArea = area, TextAnalysis = analysis, TextModel = "Devin"
                 }, issue.TextLabel, agentUser);
             }
-            if (!string.IsNullOrWhiteSpace(observation))
-                DevelopIssueRepository.InsertDetail(db, id, issue.TextLabel, observation, null, null, agentUser);
+            if (!string.IsNullOrWhiteSpace(observation) && !(state.Length > 0 && state != issue.TextState))
+                PostMessage(id, issue.TextLabel, observation, new List<DevelopIssueSavedFile>(), agentUser);
             if (state.Length > 0 && state != issue.TextState)
-                DevelopIssueRepository.UpdateState(db, id, state, agentUser);
+                DevelopIssueRepository.RecordStateChange(db, id, issue.TextLabel, issue.TextState, state, observation, null, agentUser, true);
 
             return Json(new { ok = true });
         }
@@ -326,11 +407,13 @@ namespace Desing.Controllers
             return DevelopIssueRepository.GetIssue(db, id.Value);
         }
 
-        private void ValidateIssue(DevelopIssueRow model)
+        /// <param name="keptState">Estado guardado: se admite aunque esté desactivado si no se cambia.</param>
+        private void ValidateIssue(DevelopIssueRow model, string keptState = null)
         {
             if (!DevelopIssueCodes.Types.Contains(model.TextType)) ModelState.AddModelError("TextType", DevelopIssue.Err_InvalidValue);
             if (!DevelopIssueCodes.Urgencies.Contains(model.TextUrgency)) ModelState.AddModelError("TextUrgency", DevelopIssue.Err_InvalidValue);
-            if (!DevelopIssueCodes.States.Contains(model.TextState)) ModelState.AddModelError("TextState", DevelopIssue.Err_InvalidValue);
+            if (!DevelopIssueCodes.States.Contains(model.TextState) && (keptState == null || model.TextState != keptState))
+                ModelState.AddModelError("TextState", DevelopIssue.Err_InvalidValue);
             if (model.DateIssue == default(DateTime)) model.DateIssue = DateTime.Today;
         }
 
@@ -347,10 +430,10 @@ namespace Desing.Controllers
             return list;
         }
 
-        /// <summary>Una fila de detalle por captura; la observación va en la primera (o sola si no hay capturas).</summary>
+        /// <summary>Busca el .tnwall en el chat (id del adjunto, negativo si es del histórico) o, sin chat, en los detalles.</summary>
         private ActionResult WallFile(long issueId, long detailId)
         {
-            var detail = DevelopIssueRepository.ListDetails(db, issueId)
+            var detail = DevelopIssueRepository.ListConversation(db, issueId)
                 .FirstOrDefault(d => d.IdObject == detailId && !string.IsNullOrWhiteSpace(d.TextFilePath));
             if (detail == null) return HttpNotFound();
             var physical = Server.MapPath("~" + detail.TextFilePath);
@@ -381,33 +464,35 @@ namespace Desing.Controllers
             return read == head.Length && System.Text.Encoding.ASCII.GetString(head) == WallHeader;
         }
 
-        private void SaveDetails(long issueId, string label, string observation, List<HttpPostedFileBase> files, List<HttpPostedFileBase> walls, string userId)
+        /// <summary>Guarda en disco las capturas y los .tnwall subidos (nunca se sobrescriben).</summary>
+        private List<DevelopIssueSavedFile> SaveFiles(long issueId, List<HttpPostedFileBase> files, List<HttpPostedFileBase> walls)
         {
-            var total = files.Count + walls.Count;
-            if (total == 0)
-            {
-                if (!string.IsNullOrWhiteSpace(observation))
-                    DevelopIssueRepository.InsertDetail(db, issueId, label, observation, null, null, userId);
-                return;
-            }
+            var saved = new List<DevelopIssueSavedFile>();
+            saved.AddRange(files.Select(f => new DevelopIssueSavedFile { Kind = "IMAGE", Label = Path.GetFileName(f.FileName), Path = SaveCapture(issueId, f) }));
+            saved.AddRange(walls.Select(f => new DevelopIssueSavedFile { Kind = "WALL", Label = Path.GetFileName(f.FileName), Path = SaveCapture(issueId, f) }));
+            return saved;
+        }
 
-            for (var i = 0; i < files.Count; i++)
-            {
-                var f = files[i];
-                var fileLabel = Path.GetFileName(f.FileName);
-                DevelopIssueRepository.InsertDetail(
-                    db, issueId, string.IsNullOrWhiteSpace(fileLabel) ? label : fileLabel,
-                    i == 0 ? observation : null, SaveCapture(issueId, f), null, userId);
-            }
+        /// <summary>
+        /// Mensaje del chat con su texto y adjuntos ya guardados; devuelve su id (0 si no hay nada que guardar).
+        /// Sin las tablas del chat, como antes: una fila de detalle por adjunto, con el texto en la primera.
+        /// </summary>
+        private long PostMessage(long issueId, string label, string observation, List<DevelopIssueSavedFile> saved, string userId)
+        {
+            if (string.IsNullOrWhiteSpace(observation) && saved.Count == 0) return 0;
+            if (DevelopIssueRepository.ChatTablesExist(db))
+                return DevelopIssueRepository.InsertChatMessage(db, issueId, label, observation, saved, userId);
 
-            for (var i = 0; i < walls.Count; i++)
+            if (saved.Count == 0)
+                return DevelopIssueRepository.InsertDetail(db, issueId, label, observation, null, null, userId);
+            for (var i = 0; i < saved.Count; i++)
             {
-                var f = walls[i];
-                var fileLabel = Path.GetFileName(f.FileName);
+                var s = saved[i];
                 DevelopIssueRepository.InsertDetail(
-                    db, issueId, string.IsNullOrWhiteSpace(fileLabel) ? label : fileLabel,
-                    files.Count == 0 && i == 0 ? observation : null, null, SaveCapture(issueId, f), userId);
+                    db, issueId, string.IsNullOrWhiteSpace(s.Label) ? label : s.Label, i == 0 ? observation : null,
+                    s.Kind == "IMAGE" ? s.Path : null, s.Kind == "WALL" ? s.Path : null, userId);
             }
+            return 0;
         }
 
         /// <summary>Guarda el fichero en <c>~/Files/DevelopIssue/yyyy-MM</c> y devuelve su ruta relativa a la raíz del sitio.</summary>

@@ -34,8 +34,17 @@
   <data name="Assess_Working" xml:space="preserve">
     <value>Assessing…</value>
   </data>
+  <data name="Btn_Activate" xml:space="preserve">
+    <value>Activate</value>
+  </data>
   <data name="Btn_AddDetail" xml:space="preserve">
     <value>Add detail</value>
+  </data>
+  <data name="Btn_ChangeState" xml:space="preserve">
+    <value>Change state</value>
+  </data>
+  <data name="Btn_Deactivate" xml:space="preserve">
+    <value>Deactivate</value>
   </data>
   <data name="Btn_EditImage" xml:space="preserve">
     <value>Edit image</value>
@@ -43,14 +52,47 @@
   <data name="Btn_RemoveFile" xml:space="preserve">
     <value>Remove</value>
   </data>
+  <data name="Chat_Empty" xml:space="preserve">
+    <value>No messages yet.</value>
+  </data>
+  <data name="Chat_KeepState" xml:space="preserve">
+    <value>Keep the state</value>
+  </data>
+  <data name="Chat_Placeholder" xml:space="preserve">
+    <value>Write a message… (Ctrl+Enter sends)</value>
+  </data>
+  <data name="Chat_ReadOnly" xml:space="preserve">
+    <value>Messages and state changes cannot be changed or deleted.</value>
+  </data>
+  <data name="Chat_Send" xml:space="preserve">
+    <value>Send</value>
+  </data>
+  <data name="Chat_Title" xml:space="preserve">
+    <value>Conversation</value>
+  </data>
+  <data name="Col_Code" xml:space="preserve">
+    <value>Code</value>
+  </data>
+  <data name="Col_Color" xml:space="preserve">
+    <value>Colour</value>
+  </data>
   <data name="Col_Date" xml:space="preserve">
     <value>Created on</value>
   </data>
   <data name="Col_Details" xml:space="preserve">
     <value>Details</value>
   </data>
+  <data name="Col_Issues" xml:space="preserve">
+    <value>US and bugs</value>
+  </data>
   <data name="Col_Name" xml:space="preserve">
     <value>Name</value>
+  </data>
+  <data name="Col_NameEn" xml:space="preserve">
+    <value>English name</value>
+  </data>
+  <data name="Col_Order" xml:space="preserve">
+    <value>Order</value>
   </data>
   <data name="Col_State" xml:space="preserve">
     <value>State</value>
@@ -66,6 +108,9 @@
   </data>
   <data name="Common_Home" xml:space="preserve">
     <value>Home</value>
+  </data>
+  <data name="Common_Settings" xml:space="preserve">
+    <value>Settings</value>
   </data>
   <data name="Details_AddTitle" xml:space="preserve">
     <value>Add detail</value>
@@ -118,17 +163,41 @@
   <data name="Err_InvalidValue" xml:space="preserve">
     <value>Invalid value.</value>
   </data>
+  <data name="Err_LastActiveState" xml:space="preserve">
+    <value>At least one state must stay active.</value>
+  </data>
   <data name="Err_NameRequired" xml:space="preserve">
     <value>Name is required.</value>
   </data>
   <data name="Err_NotFound" xml:space="preserve">
     <value>US or bug not found.</value>
   </data>
+  <data name="Err_StateColor" xml:space="preserve">
+    <value>Invalid colour: use #rrggbb.</value>
+  </data>
+  <data name="Err_StateDuplicate" xml:space="preserve">
+    <value>There is already a state with that name.</value>
+  </data>
+  <data name="Err_StateNotFound" xml:space="preserve">
+    <value>State not found.</value>
+  </data>
   <data name="Err_WallFormat" xml:space="preserve">
     <value>Only .tnwall files exported from the viewer are accepted.</value>
   </data>
   <data name="Err_WallSize" xml:space="preserve">
     <value>The .tnwall file is larger than 20 MB.</value>
+  </data>
+  <data name="History_Empty" xml:space="preserve">
+    <value>No state changes yet.</value>
+  </data>
+  <data name="History_Initial" xml:space="preserve">
+    <value>Initial state</value>
+  </data>
+  <data name="History_ReadOnly" xml:space="preserve">
+    <value>The history is a record: it cannot be changed or deleted.</value>
+  </data>
+  <data name="History_Title" xml:space="preserve">
+    <value>State history</value>
   </data>
   <data name="Index_Breadcrumb" xml:space="preserve">
     <value>US and Bugs</value>
@@ -141,6 +210,9 @@
   </data>
   <data name="Js_ConfirmDeleteDetail" xml:space="preserve">
     <value>Delete this detail?</value>
+  </data>
+  <data name="Lbl_ActiveCheckbox" xml:space="preserve">
+    <value>Active (tab and drop-downs)</value>
   </data>
   <data name="Lbl_Captures" xml:space="preserve">
     <value>Screenshots</value>
@@ -174,6 +246,9 @@
   </data>
   <data name="List_OpenTooltip" xml:space="preserve">
     <value>Open the US or bug</value>
+  </data>
+  <data name="Msg_NoStateTable" xml:space="preserve">
+    <value>Table TSql_DevelopIssueState is missing: run the 2026-12-05_create_TSql_DevelopIssueState.sql script.</value>
   </data>
   <data name="Msg_NoTable" xml:space="preserve">
     <value>Tables TSql_DevelopIssue and TSql_DevelopIssueDetail are missing: run the 2026-11-23_create_TSql_DevelopIssue*.sql scripts.</value>
@@ -250,8 +325,38 @@
   <data name="Source_AI" xml:space="preserve">
     <value>Intranet AI</value>
   </data>
+  <data name="StateCfg_Active" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="StateCfg_Breadcrumb" xml:space="preserve">
+    <value>US and bug states</value>
+  </data>
+  <data name="StateCfg_Create" xml:space="preserve">
+    <value>New state</value>
+  </data>
+  <data name="StateCfg_CreateTitle" xml:space="preserve">
+    <value>New state</value>
+  </data>
+  <data name="StateCfg_EditTitle" xml:space="preserve">
+    <value>Edit state</value>
+  </data>
+  <data name="StateCfg_Hint" xml:space="preserve">
+    <value>An active state is shown as a tab and in the US and bug drop-downs. When deactivated it disappears from both; the US and bugs that already have it keep it. The code is built from the name and does not change.</value>
+  </data>
+  <data name="StateCfg_Inactive" xml:space="preserve">
+    <value>Inactive</value>
+  </data>
+  <data name="StateModal_Hint" xml:space="preserve">
+    <value>The note and the attachments are kept in the history and cannot be changed later.</value>
+  </data>
+  <data name="StateModal_Title" xml:space="preserve">
+    <value>Change state</value>
+  </data>
   <data name="State_CLOSED" xml:space="preserve">
-    <value>Closed</value>
+    <value>Solved</value>
+  </data>
+  <data name="State_DEBATE" xml:space="preserve">
+    <value>Under discussion</value>
   </data>
   <data name="State_IN_PROGRESS" xml:space="preserve">
     <value>In progress</value>
@@ -261,15 +366,6 @@
   </data>
   <data name="Tab_All" xml:space="preserve">
     <value>All</value>
-  </data>
-  <data name="Tab_Closed" xml:space="preserve">
-    <value>Closed</value>
-  </data>
-  <data name="Tab_InProgress" xml:space="preserve">
-    <value>In progress</value>
-  </data>
-  <data name="Tab_Open" xml:space="preserve">
-    <value>Open</value>
   </data>
   <data name="Toast_Created" xml:space="preserve">
     <value>“{0}” created.</value>
@@ -285,6 +381,18 @@
   </data>
   <data name="Toast_Saved" xml:space="preserve">
     <value>“{0}” saved.</value>
+  </data>
+  <data name="Toast_StateActivated" xml:space="preserve">
+    <value>“{0}” activated: it is now shown in the tabs and drop-downs.</value>
+  </data>
+  <data name="Toast_StateCreated" xml:space="preserve">
+    <value>State “{0}” created: it now has its tab.</value>
+  </data>
+  <data name="Toast_StateDeactivated" xml:space="preserve">
+    <value>“{0}” deactivated: it is no longer shown in the tabs or drop-downs. The US and bugs that have it keep it.</value>
+  </data>
+  <data name="Toast_StateSaved" xml:space="preserve">
+    <value>State “{0}” saved.</value>
   </data>
   <data name="Toast_Title" xml:space="preserve">
     <value>US and Bugs</value>

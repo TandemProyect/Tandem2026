@@ -1,0 +1,28 @@
+@model Desing.Helpers.DevelopIssueStateRow
+@using Desing.Resources
+@{
+    ViewBag.Title = DevelopIssue.StateCfg_CreateTitle;
+}
+
+<h4 class="py-3 mb-4">
+    <span class="text-muted fw-light">
+        <a href="@Url.Action("Index", "Home")">@DevelopIssue.Common_Home</a> /
+        @DevelopIssue.Common_Settings /
+        <a href="@Url.Action("Index", "DevelopIssueState")">@DevelopIssue.StateCfg_Breadcrumb</a> /
+    </span> @DevelopIssue.StateCfg_CreateTitle
+</h4>
+
+<div class="card mb-4">
+    <div class="card-body">
+        @using (Html.BeginForm("Create", "DevelopIssueState", FormMethod.Post, new { @class = "row g-3", role = "form", id = "developIssueStateForm" }))
+        {
+            @Html.AntiForgeryToken()
+            @Html.ValidationSummary(true, "", new { @class = "alert alert-danger" })
+            @Html.Partial("_DevelopIssueStateFormFields", Model)
+            <div class="col-12 border-top pt-3 d-flex justify-content-end gap-2 tandem-form-actions mt-2">
+                <a href="@Url.Action("Index", "DevelopIssueState")" class="btn btn-outline-secondary">@Common.Btn_Cancel</a>
+                <button type="submit" class="btn btn-primary">@Common.Btn_Save</button>
+            </div>
+        }
+    </div>
+</div>

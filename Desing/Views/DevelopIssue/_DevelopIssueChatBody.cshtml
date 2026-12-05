@@ -1,0 +1,37 @@
+@model Desing.Helpers.DevelopIssueTimelineItem
+@using Desing.Resources
+@* Texto y adjuntos de una entrada del chat (Details). ViewData["IssueId"]: id de la US o bug. *@
+@{
+    var issueId = (long)ViewData["IssueId"];
+}
+@if (!string.IsNullOrWhiteSpace(Model.Message))
+{
+    <p class="dev-issue-chat__text">@Model.Message</p>
+}
+@if (Model.Files.Count > 0)
+{
+    <div class="dev-issue-chat__files">
+        @foreach (var f in Model.Files)
+        {
+            if (f.IsImage)
+            {
+                <div class="js-issue-detail" data-detail-id="@f.DownloadId">
+                    <a class="js-issue-image-link" href="@Url.Content("~" + f.Path)" target="_blank" rel="noopener">
+                        <img src="@Url.Content("~" + f.Path)" alt="@f.Label" class="img-fluid rounded border" />
+                    </a>
+                    <div class="mt-1">
+                        <button type="button" class="btn btn-xs btn-outline-primary js-issue-image-edit" title="@DevelopIssue.Btn_EditImage">
+                            <i class="ri ri-brush-line me-1"></i>@DevelopIssue.Btn_EditImage
+                        </button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <a class="btn btn-sm btn-outline-secondary align-self-start" href="@Url.Action("DownloadFile", "DevelopIssue", new { id = issueId, detailId = f.DownloadId })">
+                    <i class="ri ri-file-shield-2-line me-1"></i>@f.Label
+                </a>
+            }
+        }
+    </div>
+}

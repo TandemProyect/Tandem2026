@@ -137,6 +137,15 @@ No volver a abrir el tope. `EndFiller` recorta a 0,15 aunque quien llame pase 0,
 
 Código: `CountConnectedEnds` y `PackAtk60LengthMm` en `Desing/Repositories/RepositoryAtk60/Atk60WallsRepository.cs`. La suma en la esquina está en `SumRematesAtCorner` de `LCornerFormwork.cs`. La T de tipo 2 está en `Docs/areas/encofrado-atk60/esquina-T-atk60.md`.
 
+## Paneles de pie de cada módulo y el 0,75 regulable (5 dic 2026)
+
+Cada módulo se parte en paneles de pie con `Atk60PanelWidths.Decompose` (`RepositoryAtk60/ModulosATK60/`).
+
+- Con «Utilizar paneles 0,75 regulables» marcado (`_CHeck750R`), el reparto de siempre: 0,90 · 0,75 · 0,60 · 0,45 · 0,30, de mayor a menor. No cambiar: es el de la regresión.
+- Sin marcar, nunca 0,75. Se busca la combinación exacta con menos paneles y, a igualdad, con menos 0,30: 0,75 → 0,45 + 0,30; 1,05 → 0,60 + 0,45; 1,65 → 0,60 + 0,60 + 0,45; 2,55 → 0,90 + 0,60 + 0,60 + 0,45.
+- El 26 oct 2026 las dos listas quedaron iguales y el check no quitaba el 0,75. Tests: `Desing.Tests/Atk60PanelWidthsTests.cs`.
+- Pendiente: los repartos propios de esquinas y tapes (`LCornerFormwork`, `ExactWidthEndTape`) todavía no miran el check.
+
 ## Estado
 - Reparto por conexiones del 26 oct 2026 sustituido el 28 oct 2026.
 - El múltiplo de 0,15 conserva el tablón en 0, 1 y 2 conexiones.

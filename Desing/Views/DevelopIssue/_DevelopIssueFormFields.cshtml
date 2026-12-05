@@ -23,6 +23,6 @@
 </div>
 <div class="col-md-4">
     <label class="form-label" for="TextState">@DevelopIssue.Lbl_State</label>
-    @Html.DropDownListFor(m => m.TextState, DevelopIssueCodes.States.Select(c => new SelectListItem { Value = c, Text = DevelopIssueCodes.StateText(c), Selected = c == Model.TextState }), new { @class = "form-select" })
+    @Html.DropDownListFor(m => m.TextState, DevelopIssueStates.ChoicesFor(Model.TextState).Select(c => new SelectListItem { Value = c, Text = DevelopIssueCodes.StateText(c), Selected = c == Model.TextState }), new { @class = "form-select" })
     @Html.ValidationMessageFor(m => m.TextState, "", new { @class = "text-danger small" })
 </div>

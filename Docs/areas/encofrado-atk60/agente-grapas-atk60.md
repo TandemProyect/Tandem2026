@@ -134,6 +134,10 @@ Los ejemplos del manual apilan así, con el rigidizador en la junta:
 - 0,90 sobre 2,40 (3,30 m), con paneles de 0,60 de ancho.
 - 1,20 sobre 1,20 (2,40 m).
 
+## Tirantes del panel tumbado junto al extremo del muro (05/12/2026)
+
+En muros de menos de 0,30 de espesor, el tirante a menos de 100 mm del extremo se quita: ahí cierra el tablón del tape (`FormTie.DroppedAtWallEnd`). El 1,20 tumbado lleva sus tirantes a 44 mm de cada canto, así que junto al extremo perdía el suyo: en un muro de 1,20 con madera en los dos tapes se quedaba sin ninguno. Ahora el canto que pierde el tirante lo pasa a su agujero interior, a 350 mm del extremo (el mismo que usa el 1,20 de pie). El canto de la junta con el módulo vecino no cambia. El 2,40 y el 2,70 tumbados ya van a 550 mm y no se ven afectados. Código: rama de tumbados de `FormTie.Place`, la única que pone tirantes a los tumbados (la usan el recto, los tapes y el curvo por `Atk60ModuleAssembly`).
+
 ## Dónde está en el código
 
 | Archivo | Qué |

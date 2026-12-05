@@ -43,6 +43,8 @@
 
     bool isOfferStateController = currentController.Equals("OfferState", StringComparison.OrdinalIgnoreCase);
 
+    bool isDevelopIssueStateController = currentController.Equals("DevelopIssueState", StringComparison.OrdinalIgnoreCase);
+
     bool isClientOfferController = currentController.Equals("ClientOffer", StringComparison.OrdinalIgnoreCase);
 
 
@@ -75,7 +77,7 @@
 
         IconClass = "ri ri-settings-3-line",
 
-        IsOpen = isDocumentTypeController || isExtensionController || isOfferStateController || isXrDeviceController || isUiTranslationController || isLanguageController || isCountryController || isSystemCatalogController || isClientOfferController,
+        IsOpen = isDocumentTypeController || isExtensionController || isOfferStateController || isDevelopIssueStateController || isXrDeviceController || isUiTranslationController || isLanguageController || isCountryController || isSystemCatalogController || isClientOfferController,
 
         Children = new List<SidebarMenuChildItem>
 
@@ -105,6 +107,13 @@
             {
                 Controller = "OfferState",
                 Text = UiCommon("Menu.OfferStates", "Estados de oferta")
+            },
+            new SidebarMenuChildItem
+            {
+                // Mismo acceso que Develop › US y Bugs.
+                Controller = "DevelopIssueState",
+                FunctionCode = "DevelopIssue",
+                Text = UiCommon("Menu.DevelopIssueStates", "Estados de US y Bugs")
             },
             new SidebarMenuChildItem
 

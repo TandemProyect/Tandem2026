@@ -41,13 +41,16 @@
         @Html.AntiForgeryToken()
         <ul class="nav nav-tabs mb-2 develop-issue-tabs" role="tablist">
             <li class="nav-item"><button type="button" class="nav-link active" data-issue-tab="ALL">@DevelopIssue.Tab_All</button></li>
-            <li class="nav-item"><button type="button" class="nav-link" data-issue-tab="OPEN">@DevelopIssue.Tab_Open</button></li>
-            <li class="nav-item"><button type="button" class="nav-link" data-issue-tab="IN_PROGRESS">@DevelopIssue.Tab_InProgress</button></li>
-            <li class="nav-item"><button type="button" class="nav-link" data-issue-tab="CLOSED">@DevelopIssue.Tab_Closed</button></li>
+            @* Una pestaña por estado activo (Configuración › Estados de US y Bugs). *@
+            @foreach (var s in DevelopIssueStates.Active())
+            {
+                <li class="nav-item"><button type="button" class="nav-link" data-issue-tab="@s.TextCode"><span class="develop-issue-dot" data-v="@s.TextCode"></span>@DevelopIssueStates.Text(s)</button></li>
+            }
         </ul>
-        <table id="ListDevelopIssues" class="table table-hover" cellspacing="0" style="width: 100%">
+        <table id="DevelopIssuesList" class="table table-hover" cellspacing="0" style="width: 100%">
             <thead>
                 <tr>
+                    <th class="text-nowrap" style="width:1%;">ID</th>
                     <th>@DevelopIssue.Col_Name</th>
                     <th>@DevelopIssue.Col_Type</th>
                     <th>@DevelopIssue.Col_Urgency</th>
@@ -55,24 +58,23 @@
                     <th>@DevelopIssue.Col_Date</th>
                     <th>@DevelopIssue.Col_Details</th>
                     <th class="text-end text-nowrap" style="width:1%;"></th>
-                    <th>ID</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var i in Model)
                 {
-                    <tr data-issue-id="@i.IdObject" data-issue-state="@i.TextState" class="develop-issue-row--@((i.TextState ?? "OPEN").ToLowerInvariant())">
+                    <tr data-issue-id="@i.IdObject" data-issue-state="@i.TextState">
+                        <td class="text-nowrap" data-order="@i.IdObject" data-search="#@i.IdObject @i.IdObject">@DevelopIssueCodes.IdBadge(i.TextType, i.IdObject)</td>
                         <td><a href="@Url.Action("Details", "DevelopIssue", new { id = i.IdObject })" title="@DevelopIssue.List_OpenTooltip">@i.TextLabel</a></td>
                         <td data-order="@i.TextType"><span class="badge rounded-pill @DevelopIssueCodes.TypeBadge(i.TextType)">@DevelopIssueCodes.TypeText(i.TextType)</span></td>
                         <td data-order="@Array.IndexOf(DevelopIssueCodes.Urgencies, i.TextUrgency)"><span class="badge rounded-pill @DevelopIssueCodes.UrgencyBadge(i.TextUrgency)">@DevelopIssueCodes.UrgencyText(i.TextUrgency)</span></td>
-                        <td data-order="@Array.IndexOf(DevelopIssueCodes.States, i.TextState)"><span class="badge rounded-pill @DevelopIssueCodes.StateBadge(i.TextState)">@DevelopIssueCodes.StateText(i.TextState)</span></td>
+                        <td data-order="@DevelopIssueStates.Order(i.TextState)" data-search="@DevelopIssueCodes.StateText(i.TextState)">@Html.Partial("_DevelopIssueStateSelect", i)</td>
                         <td data-order="@i.DateIssue.ToString("yyyyMMdd")">@i.DateIssue.ToShortDateString()</td>
                         <td>@i.NumberDetails</td>
                         <td class="text-end text-nowrap">
                             <a class="btn btn-sm btn-icon btn-text-secondary" href="@Url.Action("Edit", "DevelopIssue", new { id = i.IdObject })" title="@DevelopIssue.List_EditTooltip"><i class="ri ri-pencil-line"></i></a>
                             <button type="button" class="btn btn-sm btn-icon btn-text-danger js-issue-delete" title="@DevelopIssue.List_DeleteTooltip"><i class="ri ri-delete-bin-line"></i></button>
                         </td>
-                        <td>@i.IdObject</td>
                     </tr>
                 }
             </tbody>
@@ -82,27 +84,22 @@
 
 @section scripts
 {
-    <style>
-        /* Fila con el color de su estado (mismo tono que la etiqueta Estado). */
-        #ListDevelopIssues tbody tr.develop-issue-row--open > td { background-color: rgba(var(--bs-info-rgb), .10); }
-        #ListDevelopIssues tbody tr.develop-issue-row--in_progress > td { background-color: rgba(var(--bs-warning-rgb), .12); }
-        #ListDevelopIssues tbody tr.develop-issue-row--closed > td { background-color: rgba(var(--bs-success-rgb), .12); }
-    </style>
+    @* El color de cada fila sale de su estado: Views/Shared/_DevelopIssueStateStyles.cshtml. *@
     <script>
         window.developIssueI18n = { confirmDelete: @Html.Raw(JsonConvert.SerializeObject(DevelopIssue.Js_ConfirmDelete)) };
-        window.developIssueUrls = { deleteIssue: '@Url.Action("Delete", "DevelopIssue")' };
+        window.developIssueUrls = { deleteIssue: '@Url.Action("Delete", "DevelopIssue")', setState: '@Url.Action("SetState", "DevelopIssue")' };
         $(function () {
             var options = TandemDataTablesList.applyListDefaults({
-                order: [[4, 'desc']],
+                order: [[5, 'desc']],
+                colReorder: { iFixedColumnsRight: 1 },
                 columnDefs: [
-                    { targets: 6, orderable: false, searchable: false },
-                    { targets: 7, visible: false }
+                    { targets: 7, orderable: false, searchable: false }
                 ]
             });
             /* Las filas vienen en el HTML: sin esto DataTables pide JSON a la propia página. */
             delete options.ajax;
-            $('#ListDevelopIssues').DataTable(options);
+            $('#DevelopIssuesList').DataTable(options);
         });
     </script>
-    <script src="@Url.Content("~/Scripts/Intranet/develop-issue.js")?v=20261205"></script>
+    <script src="@Url.Content("~/Scripts/Intranet/develop-issue.js")?v=20261205f"></script>
 }

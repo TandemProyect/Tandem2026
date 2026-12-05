@@ -1,0 +1,137 @@
+@model List<Desing.Helpers.DevelopIssueStateRow>
+@using Desing.Helpers
+@using Desing.Resources
+@using Newtonsoft.Json
+@{
+    ViewBag.Title = DevelopIssue.StateCfg_Breadcrumb;
+    var toast = TempData["ToastMessage"] as string;
+    var i18n = JsonConvert.SerializeObject(new
+    {
+        active = DevelopIssue.StateCfg_Active,
+        inactive = DevelopIssue.StateCfg_Inactive,
+        activate = DevelopIssue.Btn_Activate,
+        deactivate = DevelopIssue.Btn_Deactivate
+    });
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <h4 class="py-3 mb-0">
+        <span class="text-muted fw-light">
+            <a href="@Url.Action("Index", "Home")">@DevelopIssue.Common_Home</a> /
+            @DevelopIssue.Common_Settings /
+        </span> @DevelopIssue.StateCfg_Breadcrumb
+    </h4>
+    @if (!(ViewBag.TableMissing ?? false))
+    {
+        <a class="btn btn-primary text-white" href="@Url.Action("Create", "DevelopIssueState")">
+            <i class="icon-base ri ri-add-line me-1"></i> @DevelopIssue.StateCfg_Create
+        </a>
+    }
+</div>
+
+@if (ViewBag.TableMissing ?? false)
+{
+    <div class="alert alert-warning">@DevelopIssue.Msg_NoStateTable</div>
+}
+@if (!string.IsNullOrEmpty(toast))
+{
+    <div class="alert alert-success">@toast</div>
+}
+<div id="developIssueStateMsg" class="alert d-none" role="status"></div>
+
+<div class="card mb-4">
+    <div class="card-body" style="padding:5px">
+        @Html.AntiForgeryToken()
+        <table id="DevelopIssueStatesList" class="table table-hover" cellspacing="0" style="width: 100%">
+            <thead>
+                <tr>
+                    <th class="text-nowrap" style="width:1%;">@DevelopIssue.Col_Color</th>
+                    <th>@DevelopIssue.Col_Name</th>
+                    <th>@DevelopIssue.Col_NameEn</th>
+                    <th>@DevelopIssue.Col_Code</th>
+                    <th>@DevelopIssue.Col_Order</th>
+                    <th>@DevelopIssue.Col_Issues</th>
+                    <th>@DevelopIssue.Col_State</th>
+                    <th class="text-end text-nowrap" style="width:1%;"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in Model)
+                {
+                    <tr data-state-id="@s.IdObject">
+                        <td class="text-nowrap" data-order="@s.TextColor" data-search="@s.TextColor">
+                            <span class="develop-issue-dot" data-v="@s.TextCode"></span><span class="align-middle small">@s.TextColor</span>
+                        </td>
+                        <td><a href="@Url.Action("Edit", "DevelopIssueState", new { id = s.IdObject })" title="@DevelopIssue.StateCfg_EditTitle">@s.TextLabel</a></td>
+                        <td>@s.TextLabelEn</td>
+                        <td><code>@s.TextCode</code></td>
+                        <td data-order="@s.NumberOrder">@s.NumberOrder</td>
+                        <td data-order="@s.NumberIssues">@s.NumberIssues</td>
+                        <td class="js-state-active" data-order="@(s.Is_Active ? 1 : 0)">
+                            <span class="badge @(s.Is_Active ? "bg-label-success" : "bg-label-secondary")">@(s.Is_Active ? DevelopIssue.StateCfg_Active : DevelopIssue.StateCfg_Inactive)</span>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a class="btn btn-sm btn-icon btn-text-secondary" href="@Url.Action("Edit", "DevelopIssueState", new { id = s.IdObject })" title="@DevelopIssue.StateCfg_EditTitle"><i class="ri ri-pencil-line"></i></a>
+                            <button type="button" class="btn btn-sm btn-icon btn-text-secondary js-state-toggle" data-active="@(s.Is_Active ? "1" : "0")"
+                                    title="@(s.Is_Active ? DevelopIssue.Btn_Deactivate : DevelopIssue.Btn_Activate)">
+                                <i class="ri @(s.Is_Active ? "ri-eye-off-line" : "ri-eye-line")"></i>
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section scripts
+{
+    <script>
+        (function ($) {
+            var i18n = @Html.Raw(i18n);
+            var setActiveUrl = '@Url.Action("SetActive", "DevelopIssueState")';
+
+            $(function () {
+                var options = TandemDataTablesList.applyListDefaults({
+                    order: [[4, 'asc']],
+                    colReorder: { iFixedColumnsRight: 1 },
+                    columnDefs: [{ targets: 7, orderable: false, searchable: false }]
+                });
+                /* Las filas vienen en el HTML: sin esto DataTables pide JSON a la propia página. */
+                delete options.ajax;
+                $('#DevelopIssueStatesList').DataTable(options);
+            });
+
+            function showMessage(ok, text) {
+                $('#developIssueStateMsg')
+                    .removeClass('d-none alert-success alert-danger')
+                    .addClass(ok ? 'alert-success' : 'alert-danger')
+                    .text(text || '');
+            }
+
+            /* Activar / desactivar: la pestaña del estado aparece o desaparece en US y Bugs. */
+            $(document).on('click', '.js-state-toggle', function () {
+                var $btn = $(this);
+                var $row = $btn.closest('tr');
+                var active = $btn.attr('data-active') !== '1';
+                $btn.prop('disabled', true);
+                $.post(setActiveUrl, {
+                    id: $row.data('state-id'),
+                    active: active,
+                    __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').first().val()
+                }).done(function (r) {
+                    showMessage(r && r.ok, r && r.message);
+                    if (!r || !r.ok) return;
+                    $btn.attr('data-active', active ? '1' : '0')
+                        .attr('title', active ? i18n.deactivate : i18n.activate)
+                        .find('i').attr('class', 'ri ' + (active ? 'ri-eye-off-line' : 'ri-eye-line'));
+                    var $cell = $row.find('.js-state-active').attr('data-order', active ? 1 : 0);
+                    $cell.html($('<span class="badge"></span>')
+                        .addClass(active ? 'bg-label-success' : 'bg-label-secondary')
+                        .text(active ? i18n.active : i18n.inactive));
+                    $('#DevelopIssueStatesList').DataTable().row($row).invalidate('dom').draw(false);
+                }).always(function () { $btn.prop('disabled', false); });
+            });
+        }(window.jQuery));
+    </script>
+}

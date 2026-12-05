@@ -312,6 +312,7 @@
         var data = new FormData();
         data.append('__RequestVerificationToken', form.elements.__RequestVerificationToken.value);
         data.append('id', id);
+        if (createdChatId) data.append('chatId', createdChatId);
         data.append(field(list[index]), list[index], list[index].name);
         return post(pop.getAttribute('data-detail-url'), data).then(function () {
             files.splice(files.indexOf(list[index]), 1);
@@ -319,7 +320,7 @@
         });
     }
 
-    var createdId = null, createdUrl = null, createdMsg = null;
+    var createdId = null, createdUrl = null, createdMsg = null, createdChatId = null;
     form.addEventListener('submit', function (e) {
         e.preventDefault();
         var submit = form.querySelector('[type="submit"]');
@@ -335,7 +336,7 @@
             var data = new FormData(form);
             if (list.length) data.append(field(list[0]), list[0], list[0].name);
             first = post(pop.getAttribute('data-create-url'), data).then(function (r) {
-                createdId = r.id; createdUrl = r.url; createdMsg = r.message;
+                createdId = r.id; createdUrl = r.url; createdMsg = r.message; createdChatId = r.chatId || null;
                 if (list.length) files.splice(files.indexOf(list[0]), 1);
                 list.shift();
             });
@@ -343,7 +344,7 @@
         first.then(function () { return sendRest(createdId, list, 0); })
             .then(function () {
                 var m = createdMsg, u = createdUrl;
-                createdId = createdUrl = createdMsg = null;
+                createdId = createdUrl = createdMsg = createdChatId = null;
                 reset();
                 say(m, 'ok', u);
             })

@@ -144,7 +144,7 @@ Al mostrar un número de oferta en un sitio nuevo, no devolver el texto plano: u
 1. Leer `_LayoutMaterio` para orden de scripts y `meta dt-user`.
 2. Cualquier tabla nueva con ColReorder: o **`columns.render`** en columnas con HTML, o **`iFixedColumnsRight`** acorde al número de columnas fijas a la derecha.
 3. No reintroducir `$.extend({}, init, defaults)` en ColReorder sin el parche de `datatables-state.js`.
-4. Cookies de UI: prefijos `dt_` (tablas), `tandem_menu_collapsed_` (menú) y `develop_issue_tab_` (pestaña Todos/Abiertos/En proceso/Cerrados de Develop › US y Bugs, `Scripts/Intranet/develop-issue.js`); siempre coherente con `dt-user`.
+4. Cookies de UI: prefijos `dt_` (tablas), `tandem_menu_collapsed_` (menú) y `develop_issue_tab_` (pestaña Todos o la de un estado de Develop › US y Bugs; las pestañas salen de `TSql_DevelopIssueState`, `Scripts/Intranet/develop-issue.js`); siempre coherente con `dt-user`.
 5. No commitear de forma rutinaria bajo `Desing/No_Publicar_*` salvo petición explícita.
 
 ---

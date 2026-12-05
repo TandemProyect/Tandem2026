@@ -2,7 +2,7 @@
 
 Vale para cualquier agente de programación (Devin, Cursor, VS Code/Copilot…). Se activa cuando el usuario dice «valora la id N» o «arregla el bug o la US id N».
 
-Registro: `TSql_DevelopIssue` (US o bug), `TSql_DevelopIssueDetail` (observaciones y capturas) y `TSql_DevelopIssueAssessment` (valoraciones). Pantalla: `/DevelopIssue`. Código: `DevelopIssueController`, `DevelopIssueRepository`, `DevelopIssueAssessmentService`.
+Registro: `TSql_DevelopIssue` (US o bug), `TSql_DevelopIssueChat` + `TSql_DevelopIssueChatFile` (conversación: mensajes con capturas y `.tnwall`), `TSql_DevelopIssueStateHistory` + `TSql_DevelopIssueStateHistoryFile` (cambios de estado con su observación y adjuntos) y `TSql_DevelopIssueAssessment` (valoraciones). Chat e histórico no se pueden modificar ni borrar (triggers). `TSql_DevelopIssueDetail` es lo de antes del 05/12/2026: ya no se escribe; su contenido pasó al primer mensaje del chat. La ficha muestra chat e histórico juntos, por fecha. Pantalla: `/DevelopIssue`. Código: `DevelopIssueController`, `DevelopIssueRepository`, `DevelopIssueAssessmentService`.
 
 ## Dos valoraciones
 
@@ -12,6 +12,8 @@ Registro: `TSql_DevelopIssue` (US o bug), `TSql_DevelopIssueDetail` (observacion
 | `AGENT` | Cualquier agente de programación, cuando se le pide | Lo mismo más el código del repositorio. |
 
 Tamaño (`TextSize`): `SMALL` hasta 2 h, `MEDIUM` de 2 a 8 h, `LARGE` más de 8 h o con decisiones de diseño.
+
+Estado (`TextState`): lo manda la tabla `TSql_DevelopIssueState` (código, nombre, nombre en inglés, color y orden), con FK `FK_TSql_DevelopIssue_TSql_DevelopIssueState` desde `TextState` a `TextCode`. Códigos: `OPEN` (Abierto), `DEBATE` (En debate: hay que decidir con Juan antes de programar), `WAITING` (Esperando una respuesta), `IN_PROGRESS` (En proceso), `REVERT` (Revertir), `CLOSED` (Cerrado). El nombre, el color, el orden y si está activo se cambian en **Configuración › Estados de US y Bugs** (`DevelopIssueStateController`, misma función `DevelopIssue`); ahí también se crean estados, con el código generado a partir del nombre. Un estado activo es una pestaña y una opción de los desplegables; al desactivarlo desaparece de los dos, pero las US y bugs que ya lo tienen lo conservan (y lo siguen mostrando con su nombre y color). No se borran estados. El código no cambia. Un estado nuevo es una fila más en la tabla: no hace falta tocar el esquema. Script `2026-12-05_create_TSql_DevelopIssueState.sql` (sustituye la restricción `CK_TSql_DevelopIssue_TextState`) y menú `2026-12-05_seed_TSql_UiTranslation_DevelopIssueStates.sql`, aplicados el 05/12/2026 en develop local, producción, `tdesingexport`, `atenkostagingnet` y `tdesingnet`. Para leer los códigos válidos: `SELECT TextCode, TextLabel FROM dbo.TSql_DevelopIssueState WHERE Is_Delete = 0 AND Is_Active = 1 ORDER BY NumberOrder;`.
 
 ## Acceso a las fichas: dos vías
 
@@ -25,8 +27,13 @@ Conexión: la cadena `IdentityConnection` de `Desing/Web.config` (no mostrar ni 
 -- Leer la ficha N
 SELECT IdObject, TextLabel, TextType, TextUrgency, TextState, DateIssue
 FROM dbo.TSql_DevelopIssue WHERE IdObject = @N AND Is_Delete = 0;
-SELECT IdObject, TextLabel, TextObservation, TextImagePath, TextFilePath, AddDateMade
-FROM dbo.TSql_DevelopIssueDetail WHERE LinkDevelopIssue = @N AND Is_Delete = 0 ORDER BY NumberOrder, IdObject;
+-- Chat: mensajes y sus adjuntos (TextFileKind IMAGE o WALL)
+SELECT c.IdObject, c.TextMessage, c.LinkMadeBy, c.AddDateMade, f.TextFileKind, f.TextLabel AS TextFileName, f.TextFilePath
+FROM dbo.TSql_DevelopIssueChat c LEFT JOIN dbo.TSql_DevelopIssueChatFile f ON f.LinkDevelopIssueChat = c.IdObject AND f.Is_Delete = 0
+WHERE c.LinkDevelopIssue = @N AND c.Is_Delete = 0 ORDER BY c.IdObject, f.NumberOrder;
+-- Cambios de estado (con su observación; adjuntos en TSql_DevelopIssueStateHistoryFile)
+SELECT IdObject, TextStateFrom, TextStateTo, TextObservation, LinkMadeBy, AddDateMade
+FROM dbo.TSql_DevelopIssueStateHistory WHERE LinkDevelopIssue = @N AND Is_Delete = 0 ORDER BY IdObject;
 SELECT TextSource, [TextSize], NumberHours, TextArea, TextAnalysis, AddDateMade
 FROM dbo.TSql_DevelopIssueAssessment WHERE LinkDevelopIssue = @N AND Is_Delete = 0 ORDER BY IdObject DESC;
 
@@ -35,15 +42,16 @@ INSERT INTO dbo.TSql_DevelopIssueAssessment
   (TextLabel, LinkDevelopIssue, TextSource, [TextSize], NumberHours, TextArea, TextAnalysis, TextModel, LinkMadeBy)
 VALUES (N'AGENT SMALL', @N, N'AGENT', N'SMALL', 1.5, N'zona afectada', N'análisis', N'cursor', N'agent');
 
--- Anotar observación
-INSERT INTO dbo.TSql_DevelopIssueDetail (TextLabel, LinkDevelopIssue, NumberOrder, TextObservation, LinkMadeBy)
-SELECT N'Nota del agente', @N, ISNULL(MAX(NumberOrder), 0) + 1, N'qué se cambió y cómo probarlo', N'agent'
-FROM dbo.TSql_DevelopIssueDetail WHERE LinkDevelopIssue = @N;
+-- Anotar mensaje en el chat
+INSERT INTO dbo.TSql_DevelopIssueChat (TextLabel, LinkDevelopIssue, TextMessage, LinkMadeBy)
+VALUES (N'Nota del agente', @N, N'qué se cambió y cómo probarlo', N'agent');
 
--- Cambiar estado (auditoría obligatoria)
+-- Cambiar estado (auditoría obligatoria) y anotarlo en el histórico, con la observación
 UPDATE dbo.TSql_DevelopIssue
 SET TextState = N'IN_PROGRESS', LinModifiedBy = N'agent', AddLastDateChange = GETDATE(), Ntimeschanged = Ntimeschanged + 1
 WHERE IdObject = @N AND Is_Delete = 0;
+INSERT INTO dbo.TSql_DevelopIssueStateHistory (TextLabel, LinkDevelopIssue, TextStateFrom, TextStateTo, TextObservation, LinkMadeBy)
+VALUES (N'Agente', @N, N'OPEN', N'IN_PROGRESS', N'por qué cambia', N'agent');
 ```
 
 Capturas: `TextImagePath` es una ruta relativa al sitio (`/Files/DevelopIssue/aaaa-mm/…`). Descargar de `https://www.tdesing.net` + ruta; las creadas en local están en `Desing/Files/DevelopIssue/`. Nunca `DELETE`.

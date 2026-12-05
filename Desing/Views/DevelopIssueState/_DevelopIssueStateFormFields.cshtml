@@ -1,0 +1,48 @@
+@model Desing.Helpers.DevelopIssueStateRow
+@using Desing.Helpers
+@using Desing.Resources
+@{
+    var color = DevelopIssueStates.IsColor(Model.TextColor) ? Model.TextColor : "#64748b";
+}
+<div class="col-12">
+    <div class="alert alert-info small mb-0">@DevelopIssue.StateCfg_Hint</div>
+</div>
+<div class="col-md-5">
+    <label class="form-label" for="TextLabel">@DevelopIssue.Lbl_NameRequired</label>
+    @Html.TextBoxFor(m => m.TextLabel, new { @class = "form-control", maxlength = "500", required = "required" })
+    @Html.ValidationMessageFor(m => m.TextLabel, "", new { @class = "text-danger small" })
+</div>
+<div class="col-md-5">
+    <label class="form-label" for="TextLabelEn">@DevelopIssue.Col_NameEn</label>
+    @Html.TextBoxFor(m => m.TextLabelEn, new { @class = "form-control", maxlength = "500" })
+    @Html.ValidationMessageFor(m => m.TextLabelEn, "", new { @class = "text-danger small" })
+</div>
+<div class="col-md-2">
+    <label class="form-label" for="TextColor">@DevelopIssue.Col_Color</label>
+    <input type="color" id="TextColor" name="TextColor" value="@color" class="form-control form-control-color w-100" />
+    @Html.ValidationMessageFor(m => m.TextColor, "", new { @class = "text-danger small" })
+</div>
+<div class="col-md-2">
+    <label class="form-label" for="NumberOrder">@DevelopIssue.Col_Order</label>
+    @Html.TextBoxFor(m => m.NumberOrder, new { @class = "form-control", type = "number", step = "1", required = "required" })
+    @Html.ValidationMessageFor(m => m.NumberOrder, "", new { @class = "text-danger small" })
+</div>
+<div class="col-md-4">
+    <label class="form-label d-block">@DevelopIssue.StateCfg_Active</label>
+    <div class="form-check mt-2">
+        @Html.CheckBoxFor(m => m.Is_Active, new { @class = "form-check-input" })
+        <label class="form-check-label" for="Is_Active">@DevelopIssue.Lbl_ActiveCheckbox</label>
+    </div>
+    @Html.ValidationMessageFor(m => m.Is_Active, "", new { @class = "text-danger small" })
+</div>
+@if (!string.IsNullOrEmpty(Model.TextCode))
+{
+    <div class="col-md-3">
+        <label class="form-label">@DevelopIssue.Col_Code</label>
+        <div class="form-control-plaintext"><code>@Model.TextCode</code></div>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label">@DevelopIssue.Col_Issues</label>
+        <div class="form-control-plaintext">@Model.NumberIssues</div>
+    </div>
+}

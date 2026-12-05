@@ -4152,3 +4152,23 @@ html.layout-menu-collapsed .layout-menu:not(:hover):not(.layout-menu-hover) .tan
     to { transform: rotate(360deg); }
 }
 
+/* Develop › US y Bugs: desplegable de estado con el color del estado (lista y ficha).
+   El color de cada estado sale de TSql_DevelopIssueState: Views/Shared/_DevelopIssueStateStyles.cshtml. */
+.develop-issue-state-select {
+    width: auto;
+    min-width: 8.5rem;
+    border-left-width: 4px;
+    font-weight: 600;
+}
+.develop-issue-state-select option { background: #fff; color: #334155; font-weight: 400; }
+/* Punto de color de cada pestaña de estado y de la pantalla Estados. */
+.develop-issue-dot {
+    display: inline-block;
+    width: .6rem;
+    height: .6rem;
+    margin-right: .35rem;
+    border-radius: 50%;
+    background-color: #94a3b8;
+    vertical-align: middle;
+}
+

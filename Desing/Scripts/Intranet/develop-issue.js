@@ -59,7 +59,7 @@
         if (!window.confirm(i18n.confirmDelete || '')) return;
         $.post(urls.deleteIssue, { id: $row.data('issue-id'), __RequestVerificationToken: token() }, function (r) {
             if (r && r.ok) {
-                var dt = $.fn.dataTable && $.fn.dataTable.isDataTable('#ListDevelopIssues') ? $('#ListDevelopIssues').DataTable() : null;
+                var dt = $.fn.dataTable && $.fn.dataTable.isDataTable('#DevelopIssuesList') ? $('#DevelopIssuesList').DataTable() : null;
                 if (dt) dt.row($row).remove().draw(false); else $row.remove();
             } else if (r && r.message) {
                 window.alert(r.message);
@@ -76,9 +76,14 @@
         });
     });
 
-    /* Pestañas Todos / Abiertos / En proceso / Cerrados. La última elegida se guarda por usuario en cookie. */
-    var TAB_STATES = ['ALL', 'OPEN', 'IN_PROGRESS', 'CLOSED'];
+    /* Pestañas Todos + una por estado (TSql_DevelopIssueState). La última elegida se guarda por usuario en cookie. */
     var activeTab = 'ALL';
+
+    function tabStates() {
+        var tabs = [];
+        $('.develop-issue-tabs [data-issue-tab]').each(function () { tabs.push($(this).attr('data-issue-tab')); });
+        return tabs;
+    }
 
     function tabCookieName() {
         var user = $('meta[name="dt-user"]').attr('content') || 'anon';
@@ -102,7 +107,7 @@
 
     if ($.fn.dataTable) {
         $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
-            if (settings.nTable.id !== 'ListDevelopIssues' || activeTab === 'ALL') return true;
+            if (settings.nTable.id !== 'DevelopIssuesList' || activeTab === 'ALL') return true;
             var row = settings.aoData[dataIndex];
             var state = row && row.nTr ? $(row.nTr).attr('data-issue-state') : '';
             return state === activeTab;
@@ -110,19 +115,64 @@
     }
 
     function applyTab(tab, save) {
-        if (TAB_STATES.indexOf(tab) < 0) tab = 'ALL';
+        if (tabStates().indexOf(tab) < 0) tab = 'ALL';
         activeTab = tab;
         $('.develop-issue-tabs [data-issue-tab]').each(function () {
             $(this).toggleClass('active', $(this).attr('data-issue-tab') === tab);
         });
         if (save) writeTabCookie(tab);
-        if ($.fn.dataTable && $.fn.dataTable.isDataTable('#ListDevelopIssues')) {
-            $('#ListDevelopIssues').DataTable().draw();
+        if ($.fn.dataTable && $.fn.dataTable.isDataTable('#DevelopIssuesList')) {
+            $('#DevelopIssuesList').DataTable().draw();
         }
     }
 
     $(document).on('click', '.develop-issue-tabs [data-issue-tab]', function () {
         applyTab($(this).attr('data-issue-tab'), true);
+    });
+
+    /* Chat de la ficha: abre en el último mensaje; Ctrl+Intro envía. */
+    $(function () {
+        var chat = $('.js-issue-chat')[0];
+        if (chat) chat.scrollTop = chat.scrollHeight;
+    });
+
+    $(document).on('keydown', '.js-issue-chat-text', function (e) {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            $(this).closest('form').trigger('submit');
+        }
+    });
+
+    $(document).on('submit', '#developIssueDetailForm', function () {
+        $(this).find('[type="submit"]').prop('disabled', true);
+    });
+
+    /* Cambio de estado desde el desplegable: se guarda al momento y la fila toma su color y pestaña. */
+    $(document).on('change', '.js-issue-state', function () {
+        var $sel = $(this);
+        var previous = $sel.attr('data-v');
+        $sel.prop('disabled', true);
+        $.post(urls.setState, { id: $sel.data('issue-id'), state: $sel.val(), __RequestVerificationToken: token() })
+            .done(function (r) {
+                if (!r || !r.ok) {
+                    $sel.val(previous);
+                    if (r && r.message) window.alert(r.message);
+                    return;
+                }
+                $sel.attr('data-v', r.state);
+                $sel.find('option').each(function () { this.defaultSelected = this.value === r.state; });
+                var $row = $sel.closest('tr[data-issue-id]');
+                /* En la ficha, el cambio aparece en el chat: se recarga. */
+                if (!$row.length) { if ($('.js-issue-chat').length) window.location.reload(); return; }
+                /* El color de la fila sigue a data-issue-state (_DevelopIssueStateStyles.cshtml). */
+                $row.attr('data-issue-state', r.state);
+                $sel.closest('td').attr('data-order', r.order).attr('data-search', r.text);
+                if ($.fn.dataTable && $.fn.dataTable.isDataTable('#DevelopIssuesList')) {
+                    $('#DevelopIssuesList').DataTable().row($row).invalidate('dom').draw(false);
+                }
+            })
+            .fail(function () { $sel.val(previous); })
+            .always(function () { $sel.prop('disabled', false); });
     });
 
     $(function () {

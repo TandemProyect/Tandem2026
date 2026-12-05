@@ -1,4 +1,4 @@
-using Desing.Repositories.RepositoryAtk60.ModulosATK60;
+﻿using Desing.Repositories.RepositoryAtk60.ModulosATK60;
 using Desing.Repositories.RepositoryCommun;
 using System;
 using System.Collections.Generic;
@@ -135,11 +135,30 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                     var alongInset = piece.PieceWidthMm < 2000
                         ? HoleInsetMm
                         : TumbadoAlongInsetMm(piece.PieceWidthMm);
+                    var tumbadoAlongs = new[] { alongInset, piece.PieceWidthMm - alongInset };
+                    // Tumbado de 1,20 junto al extremo de un muro de menos de 0,30 (madera en el tape): el
+                    // tirante de ese canto cae junto al tablón y se quita. Ese canto pasa a su agujero
+                    // interior (350 mm del extremo); el canto de la junta con el módulo vecino no cambia.
+                    var pieceStartMm = moduleBaseAlongMm + piece.AlongOffsetMm;
+                    var innerInset = TumbadoAlongInsetMm(piece.PieceWidthMm);
+                    if (innerInset > alongInset + 1d)
+                    {
+                        if (DroppedAtWallEnd(pieceStartMm + tumbadoAlongs[0], tiesBeyondWall, wallThicknessMm, wallLengthMm))
+                        {
+                            tumbadoAlongs[0] = innerInset;
+                        }
+
+                        if (DroppedAtWallEnd(pieceStartMm + tumbadoAlongs[1], tiesBeyondWall, wallThicknessMm, wallLengthMm))
+                        {
+                            tumbadoAlongs[1] = piece.PieceWidthMm - innerInset;
+                        }
+                    }
+
                     var pieceTop = piece.UpOffsetMm + piece.PieceHeightMm;
                     var heightLimit = wallHeightMm > pieceTop ? wallHeightMm : pieceTop;
                     PlaceRow(
-                        outElements, anchor, idWall, moduleBaseAlongMm + piece.AlongOffsetMm,
-                        piece.UpOffsetMm, new[] { alongInset, piece.PieceWidthMm - alongInset },
+                        outElements, anchor, idWall, pieceStartMm,
+                        piece.UpOffsetMm, tumbadoAlongs,
                         rows.ToArray(),
                         wing, yawRad, ux, uz, faceSign,
                         heightLimit, wallThicknessMm, wallLengthMm, piece.PieceWidthMm, tiesBeyondWall, trimStartTie, trimEndTie, trimStartJointMm, trimEndJointMm);
@@ -235,9 +254,7 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 // Menos de 0,30: el cierre lo pone el tablón del extremo.
                 // El tirante del panel, a 44 mm del borde, caía en el fenólico.
                 // El suplemento del TapeS2 sí usa ese tirante de fin de panel.
-                if (!tiesBeyondWall
-                    && wallThicknessMm < 300d
-                    && (alongMm < 100d || (wallLengthMm > 1d && alongMm > wallLengthMm - 100d)))
+                if (DroppedAtWallEnd(alongMm, tiesBeyondWall, wallThicknessMm, wallLengthMm))
                 {
                     continue;
                 }
@@ -334,6 +351,14 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             }
 
             return "230" + (step / 10).ToString("000");
+        }
+
+        /// <summary>Tirante a menos de 100 mm del extremo de un muro de menos de 0,30: lo cierra el tablón.</summary>
+        private static bool DroppedAtWallEnd(double alongMm, bool tiesBeyondWall, double wallThicknessMm, double wallLengthMm)
+        {
+            return !tiesBeyondWall
+                && wallThicknessMm < 300d
+                && (alongMm < 100d || (wallLengthMm > 1d && alongMm > wallLengthMm - 100d));
         }
 
         /// <summary>

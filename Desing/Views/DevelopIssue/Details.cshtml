@@ -4,7 +4,9 @@
 @{
     ViewBag.Title = Model.TextLabel;
     var assessments = ViewBag.Assessments as List<DevelopIssueAssessmentRow> ?? new List<DevelopIssueAssessmentRow>();
-    var details = ViewBag.IssueDetails as List<DevelopIssueDetailRow> ?? new List<DevelopIssueDetailRow>();
+    var timeline = ViewBag.Timeline as List<DevelopIssueTimelineItem> ?? new List<DevelopIssueTimelineItem>();
+    var currentUserId = ViewBag.CurrentUserId as string;
+    var draft = TempData["DevelopIssueDraft"] as string;
     var ok = TempData["DevelopIssueOk"] as string;
     var error = TempData["DevelopIssueError"] as string;
 }
@@ -15,7 +17,7 @@
             <a href="@Url.Action("Index", "Home")">@DevelopIssue.Common_Home</a> /
             @DevelopIssue.Common_Develop /
             <a href="@Url.Action("Index", "DevelopIssue")">@DevelopIssue.Index_Breadcrumb</a> /
-        </span> @Model.TextLabel
+        </span> @DevelopIssueCodes.IdBadge(Model.TextType, Model.IdObject) @Model.TextLabel
     </h4>
     <a class="btn btn-warning" href="@Url.Action("Edit", "DevelopIssue", new { id = Model.IdObject })">
         <i class="icon-base ri ri-pencil-line me-1"></i> @Common.Btn_Edit
@@ -34,6 +36,8 @@
 <div class="card mb-4">
     <div class="card-body">
         <dl class="row mb-0">
+            <dt class="col-sm-3">ID</dt>
+            <dd class="col-sm-9">@DevelopIssueCodes.IdBadge(Model.TextType, Model.IdObject)</dd>
             <dt class="col-sm-3">@DevelopIssue.Col_Name</dt>
             <dd class="col-sm-9">@Model.TextLabel</dd>
             <dt class="col-sm-3">@DevelopIssue.Col_Type</dt>
@@ -41,7 +45,7 @@
             <dt class="col-sm-3">@DevelopIssue.Col_Urgency</dt>
             <dd class="col-sm-9"><span class="badge rounded-pill @DevelopIssueCodes.UrgencyBadge(Model.TextUrgency)">@DevelopIssueCodes.UrgencyText(Model.TextUrgency)</span></dd>
             <dt class="col-sm-3">@DevelopIssue.Col_State</dt>
-            <dd class="col-sm-9"><span class="badge rounded-pill @DevelopIssueCodes.StateBadge(Model.TextState)">@DevelopIssueCodes.StateText(Model.TextState)</span></dd>
+            <dd class="col-sm-9">@Html.Partial("_DevelopIssueStateSelect", Model)</dd>
             <dt class="col-sm-3">@DevelopIssue.Col_Date</dt>
             <dd class="col-sm-9">@Model.DateIssue.ToShortDateString()</dd>
         </dl>
@@ -84,62 +88,107 @@
     </div>
 </div>
 
-<div class="card mb-4">
-    <h5 class="card-header">@DevelopIssue.Details_Title</h5>
+<div class="card mb-4" id="issue-chat">
+    <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <h5 class="mb-0">@DevelopIssue.Chat_Title</h5>
+        <small class="text-muted"><i class="ri ri-lock-line me-1"></i>@DevelopIssue.Chat_ReadOnly</small>
+    </div>
     <div class="card-body">
-        @if (details.Count == 0)
-        {
-            <p class="text-muted mb-0">@DevelopIssue.Details_Empty</p>
-        }
-        @foreach (var d in details)
-        {
-            <div class="border rounded p-3 mb-3 js-issue-detail" data-detail-id="@d.IdObject">
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                    <small class="text-muted">@string.Format(DevelopIssue.Details_By, d.TextMadeBy, d.AddDateMade.ToString("g"))</small>
-                    <button type="button" class="btn btn-sm btn-icon btn-text-danger js-issue-detail-delete" title="@DevelopIssue.List_DeleteTooltip">
-                        <i class="ri ri-delete-bin-line"></i>
-                    </button>
-                </div>
-                @if (!string.IsNullOrWhiteSpace(d.TextObservation))
+        <div class="dev-issue-chat js-issue-chat">
+            @if (timeline.Count == 0)
+            {
+                <p class="text-muted text-center my-4">@DevelopIssue.Chat_Empty</p>
+            }
+            @foreach (var item in timeline)
+            {
+                var mine = !item.IsStateChange && !string.IsNullOrEmpty(currentUserId) && item.MadeBy == currentUserId;
+                if (item.IsStateChange)
                 {
-                    <p class="mb-2" style="white-space:pre-wrap">@d.TextObservation</p>
-                }
-                @if (!string.IsNullOrWhiteSpace(d.TextImagePath))
-                {
-                    <a class="js-issue-image-link" href="@Url.Content("~" + d.TextImagePath)" target="_blank" rel="noopener">
-                        <img src="@Url.Content("~" + d.TextImagePath)" alt="@d.TextLabel" class="img-fluid rounded border" style="max-height:320px" />
-                    </a>
-                    <div class="mt-2">
-                        <button type="button" class="btn btn-sm btn-outline-primary js-issue-image-edit">
-                            <i class="ri ri-brush-line me-1"></i>@DevelopIssue.Btn_EditImage
-                        </button>
+                    <div class="dev-issue-chat__event">
+                        <div class="dev-issue-chat__meta">
+                            <strong>@item.MadeByName</strong> · @item.Date.ToString("g")
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center justify-content-center gap-1">
+                            @if (item.IsInitial)
+                            {
+                                <span class="text-muted">@DevelopIssue.History_Initial:</span>
+                            }
+                            else
+                            {
+                                <span class="badge rounded-pill develop-issue-state-pill" data-v="@item.FromState">@DevelopIssueCodes.StateText(item.FromState)</span>
+                                <i class="ri ri-arrow-right-line text-muted"></i>
+                            }
+                            <span class="badge rounded-pill develop-issue-state-pill" data-v="@item.ToState">@DevelopIssueCodes.StateText(item.ToState)</span>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(item.Message) || item.Files.Count > 0)
+                        {
+                            <div class="dev-issue-chat__bubble dev-issue-chat__bubble--state develop-issue-state-pill" data-v="@item.ToState">
+                                @Html.Partial("_DevelopIssueChatBody", item, new ViewDataDictionary { { "IssueId", Model.IdObject } })
+                            </div>
+                        }
                     </div>
                 }
-                @if (!string.IsNullOrWhiteSpace(d.TextFilePath))
+                else
                 {
-                    <a class="btn btn-sm btn-outline-secondary" href="@Url.Action("DownloadFile", "DevelopIssue", new { id = Model.IdObject, detailId = d.IdObject })">
-                        <i class="ri ri-file-shield-2-line me-1"></i>@d.TextLabel
-                    </a>
+                    <div class="dev-issue-chat__row @(mine ? "dev-issue-chat__row--mine" : "")">
+                        <div class="dev-issue-chat__bubble">
+                            <div class="dev-issue-chat__meta"><strong>@item.MadeByName</strong> · @item.Date.ToString("g")</div>
+                            @Html.Partial("_DevelopIssueChatBody", item, new ViewDataDictionary { { "IssueId", Model.IdObject } })
+                        </div>
+                    </div>
                 }
+            }
+        </div>
+
+        @using (Html.BeginForm("AddDetail", "DevelopIssue", new { id = Model.IdObject }, FormMethod.Post, new { @class = "dev-issue-chat__composer", role = "form", @id = "developIssueDetailForm", enctype = "multipart/form-data" }))
+        {
+            @Html.AntiForgeryToken()
+            <textarea name="observation" class="form-control js-issue-chat-text" rows="3" placeholder="@DevelopIssue.Chat_Placeholder">@draft</textarea>
+            <div class="d-flex flex-wrap align-items-end gap-2 mt-2">
+                <div>
+                    <label class="form-label small mb-1" for="captures">@DevelopIssue.Lbl_Captures</label>
+                    <input type="file" id="captures" name="captures" class="form-control form-control-sm js-issue-captures" accept=".png,.jpg,.jpeg,.gif,.webp,image/*" multiple />
+                </div>
+                <div>
+                    <label class="form-label small mb-1" for="walls">@DevelopIssue.Lbl_Walls</label>
+                    <input type="file" id="walls" name="walls" class="form-control form-control-sm" accept=".tnwall" multiple />
+                </div>
+                <div>
+                    <label class="form-label small mb-1" for="chatState">@DevelopIssue.Btn_ChangeState</label>
+                    <select id="chatState" name="state" class="form-select form-select-sm">
+                        <option value="">@DevelopIssue.Chat_KeepState</option>
+                        @foreach (var c in DevelopIssueStates.ChoicesFor(Model.TextState).Where(c => c != Model.TextState))
+                        {
+                            <option value="@c">@DevelopIssueCodes.StateText(c)</option>
+                        }
+                    </select>
+                </div>
+                <div class="ms-auto d-flex gap-2">
+                    <a href="@Url.Action("Index", "DevelopIssue")" class="btn btn-outline-secondary">@Common.Btn_Back</a>
+                    <button type="submit" class="btn btn-primary"><i class="ri ri-send-plane-2-line me-1"></i>@DevelopIssue.Chat_Send</button>
+                </div>
             </div>
+            <div class="form-text"><i class="ri ri-clipboard-line me-1"></i>@DevelopIssue.Ph_Paste · @DevelopIssue.StateModal_Hint</div>
+            <div class="d-flex flex-wrap gap-2 mt-2 js-issue-preview"></div>
         }
     </div>
 </div>
 
-<div class="card mb-4">
-    <h5 class="card-header">@DevelopIssue.Details_AddTitle</h5>
-    <div class="card-body">
-        @using (Html.BeginForm("AddDetail", "DevelopIssue", new { id = Model.IdObject }, FormMethod.Post, new { @class = "row g-3", role = "form", @id = "developIssueDetailForm", enctype = "multipart/form-data" }))
-        {
-            @Html.AntiForgeryToken()
-            @Html.Partial("_DevelopIssueDetailFields")
-            <div class="col-12 border-top pt-3 d-flex justify-content-end gap-2 tandem-form-actions mt-2">
-                <a href="@Url.Action("Index", "DevelopIssue")" class="btn btn-outline-secondary">@Common.Btn_Back</a>
-                <button type="submit" class="btn btn-primary">@DevelopIssue.Btn_AddDetail</button>
-            </div>
-        }
-    </div>
-</div>
+<style>
+    .dev-issue-chat { max-height: 620px; overflow-y: auto; padding: 4px 6px 12px; margin-bottom: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
+    .dev-issue-chat__row { display: flex; margin: 10px 0; }
+    .dev-issue-chat__row--mine { justify-content: flex-end; }
+    .dev-issue-chat__bubble { max-width: 78%; padding: 8px 12px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px 12px 12px 2px; box-shadow: 0 1px 2px rgba(15,23,42,.06); }
+    .dev-issue-chat__row--mine .dev-issue-chat__bubble { background: #e0f2fe; border-color: #bae6fd; border-radius: 12px 12px 2px 12px; }
+    .dev-issue-chat__meta { font-size: 11px; color: #64748b; margin-bottom: 4px; }
+    .dev-issue-chat__text { white-space: pre-wrap; margin: 0; }
+    .dev-issue-chat__event { text-align: center; margin: 14px auto; max-width: 85%; }
+    .dev-issue-chat__bubble--state { max-width: 100%; margin-top: 6px; text-align: left; border-left-width: 4px; border-radius: 8px; }
+    .dev-issue-chat__files { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+    .dev-issue-chat__files img { max-height: 180px; max-width: 260px; }
+    .dev-issue-chat__composer { border-top: 1px solid #e2e8f0; padding-top: 12px; }
+</style>
+@Html.Partial("_DevelopIssueStateStyles")
 
 @Html.Partial("_IntranetAuditSection", (Desing.Models.IntranetAuditDisplayModel)ViewBag.Audit)
 
@@ -190,10 +239,11 @@
         };
         window.developIssueUrls = {
             deleteDetail: '@Url.Action("DeleteDetail", "DevelopIssue")',
+            setState: '@Url.Action("SetState", "DevelopIssue")',
             issueId: @Model.IdObject
         };
     </script>
-    <script src="@Url.Content("~/Scripts/Intranet/develop-issue.js")?v=20261205"></script>
+    <script src="@Url.Content("~/Scripts/Intranet/develop-issue.js")?v=20261205f"></script>
     <script>
         $('#developIssueAssess').on('click', function () {
             var btn = $(this), label = btn.find('span'), text = label.text(), msg = $('#developIssueAssessMsg');
@@ -209,5 +259,5 @@
             }).always(function () { btn.prop('disabled', false); label.text(text); });
         });
     </script>
-    <script src="@Url.Content("~/Scripts/Intranet/develop-issue-editor.js")?v=20261123a"></script>
+    <script src="@Url.Content("~/Scripts/Intranet/develop-issue-editor.js")?v=20261205a"></script>
 }
