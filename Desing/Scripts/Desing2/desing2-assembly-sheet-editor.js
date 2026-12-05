@@ -4,7 +4,7 @@
  * con desplazamiento y la escala por defecto debajo. Cada vista colocada tiene su escala (selector debajo de ella). Las vistas se arrastran a la hoja; ahí se mueven o se quitan.
  * El PDF sale a tamaño real. Lo colocado se guarda en el navegador por diseño.
  */
-import { SHEET_SIZES, SHEET_SCALES, sheetLayout, itemPaperSize, placedInside, dropPosition, sheetScaleText, panelLegend, sheetPdfDefinition } from './desing2-assembly-sheet.js?v=20261202c';
+import { SHEET_SIZES, SHEET_SCALES, sheetLayout, itemPaperSize, placedInside, dropPosition, sheetScaleText, panelLegend, sheetPdfDefinition, stampDrawing, normalizePages, addPage, removePage, pagesWithItem } from './desing2-assembly-sheet.js?v=20261205c';
 import { renderView, loadPdfMake, viewPdfDefinition } from './desing2-assembly-view-pdf.js?v=20261201b';
 import { capturePdfDefinition } from './desing2-assembly-captures.js?v=20261202b';
 import { listAttachments, uploadAttachment, deleteAttachment, renderPdfPages, renderDocx, attachmentItemId, attachmentItemTitle } from './desing2-assembly-attachments.js?v=20261202a';
@@ -24,7 +24,9 @@ function addStyle() {
         '.d2-sheet__bar{display:flex;align-items:center;gap:.6rem;padding:.5rem .8rem;background:#fff;border-bottom:1px solid #d5dbe3;font-size:.85rem}' +
         '.d2-sheet__status{margin-left:auto;color:#52606d}.d2-sheet__status.is-warn{color:#b42318;font-weight:600}' +
         '.d2-sheet__body{flex:1;display:flex;gap:1rem;min-height:0;padding:1rem;background:#eef1f4}' +
-        '.d2-sheet__left{flex:1;display:flex;flex-direction:column;min-width:0}' +
+        '.d2-sheet__left{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}' +
+        '.d2-sheet__newpage{position:absolute;top:.5rem;right:.75rem;z-index:6}.d2-sheet__pager{margin-left:auto;display:flex;align-items:center;gap:.3rem}' +
+        '.d2-sheet__pagelabel{background:#3b82f6;color:#fff;font-weight:600;padding:.2rem .9rem;border-radius:.25rem;white-space:nowrap}.d2-sheet__elsewhere{color:#2563eb;font-size:.72rem;font-weight:600}' +
         '.d2-sheet__main{flex:1;overflow:hidden;min-height:0;position:relative;cursor:grab;touch-action:none}.d2-sheet__main.is-pan{cursor:grabbing}' +
         '.d2-sheet__foot{display:flex;align-items:center;gap:.4rem;padding-top:.5rem;font-size:.8rem}' +
         '.d2-sheet__foot select{font-size:.8rem;padding:.1rem .3rem;border:1px solid #9aa5b1;border-radius:.25rem;background:#fff}' +
@@ -40,6 +42,7 @@ function addStyle() {
         '.d2-sheet__thumb img{display:block;width:100%;max-height:9rem;object-fit:contain;pointer-events:none}' +
         '.d2-sheet__thumb small{color:#52606d}.d2-sheet__thumb.is-placed{opacity:.55}' +
         '.d2-sheet__busy{color:#52606d;font-size:.8rem;padding:.3rem}' +
+        '.d2-sheet__stamp{position:absolute;pointer-events:none;font-family:Roboto,Arial,sans-serif}.d2-sheet__sector{width:14rem;display:inline-block}' +
         '.d2-sheet__tabload{order:-1;display:flex;align-items:center;gap:.6rem;padding:.6rem;color:#1f2933;font-size:.85rem;font-weight:600}' +
         '.d2-sheet__tabload .d2-sheet__spin{width:1.6rem;height:1.6rem;border-width:.22rem;flex:0 0 auto}' +
         '.d2-sheet__stage{position:absolute;left:0;top:0;transform-origin:0 0}' +
@@ -80,10 +83,14 @@ function writeStore(designId, data) {
     } catch (_e) { /* sin espacio: no se guarda */ }
 }
 
-/** Borra la hoja guardada del diseño (vistas colocadas); conserva formato, escala y «ocultar controles». */
+/** Borra la hoja guardada del diseño: queda un solo plano vacío con el formato del primero; conserva la escala. */
 export function clearSheet(designId) {
     const store = readStore(designId);
+    const first = normalizePages(store).pages[0];
+    store.pages = [{ paper: first.paper, placed: {} }];
+    store.page = 0;
     store.placed = {};
+    store.paper = first.paper;
     writeStore(designId, store);
 }
 
@@ -135,6 +142,27 @@ function imageToDataUrl(url) {
     });
 }
 
+/** Logo del sello: PNG con transparencia (va sobre el color de la empresa) y su tamaño en px. */
+function loadLogo(url) {
+    if (!url) return Promise.resolve(null);
+    return new Promise(function (resolve) {
+        const img = new Image();
+        img.onload = function () {
+            try {
+                const c = document.createElement('canvas');
+                c.width = img.naturalWidth || 400;
+                c.height = img.naturalHeight || 120;
+                c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                resolve({ dataUrl: c.toDataURL('image/png'), w: c.width, h: c.height });
+            } catch (_e) {
+                resolve(null);
+            }
+        };
+        img.onerror = function () { resolve(null); };
+        img.src = url;
+    });
+}
+
 function labeledSelect(label, values, text) {
     const foot = el('div', 'd2-sheet__foot');
     foot.appendChild(el('span', '', label));
@@ -158,12 +186,19 @@ export function openSheetEditor(opts) {
     const t = opts.texts || {};
     const notify = opts.notify || function () {};
     const store = readStore(opts.designId);
-    store.placed = store.placed && typeof store.placed === 'object' ? store.placed : {};
+    // Varios planos por diseño: store.pages [{ paper, placed }]; store.placed / store.paper = los de la página actual.
+    const norm = normalizePages(store);
+    store.pages = norm.pages;
+    store.page = norm.page;
+    store.placed = store.pages[store.page].placed;
+    store.paper = store.pages[store.page].paper;
     // «Hoja limpia» no se guarda: al abrir, los tiradores y selectores se ven.
     store.hideControls = false;
     // La hoja es de un diseño concreto: si el diseño cambió (otra huella), se empieza vacía.
     if (opts.signature && store.signature !== opts.signature) {
-        store.placed = {};
+        store.pages = [{ paper: store.paper, placed: {} }];
+        store.page = 0;
+        store.placed = store.pages[0].placed;
         store.signature = opts.signature;
         writeStore(opts.designId, store);
     }
@@ -227,6 +262,53 @@ export function openSheetEditor(opts) {
     fitBtn.type = 'button';
     paper.foot.appendChild(fitBtn);
     paper.foot.appendChild(el('small', '', t.navHint || 'Rueda: zoom · Arrastrar el papel o botón central: mover'));
+
+    /* Sello: datos del servidor (Desing_2/AssemblyStamp); el sector se edita aquí y se guarda en el diseño. */
+    const stamp = { data: { footer: [] }, logoDataUrl: '', logoSize: null };
+    const sectorInput = el('input', 'form-control form-control-sm d2-sheet__sector');
+    sectorInput.type = 'text';
+    sectorInput.maxLength = 250;
+    sectorInput.placeholder = t.sectorPlaceholder || 'Sector del diseño';
+    sectorInput.title = t.sectorHint || 'Sector del sello (se guarda en el diseño)';
+    paper.foot.insertBefore(el('span', '', t.sector || 'Sector'), fitBtn);
+    paper.foot.insertBefore(sectorInput, fitBtn);
+    sectorInput.addEventListener('change', function () {
+        stamp.data.sector = sectorInput.value.trim();
+        draw();
+        if (!opts.sectorUrl) return;
+        const fd = new FormData();
+        fd.append('designId', String(opts.designId));
+        fd.append('sector', stamp.data.sector);
+        fetch(opts.sectorUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (res) { if (!res || !res.ok) throw new Error((res && res.message) || 'Sector'); })
+            .catch(function (err) { notify((err && err.message) || 'Sector'); });
+    });
+    function stampNow(layout, placed) {
+        return Object.assign({}, stamp.data, {
+            date: todayText(),
+            planNumber: String(store.page + 1),
+            revision: stamp.data.revision || '0',
+            logo: stamp.logoDataUrl ? stamp.logoSize : null,
+            scale: sheetScaleText(placed.filter(function (p) { return placedInside(p, layout); }).map(function (p) { return { scale: p.scale, noScale: p.item.noScale }; }), t.various),
+        });
+    }
+    function loadStamp() {
+        const url = opts.stampUrl ? opts.stampUrl + (opts.stampUrl.indexOf('?') >= 0 ? '&' : '?') + 'designId=' + encodeURIComponent(opts.designId) : '';
+        const req = url
+            ? fetch(url, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).catch(function () { return null; })
+            : Promise.resolve(null);
+        return req.then(function (res) {
+            if (res && res.ok) stamp.data = res;
+            sectorInput.value = stamp.data.sector || '';
+            // Logo propio del sello: sin él, el sello va sin logo (no se usa el de la empresa).
+            return loadLogo(res && res.ok ? res.logoUrl : '');
+        }).then(function (logo) {
+            stamp.logoDataUrl = logo ? logo.dataUrl : '';
+            stamp.logoSize = logo ? { w: logo.w, h: logo.h } : null;
+            draw();
+        });
+    }
 
     /* Vista de la hoja: zoom y desplazamiento (px dentro del área de la hoja). */
     const VIEW_ZOOM_MIN = 0.3;
@@ -400,8 +482,78 @@ export function openSheetEditor(opts) {
     function save() {
         store.paper = paper.select.value;
         store.scale = Number(scale.select.value);
+        store.pages[store.page].paper = store.paper;
+        store.pages[store.page].placed = store.placed;
         writeStore(opts.designId, store);
     }
+
+    /* Planos (páginas): cada uno con su formato y sus vistas. Deshacer / rehacer es del plano abierto. */
+    const newPageBtn = el('button', 'btn btn-sm btn-primary d2-sheet__newpage');
+    newPageBtn.type = 'button';
+    newPageBtn.innerHTML = '<i class="icon-base ri ri-add-line" aria-hidden="true"></i> ' + escHtml(t.newPage || 'Nuevo plano');
+    newPageBtn.title = t.newPageHint || 'Añadir un plano vacío para las vistas que no caben';
+    left.appendChild(newPageBtn);
+    const pager = el('div', 'd2-sheet__pager');
+    const prevBtn = el('button', 'btn btn-sm btn-primary');
+    prevBtn.type = 'button';
+    prevBtn.innerHTML = '<i class="icon-base ri ri-arrow-left-s-line" aria-hidden="true"></i>';
+    prevBtn.setAttribute('aria-label', t.prevPage || 'Plano anterior');
+    const pageLabel = el('span', 'd2-sheet__pagelabel');
+    const nextBtn = el('button', 'btn btn-sm btn-primary');
+    nextBtn.type = 'button';
+    nextBtn.innerHTML = '<i class="icon-base ri ri-arrow-right-s-line" aria-hidden="true"></i>';
+    nextBtn.setAttribute('aria-label', t.nextPage || 'Plano siguiente');
+    const delPageBtn = el('button', 'btn btn-sm btn-outline-danger');
+    delPageBtn.type = 'button';
+    delPageBtn.innerHTML = '<i class="icon-base ri ri-delete-bin-line" aria-hidden="true"></i>';
+    delPageBtn.title = t.deletePage || 'Borrar este plano';
+    delPageBtn.setAttribute('aria-label', delPageBtn.title);
+    pager.appendChild(prevBtn);
+    pager.appendChild(pageLabel);
+    pager.appendChild(nextBtn);
+    pager.appendChild(delPageBtn);
+    paper.foot.appendChild(pager);
+    function syncPager() {
+        pageLabel.textContent = fmt(t.pageOf || 'Página {0}/{1}', [store.page + 1, store.pages.length]);
+        prevBtn.disabled = store.page <= 0;
+        nextBtn.disabled = store.page >= store.pages.length - 1;
+        delPageBtn.disabled = store.pages.length <= 1;
+    }
+    function goPage(index) {
+        if (index < 0 || index >= store.pages.length) return;
+        save();
+        store.page = index;
+        store.placed = store.pages[index].placed;
+        store.paper = store.pages[index].paper;
+        paper.select.value = store.paper;
+        undoStack.length = 0;
+        redoStack.length = 0;
+        syncHistoryButtons();
+        selectedId = null;
+        view.ready = false;
+        save();
+        syncPager();
+        setLoading(true, t.rendering || 'Pintando la vista…').then(function () {
+            draw();
+            paintList();
+            setLoading(false);
+        });
+    }
+    prevBtn.addEventListener('click', function () { goPage(store.page - 1); });
+    nextBtn.addEventListener('click', function () { goPage(store.page + 1); });
+    newPageBtn.addEventListener('click', function () {
+        save();
+        goPage(addPage(store.pages, paper.select.value));
+    });
+    delPageBtn.addEventListener('click', function () {
+        if (store.pages.length <= 1) return;
+        if (!window.confirm(fmt(t.deletePageConfirm || '¿Borrar el plano {0} y sus vistas colocadas?', [store.page + 1]))) return;
+        const next = removePage(store.pages, store.page);
+        store.page = next;
+        store.placed = store.pages[next].placed;
+        goPage(next);
+    });
+    syncPager();
 
     /* Deshacer / rehacer: fotos de las vistas colocadas (posición, escala y estilo). */
     const undoStack = [];
@@ -525,6 +677,7 @@ export function openSheetEditor(opts) {
         }
         shown.forEach(function (item) {
             const th = el('div', 'd2-sheet__thumb' + (store.placed[item.id] ? ' is-placed' : ''));
+            const elsewhere = pagesWithItem(store.pages, item.id, store.page);
             th.draggable = true;
             th.title = t.dragHint || 'Arrástrala a la hoja';
             const img = el('img');
@@ -534,6 +687,10 @@ export function openSheetEditor(opts) {
             const name = el('div', '', item.title);
             name.appendChild(el('br'));
             name.appendChild(el('small', '', sizeText(item)));
+            if (elsewhere.length) {
+                name.appendChild(el('br'));
+                name.appendChild(el('span', 'd2-sheet__elsewhere', fmt(t.inPages || 'En plano {0}', [elsewhere.join(', ')])));
+            }
             th.appendChild(name);
             if (store.placed[item.id]) {
                 const un = el('button', 'd2-sheet__unplace', t.remove || 'Quitar de la hoja');
@@ -596,12 +753,57 @@ export function openSheetEditor(opts) {
         zone('d2-sheet__zone', layout.column);
         zone('d2-sheet__zone', layout.block);
         const fontPx = Math.max(7, Math.min(12, layout.width / 95)) * 0.3528 * k;
-        const block = zone('d2-sheet__block', layout.block);
-        block.style.fontSize = fontPx + 'px';
-        block.innerHTML = '<div style="font-weight:700;font-size:1.4em">' + escHtml(t.sheetTitle || 'PLANO DE MONTAJE') + '</div>' +
-            '<div>' + escHtml(opts.context) + '</div>' +
-            '<div>' + escHtml(t.design || 'Diseño') + ': ' + escHtml(opts.designId) + ' · ' + escHtml(t.scale || 'Escala') + ' ' +
-            escHtml(sheetScaleText(placed.filter(function (p) { return placedInside(p, layout); }).map(function (p) { return { scale: p.scale, noScale: p.item.noScale }; }), t.various)) + ' · ' + layout.key + '</div>';
+        const prims = stampDrawing(layout.block, stampNow(layout, placed), t);
+        prims.forEach(function (p) {
+            let node;
+            if (p.t === 'image') {
+                if (!stamp.logoDataUrl) return;
+                node = el('img', 'd2-sheet__stamp');
+                node.src = stamp.logoDataUrl;
+                node.alt = '';
+            } else {
+                node = el('div', 'd2-sheet__stamp');
+            }
+            if (p.t === 'line') {
+                const lw = Math.max(1, p.width * k);
+                node.style.left = (Math.min(p.x1, p.x2) * k) + 'px';
+                node.style.top = (Math.min(p.y1, p.y2) * k) + 'px';
+                node.style.width = Math.max(lw, Math.abs(p.x2 - p.x1) * k) + 'px';
+                node.style.height = Math.max(lw, Math.abs(p.y2 - p.y1) * k) + 'px';
+                node.style.background = '#1f2933';
+            } else {
+                node.style.left = (p.x * k) + 'px';
+                node.style.top = (p.y * k) + 'px';
+                node.style.width = (p.w * k) + 'px';
+                if (p.t === 'rect') {
+                    node.style.height = (p.h * k) + 'px';
+                    node.style.background = p.fill;
+                } else if (p.t === 'image') {
+                    node.style.height = (p.h * k) + 'px';
+                } else {
+                    if (Array.isArray(p.runs)) {
+                        p.runs.forEach(function (run) {
+                            const span = el('span', '', run.text);
+                            if (run.bold) span.style.fontWeight = '700';
+                            if (run.italic) span.style.fontStyle = 'italic';
+                            if (run.underline) span.style.textDecoration = 'underline';
+                            node.appendChild(span);
+                        });
+                    } else {
+                        node.textContent = p.text;
+                    }
+                    node.style.fontSize = (p.size * k) + 'px';
+                    node.style.lineHeight = '1.2';
+                    node.style.whiteSpace = 'nowrap';
+                    node.style.overflow = 'hidden';
+                    node.style.color = p.color;
+                    node.style.textAlign = p.align;
+                    if (p.bold) node.style.fontWeight = '700';
+                    if (p.italic) node.style.fontStyle = 'italic';
+                }
+            }
+            stage.appendChild(node);
+        });
         if (legend.length) {
             const lg = zone('d2-sheet__block', layout.legend);
             lg.style.fontSize = (fontPx * 0.9) + 'px';
@@ -884,7 +1086,8 @@ export function openSheetEditor(opts) {
             context: opts.context,
             designId: opts.designId,
             date: todayText(),
-            logoDataUrl: logoDataUrl,
+            stamp: stampNow(layout, placedList()),
+            logoDataUrl: stamp.logoDataUrl,
         });
     }
 
@@ -911,7 +1114,7 @@ export function openSheetEditor(opts) {
             return;
         }
         const now = new Date();
-        const defName = (t.saveDefaultName || 'Plano de montaje') + ' ' + todayText() + ' ' + ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
+        const defName = (t.saveDefaultName || 'Plano de montaje') + ' ' + (store.page + 1) + ' · ' + todayText() + ' ' + ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
         const name = window.prompt(t.saveAskName || 'Nombre del plano de montaje', defName);
         if (name == null) return;
         saving = true;
@@ -937,7 +1140,7 @@ export function openSheetEditor(opts) {
                 fd.append('paper', layout.key);
                 fd.append('scale', sheetScaleText(inside.map(function (p) { return { scale: p.scale, noScale: p.item.noScale }; }), t.various));
                 fd.append('signature', opts.signature || '');
-                fd.append('layoutJson', JSON.stringify({ paper: layout.key, defaultScale: s, placed: store.placed }));
+                fd.append('layoutJson', JSON.stringify({ paper: layout.key, defaultScale: s, page: store.page + 1, pages: store.pages.length, placed: store.placed }));
                 fd.append('plan', blobs[0], 'plan.pdf');
                 const views = inside.map(function (p, i) {
                     fd.append('view' + i, blobs[i + 1], 'view' + i + '.pdf');
@@ -976,10 +1179,11 @@ export function openSheetEditor(opts) {
                     context: opts.context,
                     designId: opts.designId,
                     date: todayText(),
-                    logoDataUrl: res[1],
+                    stamp: stampNow(layout, placedList()),
+                    logoDataUrl: stamp.logoDataUrl,
                 });
                 return new Promise(function (resolve) {
-                    res[0].createPdf(doc).download('Plano-montaje-' + opts.designId + '-' + layout.key + '-1-' + s + '.pdf', resolve);
+                    res[0].createPdf(doc).download('Plano-montaje-' + opts.designId + '-plano' + (store.page + 1) + '-' + layout.key + '-' + s + '.pdf', resolve);
                 });
             })
             .catch(function (err) { notify((err && err.message) || 'PDF'); })
@@ -990,6 +1194,7 @@ export function openSheetEditor(opts) {
     });
 
     draw();
+    loadStamp();
 
     /* Miniaturas: las capturas ya son imagen; el resto se pinta en normal con un único WebGL y se guarda para los otros estilos. */
     const sources = opts.sources || [];

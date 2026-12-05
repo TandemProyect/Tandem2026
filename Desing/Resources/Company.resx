@@ -166,6 +166,36 @@
   <data name="Lbl_PostalLegacy" xml:space="preserve">
     <value>Código postal</value>
   </data>
+  <data name="Lbl_StampAddress" xml:space="preserve">
+    <value>Pie del sello (dirección)</value>
+  </data>
+  <data name="Lbl_StampAddressHint" xml:space="preserve">
+    <value>Varias líneas, con negrita, cursiva, subrayado y alineación. Sale tal cual abajo del sello (como mucho 6 líneas).</value>
+  </data>
+  <data name="Lbl_StampBold" xml:space="preserve">
+    <value>Negrita</value>
+  </data>
+  <data name="Lbl_StampHint" xml:space="preserve">
+    <value>Logo y pie propios del cajetín, independientes del logo y la dirección de la empresa.</value>
+  </data>
+  <data name="Lbl_StampItalic" xml:space="preserve">
+    <value>Cursiva</value>
+  </data>
+  <data name="Lbl_StampLogo" xml:space="preserve">
+    <value>Logo del sello (png, jpg, gif, webp)</value>
+  </data>
+  <data name="Lbl_StampLogoBack" xml:space="preserve">
+    <value>Fondo del logo (#RRGGBB)</value>
+  </data>
+  <data name="Lbl_StampLogoClear" xml:space="preserve">
+    <value>Quitar el logo del sello</value>
+  </data>
+  <data name="Lbl_StampSection" xml:space="preserve">
+    <value>Sello del plano de montaje</value>
+  </data>
+  <data name="Lbl_StampUnderline" xml:space="preserve">
+    <value>Subrayado</value>
+  </data>
   <data name="Lbl_VisualTemplate" xml:space="preserve">
     <value>Plantilla visual (colores, marca)</value>
   </data>

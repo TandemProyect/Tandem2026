@@ -1,0 +1,101 @@
+@model Desing.Repositories.RepositoryDesing2.CompanyStampFields
+@using Desing.Resources
+@using Desing.Helpers
+@using Desing.Repositories.RepositoryDesing2
+@* Sello (cajetín) del plano de montaje: logo y pie propios, independientes del logo y la dirección de la empresa.
+   Columnas fuera del modelo EF: se guardan con AssemblyStampRepository.SaveCompany (el pie, limpio con StampHtml). *@
+@{
+    var f = Model ?? new CompanyStampFields();
+    var logoPath = IntranetFileHelper.NormalizeUploadedWebPath(f.TextStampLogo);
+    var logoUrl = string.IsNullOrEmpty(logoPath) ? "" : IntranetFileHelper.ResolvePublicUrl(Url, logoPath);
+    var back = string.IsNullOrWhiteSpace(f.TextStampLogoBackColor) ? "" : f.TextStampLogoBackColor.Trim();
+}
+<div class="col-12 mt-3">
+    <h6 class="mb-1">@Company.Lbl_StampSection</h6>
+    <small class="text-muted">@Company.Lbl_StampHint</small>
+</div>
+<div class="col-md-8">
+    <label class="form-label" for="StampLogoFile">@Company.Lbl_StampLogo</label>
+    <div class="d-flex align-items-center gap-2">
+        <div id="stampLogoPreview" class="border rounded d-flex align-items-center justify-content-center px-2"
+             style="width:12rem;height:3.5rem;background:@(string.IsNullOrEmpty(back) ? "transparent" : (back.StartsWith("#") ? back : "#" + back))">
+            @if (!string.IsNullOrEmpty(logoUrl))
+            {
+                <img src="@logoUrl" alt="" style="max-width:100%;max-height:100%" />
+            }
+        </div>
+        <input class="form-control" id="StampLogoFile" name="StampLogoFile" type="file" accept=".png,.jpg,.jpeg,.gif,.webp" />
+    </div>
+    <input type="hidden" id="Stamp_TextStampLogo" name="Stamp.TextStampLogo" value="@f.TextStampLogo" />
+    @if (!string.IsNullOrEmpty(f.TextStampLogo))
+    {
+        <button type="button" class="btn btn-link btn-sm px-0" id="stampLogoClear">@Company.Lbl_StampLogoClear</button>
+    }
+</div>
+<div class="col-md-4">
+    <label class="form-label" for="Stamp_TextStampLogoBackColor">@Company.Lbl_StampLogoBack</label>
+    <div class="d-flex gap-2">
+        <input type="color" class="form-control form-control-color" id="stampLogoBackPicker" value="@(string.IsNullOrEmpty(back) ? "#ffffff" : (back.StartsWith("#") ? back : "#" + back))" />
+        <input class="form-control" id="Stamp_TextStampLogoBackColor" name="Stamp.TextStampLogoBackColor" maxlength="9" pattern="^#?[0-9a-fA-F]{6}$" placeholder="#FFC000" value="@back" />
+    </div>
+</div>
+<div class="col-12">
+    <label class="form-label">@Company.Lbl_StampAddress</label>
+    <div class="btn-group btn-group-sm mb-1" role="group" id="stampAddressToolbar">
+        <button type="button" class="btn btn-outline-secondary" data-cmd="bold" title="@Company.Lbl_StampBold"><strong>B</strong></button>
+        <button type="button" class="btn btn-outline-secondary" data-cmd="italic" title="@Company.Lbl_StampItalic"><em>I</em></button>
+        <button type="button" class="btn btn-outline-secondary" data-cmd="underline" title="@Company.Lbl_StampUnderline"><u>U</u></button>
+        <button type="button" class="btn btn-outline-secondary" data-cmd="justifyLeft">⟸</button>
+        <button type="button" class="btn btn-outline-secondary" data-cmd="justifyCenter">≡</button>
+        <button type="button" class="btn btn-outline-secondary" data-cmd="justifyRight">⟹</button>
+    </div>
+    <div id="stampAddressSurface" class="form-control" contenteditable="true" style="min-height:6rem;color:#1f3c88">@Html.Raw(StampHtml.Sanitize(f.TextStampAddressHtml))</div>
+    <input type="hidden" id="Stamp_TextStampAddressHtml" name="Stamp.TextStampAddressHtml" value="@f.TextStampAddressHtml" />
+    <small class="text-muted">@Company.Lbl_StampAddressHint</small>
+</div>
+<script type="text/javascript">
+    (function () {
+        var surface = document.getElementById('stampAddressSurface');
+        var hidden = document.getElementById('Stamp_TextStampAddressHtml');
+        var toolbar = document.getElementById('stampAddressToolbar');
+        var picker = document.getElementById('stampLogoBackPicker');
+        var backInput = document.getElementById('Stamp_TextStampLogoBackColor');
+        var preview = document.getElementById('stampLogoPreview');
+        var fileInput = document.getElementById('StampLogoFile');
+        var clearBtn = document.getElementById('stampLogoClear');
+        if (!surface || !hidden) return;
+        toolbar.addEventListener('mousedown', function (ev) { ev.preventDefault(); });
+        toolbar.addEventListener('click', function (ev) {
+            var btn = ev.target.closest('[data-cmd]');
+            if (!btn) return;
+            surface.focus();
+            document.execCommand(btn.getAttribute('data-cmd'), false, null);
+        });
+        var form = surface.closest('form');
+        if (form) form.addEventListener('submit', function () { hidden.value = surface.innerHTML; });
+        function paintBack(v) {
+            var ok = /^#?[0-9a-fA-F]{6}$/.test(v || '');
+            preview.style.background = ok ? (v.charAt(0) === '#' ? v : '#' + v) : 'transparent';
+        }
+        picker.addEventListener('input', function () { backInput.value = picker.value.toUpperCase(); paintBack(picker.value); });
+        backInput.addEventListener('input', function () {
+            paintBack(backInput.value);
+            if (/^#?[0-9a-fA-F]{6}$/.test(backInput.value)) picker.value = (backInput.value.charAt(0) === '#' ? '' : '#') + backInput.value;
+        });
+        fileInput.addEventListener('change', function () {
+            var file = fileInput.files && fileInput.files[0];
+            if (!file) return;
+            var img = preview.querySelector('img') || preview.appendChild(document.createElement('img'));
+            img.style.maxWidth = '100%';
+            img.style.maxHeight = '100%';
+            img.src = URL.createObjectURL(file);
+        });
+        if (clearBtn) clearBtn.addEventListener('click', function () {
+            document.getElementById('Stamp_TextStampLogo').value = '';
+            fileInput.value = '';
+            var img = preview.querySelector('img');
+            if (img) img.remove();
+            clearBtn.remove();
+        });
+    })();
+</script>

@@ -481,6 +481,12 @@
   <data name="StlPreview_AssemblySheetDefaultScale" xml:space="preserve">
     <value>Escala por defecto</value>
   </data>
+  <data name="StlPreview_AssemblySheetDeletePage" xml:space="preserve">
+    <value>Borrar este plano</value>
+  </data>
+  <data name="StlPreview_AssemblySheetDeletePageConfirm" xml:space="preserve">
+    <value>¿Borrar el plano {0} y sus vistas colocadas?</value>
+  </data>
   <data name="StlPreview_AssemblySheetDesign" xml:space="preserve">
     <value>Diseño</value>
   </data>
@@ -508,6 +514,9 @@
   <data name="StlPreview_AssemblySheetHint" xml:space="preserve">
     <value>Colocar las vistas en una hoja A0, A1, A2, A3 o A4 y sacarla en PDF</value>
   </data>
+  <data name="StlPreview_AssemblySheetInPages" xml:space="preserve">
+    <value>En plano {0}</value>
+  </data>
   <data name="StlPreview_AssemblySheetLegend" xml:space="preserve">
     <value>Leyenda de paneles</value>
   </data>
@@ -517,11 +526,23 @@
   <data name="StlPreview_AssemblySheetNav" xml:space="preserve">
     <value>Rueda: zoom · Arrastrar el papel o botón central: mover</value>
   </data>
+  <data name="StlPreview_AssemblySheetNewPage" xml:space="preserve">
+    <value>Nuevo plano</value>
+  </data>
+  <data name="StlPreview_AssemblySheetNewPageHint" xml:space="preserve">
+    <value>Añadir un plano vacío para las vistas que no caben</value>
+  </data>
+  <data name="StlPreview_AssemblySheetNextPage" xml:space="preserve">
+    <value>Plano siguiente</value>
+  </data>
   <data name="StlPreview_AssemblySheetNoScale" xml:space="preserve">
     <value>sin escala</value>
   </data>
   <data name="StlPreview_AssemblySheetOutside" xml:space="preserve">
     <value>{0} vistas se salen de la hoja: muévelas, quítalas o cambia escala o formato</value>
+  </data>
+  <data name="StlPreview_AssemblySheetPageOf" xml:space="preserve">
+    <value>Página {0}/{1}</value>
   </data>
   <data name="StlPreview_AssemblySheetPanel" xml:space="preserve">
     <value>Panel</value>
@@ -534,6 +555,9 @@
   </data>
   <data name="StlPreview_AssemblySheetPerspective" xml:space="preserve">
     <value>Perspectiva</value>
+  </data>
+  <data name="StlPreview_AssemblySheetPrevPage" xml:space="preserve">
+    <value>Plano anterior</value>
   </data>
   <data name="StlPreview_AssemblySheetReady" xml:space="preserve">
     <value>{0} vistas en la hoja</value>
@@ -576,6 +600,15 @@
   </data>
   <data name="StlPreview_AssemblySheetSaving" xml:space="preserve">
     <value>Guardando el plano…</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSector" xml:space="preserve">
+    <value>Sector</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSectorHint" xml:space="preserve">
+    <value>Sector del sello (se guarda en el diseño)</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSectorPlaceholder" xml:space="preserve">
+    <value>Sector del diseño</value>
   </data>
   <data name="StlPreview_AssemblySheetShowControls" xml:space="preserve">
     <value>Mostrar escala y tipo de vista</value>

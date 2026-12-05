@@ -11,7 +11,7 @@ import { STLLoader } from '@masterarticles/STLLoader';
 import { assemblyFaceMatrix } from './desing2-assembly-view-frame.js?v=20261125a';
 import { assemblyDimChains, buildAssemblyDims } from './desing2-assembly-view-dims.js?v=20261126a';
 import { pieceKey, designSignature } from './desing2-assembly-sheet.js?v=20261202c';
-import { openSheetEditor } from './desing2-assembly-sheet-editor.js?v=20261202o';
+import { openSheetEditor } from './desing2-assembly-sheet-editor.js?v=20261205c';
 import { listCaptures, addCapture, deleteCapture, nextCaptureName, imageSize, windowCropRect, captureLongFor, cropDataUrl, capturedMmPerPx } from './desing2-assembly-captures.js?v=20261202b';
 
 const FRAME_HEX = 0xefb608;
@@ -1388,6 +1388,8 @@ function mount() {
                 designId: lastDesignId,
                 signature: currentSig,
                 saveUrl: listText('data-sheet-save-url', ''),
+                stampUrl: listText('data-stamp-url', ''),
+                sectorUrl: listText('data-sector-url', ''),
                 attachments: listText('data-att-list-url', '') ? {
                     listUrl: listText('data-att-list-url', ''),
                     uploadUrl: listText('data-att-upload-url', ''),
@@ -1424,6 +1426,17 @@ function mount() {
                     fit: listText('data-sheet-fit', 'Encuadrar'),
                     save: listText('data-sheet-save', 'Guardar'),
                     tabViews: listText('data-tab-views', 'Vistas'),
+                    sector: listText('data-sheet-sector', 'Sector'),
+                    sectorPlaceholder: listText('data-sheet-sector-placeholder', 'Sector del diseño'),
+                    sectorHint: listText('data-sheet-sector-hint', 'Sector del sello (se guarda en el diseño)'),
+                    newPage: listText('data-sheet-new-page', 'Nuevo plano'),
+                    newPageHint: listText('data-sheet-new-page-hint', 'Añadir un plano vacío para las vistas que no caben'),
+                    pageOf: listText('data-sheet-page-of', 'Página {0}/{1}'),
+                    prevPage: listText('data-sheet-prev-page', 'Plano anterior'),
+                    nextPage: listText('data-sheet-next-page', 'Plano siguiente'),
+                    deletePage: listText('data-sheet-delete-page', 'Borrar este plano'),
+                    deletePageConfirm: listText('data-sheet-delete-page-confirm', '¿Borrar el plano {0} y sus vistas colocadas?'),
+                    inPages: listText('data-sheet-in-pages', 'En plano {0}'),
                     tabDetails: listText('data-tab-details', 'Detalles'),
                     tabLegends: listText('data-tab-legends', 'Leyendas'),
                     tabCounts: listText('data-tab-counts', 'Recuentos'),

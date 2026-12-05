@@ -229,6 +229,48 @@ const imgs = sheetDoc.content.filter(function (c) { return c.image; });
 check('PDF hoja: tamaño A3 real', near(sheetDoc.pageSize.width, 420 * ptMm) && near(sheetDoc.pageSize.height, 297 * ptMm));
 check('PDF hoja: solo entran las vistas de dentro, en su sitio y a escala', imgs.length === 1 && near(imgs[0].absolutePosition.x, at50[0].x * ptMm) && near(imgs[0].width, 108 * ptMm));
 
+/* ---------- sello (cajetín) ---------- */
+const a1 = S.sheetLayout('A1');
+const stampFull = S.stampDrawing(a1.block, {
+    client: 'SACEEM', jobside: 'SHOPPING', sector: 'NÚCLEO C', system: 'PANELES ATK60', date: '05/12/2026', scale: '1/50',
+    offerNumber: '88219', planNumber: '1', revision: '0', logoBack: '#FFC000', logo: { w: 400, h: 100 },
+    addressHtml: '<i>Palladium S.A.</i><div>Calle 1</div><div>Tel.: 2222</div><div>E-mail: a@b.c</div><div>5</div><div>6</div><div>sobra</div>',
+}, {});
+const stampTexts = stampFull.filter(function (p) { return p.t === 'text'; }).map(function (p) { return p.text; });
+check('sello: cliente, obra, sector, sistema, nº oferta', ['SACEEM', 'SHOPPING', 'NÚCLEO C', 'PANELES ATK60', '88219', 'CONSTRUCCIÓN'].every(function (s) { return stampTexts.indexOf(s) >= 0; }), JSON.stringify(stampTexts));
+const inBlock = stampFull.every(function (p) {
+    const ys = p.t === 'line' ? [p.y1, p.y2] : [p.y, p.y + (p.h || p.size * 1.2)];
+    return ys.every(function (y) { return y >= a1.block.y - 1e-6 && y <= a1.block.y + a1.block.h + 1e-6; });
+});
+check('sello: todo dentro del cajetín', inBlock);
+const logo = stampFull.find(function (p) { return p.t === 'image'; });
+check('sello: logo centrado y sin deformar', logo && near(logo.w / logo.h, 4) && near(logo.x + logo.w / 2, a1.block.x + a1.block.w / 2));
+check('borde: pie como mucho 6 líneas', stampTexts.indexOf('sobra') < 0 && stampTexts.indexOf('6') >= 0 && stampTexts.indexOf('E-mail: a@b.c') >= 0);
+const firstFoot = stampFull.find(function (p) { return p.text === 'Palladium S.A.'; });
+check('sello: el pie conserva la cursiva', firstFoot && firstFoot.runs[0].italic === true && firstFoot.runs[0].bold === false);
+const parsed = S.stampHtmlLines('Calle <b>Uno</b>&nbsp;4592<div style="text-align: center;"><u>Tel.</u> 2222</div><div><br></div><div><strong><em>web</em></strong></div>');
+check('pie: líneas por div y texto suelto inicial', parsed.length === 4 && parsed[0].runs.map(function (r) { return r.text; }).join('') === 'Calle Uno 4592', JSON.stringify(parsed));
+check('pie: negrita, subrayado y alineación centrada', parsed[0].runs[1].bold && parsed[1].align === 'center' && parsed[1].runs[0].underline && !parsed[1].runs[1].underline);
+check('pie: strong + em = negrita y cursiva', parsed[3].runs[0].bold && parsed[3].runs[0].italic);
+check('borde: pie vacío = sin líneas', S.stampHtmlLines('').length === 0 && S.stampHtmlLines(null).length === 0);
+const stampEmpty = S.stampDrawing(a1.block, {}, {});
+check('borde: sin datos, guiones y sin logo ni fondo', stampEmpty.every(function (p) { return p.t !== 'image' && p.t !== 'rect'; }) &&
+    stampEmpty.filter(function (p) { return p.t === 'text' && p.text === '-'; }).length === 9);
+check('A4: el sello cabe en la hoja', S.sheetLayout('A4').block.h > 40 && S.sheetLayout('A4').legend.h > 40);
+
+/* ---------- varios planos (páginas) ---------- */
+const legacy = S.normalizePages({ paper: 'A3', placed: { f1: { x: 1, y: 2 } } });
+check('hoja antigua = plano 1 con su formato y vistas', legacy.pages.length === 1 && legacy.page === 0 && legacy.pages[0].paper === 'A3' && legacy.pages[0].placed.f1);
+check('borde: store vacío = un plano A1', S.normalizePages(null).pages.length === 1 && S.normalizePages({}).pages[0].paper === 'A1');
+check('borde: página guardada fuera de rango = la primera', S.normalizePages({ pages: [{ paper: 'A2', placed: {} }], page: 7 }).page === 0);
+const pg = [{ paper: 'A1', placed: { f1: {} } }];
+const second = S.addPage(pg, 'A2');
+check('nuevo plano vacío al final con el formato dado', second === 1 && pg[1].paper === 'A2' && Object.keys(pg[1].placed).length === 0);
+pg[1].placed.f1 = {};
+check('vista en otro plano', S.pagesWithItem(pg, 'f1', 0).join() === '2' && S.pagesWithItem(pg, 'f1', 1).join() === '1');
+check('borrar el último plano deja activo el anterior', S.removePage(pg, 1) === 0 && pg.length === 1);
+check('borde: no se borra el único plano', S.removePage(pg, 0) === 0 && pg.length === 1);
+
 /* ---------- vistas 3D capturadas ---------- */
 const C = await import('./desing2-assembly-captures.js');
 check('primera captura: Vista 3D 1', C.nextCaptureName([], 'Vista 3D') === 'Vista 3D 1');

@@ -94,6 +94,39 @@ Enganches: `window.maStlDesing2AssemblySceneGroups` (visor principal) y `window.
 - Servidor: `Controllers/Desing_2Controller.AssemblyAttachments.cs` (`UploadAssemblyAttachment` comprueba extensión y cabecera `%PDF` / `PK`, `ListAssemblyAttachments?kind=`, `AssemblyAttachmentFile?id=`, `DeleteAssemblyAttachment`) y `Repositories/RepositoryDesing2/AssemblyAttachmentRepository.cs` (SQL directo).
 - Navegador: `Scripts/Desing2/desing2-assembly-attachments.js` pasa cada documento a imagen. PDF con pdf.js 3.11; Word con mammoth (a HTML, ancho A4) + html2canvas. Librerías en `Scripts/vendor/assembly-sheet/` (con sus licencias), cargadas solo al abrir la hoja. Solo `.docx`; el `.doc` antiguo no se puede leer.
 - Al guardar el plano, cada detalle o leyenda colocada se guarda también como vista (`TextKind` = `detail` | `legend`).
+
+## Varios planos por diseño (páginas)
+
+- Cada diseño puede tener varios planos en «Generar PDF»: botón **Nuevo plano** (arriba a la derecha de la hoja) y paginador `< Página n/N >` con papelera (abajo a la derecha). Cada plano tiene su formato y sus vistas colocadas.
+- `localStorage` `desing2-assembly-sheet:<diseño>`: `pages: [{ paper, placed }]` y `page` (actual); `placed` / `paper` sueltos = los del plano abierto (las hojas anteriores pasan a ser el plano 1, `normalizePages`). Funciones puras en `desing2-assembly-sheet.js`: `normalizePages`, `addPage`, `removePage`, `pagesWithItem`.
+- Deshacer / rehacer es del plano abierto (se vacía al cambiar de plano). La miniatura dice «En plano n» si la vista ya está en otro plano.
+- **Guardar** y **PDF** son del plano abierto; su número sale en el sello como «Plano nº» (H) y en el nombre del archivo. Si cambia el diseño (huella), queda un solo plano vacío.
+
+## Sello (cajetín) de la hoja
+
+Abajo en la columna derecha, como el plano de referencia de Atenko. De arriba abajo:
+
+| Apartado | Contenido | De dónde sale |
+|----------|-----------|---------------|
+| 5 | Notas | Un **detalle** (PDF) arrastrado encima del sello. No es parte del sello |
+| 4 | Revisiones: «0 CONSTRUCCIÓN» y «Nº REVISIÓN» | Fijo |
+| 3 A | Cliente | Oferta del diseño (`TSql_Design_V2.LinkOffers` → `TSql_Offers.LinkClient_V2`; si no, el cliente de la obra) |
+| 3 B | Obra | `TSql_Offers.LinkJobside` → `TSql_Jobside.TextLabel` |
+| 3 C | Sector | `TSql_Design_V2.TextSector`. Se escribe en el campo «Sector» de la hoja (`SaveDesignSector`) |
+| 3 D | Sistema | Última oferta de cliente del diseño (`TSql_ClientOffer.LinkSystem`); si no hay, el primer sistema activo de la empresa |
+| 3 E | Fecha | La de hoy |
+| 3 F | Escala | La de las vistas con escala colocadas (o «Varias» / «-») |
+| 3 G | Nº oferta | `TSql_Offers.AddOfferNumber` |
+| 3 H | Plano nº | Número de la página (plano) en «Generar PDF» |
+| 3 I | Revisión | Por ahora fija «0». Pendiente de definir con Juan |
+| 2 | Logo propio del sello sobre su color | `TSql_Company.TextStampLogo` (se sube en Empresa; vacío = sin logo, nunca el de la empresa) y `TextStampLogoBackColor` |
+| 1 | Pie propio del sello (dirección), varias líneas con negrita, cursiva, subrayado y alineación | `TSql_Company.TextStampAddressHtml`: HTML limpio (`StampHtml.Sanitize` al guardar y al leer). Independiente de la dirección de la empresa. Como mucho 6 líneas |
+
+- Empresa = la del empleado del usuario (`TSql_Employee.LinCompany`). Logo, fondo y pie se editan en Empresa → Crear/Editar, bloque «Sello del plano de montaje» (`Views/TSql_Company/_CompanyStampFields.cshtml`): subida del logo a `~/Files/Intranet/CompanyStamp/` (`IntranetFileHelper.TrySaveCompanyStampLogo`) y editor del pie como los textos de la plantilla de oferta (`contenteditable` + `execCommand`).
+- Scripts `2026-12-05_alter_Company_Design_assembly_stamp.sql` y `2026-12-05b_alter_TSql_Company_stamp_address.sql` (añade `TextStampAddressHtml`; quita `TextPhone`, `TextEmail`, `TextWeb`, que solo vivieron ese día, si están vacías), aplicados el 05/12/2026 en develop local, producción, `tdesingexport`, `atenkostagingnet` y `tdesingnet`. Columnas fuera de `Model.edmx`: `Repositories/RepositoryDesing2/AssemblyStampRepository.cs` (SQL directo).
+- Servidor: `Controllers/Desing_2Controller.AssemblyStamp.cs` (`AssemblyStamp?designId=` JSON, `SaveDesignSector`).
+- Pie: `stampHtmlLines(html)` (sin DOM) lo pasa a líneas con tramos `{ text, bold, italic, underline }`; vista previa con `<span>` y PDF con texto pdfmake por tramos.`n- Dibujo: `stampDrawing(block, data, texts)` en `desing2-assembly-sheet.js` devuelve rectángulos, líneas, textos e imagen en mm. La usan la vista previa del editor y el PDF, así que salen iguales. Alto del sello = 16,2 filas de `0,07 × ancho de columna` (A1: 143 mm), como mucho el 62 % del alto del marco.
+
 ## Planos guardados (PDF en el servidor)
 
 - **Guardar** (botón verde en la ventana Generar PDF): pide el nombre y sube por `FormData` a `POST Desing_2/SaveAssemblyPlan` el PDF de la hoja (`plan`) y el PDF de cada vista colocada dentro de la hoja (`view0…`; las de escala con `viewPdfDefinition` a su escala, las sin escala con `capturePdfDefinition` en A4), más `paper`, `scale` (común o «Varias»), `layoutJson` (`placed`), `signature` (huella de muros) y `views` (nombre, tipo, escala, estilo). Un diseño puede tener muchos planos.
@@ -143,7 +176,7 @@ Scripts: `Desing/Scripts/TemporalScript/2026-11-25_create_TSql_DesignAssemblyVie
 
 ## Pendiente
 
-- **Plano general** (siguiente): guardar capturas 3D y composición en la base de datos (hoy IndexedDB y `localStorage`), notas y cajetín completo (cliente, sector, sistema, nº de plano y revisión), varias hojas y PDF vectorial.
+- **Plano general** (siguiente): guardar capturas 3D y composición en la base de datos (hoy IndexedDB y `localStorage`), nº de plano y revisión del sello (H, I), varias hojas y PDF vectorial.
 - Plano imprimible (PDF/DWG) con planta, perspectiva y vistas laterales acotadas, leyendo estas tablas y eligiendo la vista por `NumberWallAngleDeg`. Rótulo «VISTA: …» como en el plano de referencia.
 - Opcional: borrar del recuento las piezas de muros eliminados al encofrar/guardar (hoy solo se excluyen de las vistas).
 - Muros curvos y pilares: sin caras todavía.

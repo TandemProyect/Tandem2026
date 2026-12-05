@@ -166,6 +166,36 @@
   <data name="Lbl_PostalLegacy" xml:space="preserve">
     <value>Postal code</value>
   </data>
+  <data name="Lbl_StampAddress" xml:space="preserve">
+    <value>Title block footer (address)</value>
+  </data>
+  <data name="Lbl_StampAddressHint" xml:space="preserve">
+    <value>Several lines, with bold, italic, underline and alignment. Printed as is at the bottom of the title block (6 lines max).</value>
+  </data>
+  <data name="Lbl_StampBold" xml:space="preserve">
+    <value>Bold</value>
+  </data>
+  <data name="Lbl_StampHint" xml:space="preserve">
+    <value>Title block logo and footer, independent of the company logo and address.</value>
+  </data>
+  <data name="Lbl_StampItalic" xml:space="preserve">
+    <value>Italic</value>
+  </data>
+  <data name="Lbl_StampLogo" xml:space="preserve">
+    <value>Title block logo (png, jpg, gif, webp)</value>
+  </data>
+  <data name="Lbl_StampLogoBack" xml:space="preserve">
+    <value>Logo background (#RRGGBB)</value>
+  </data>
+  <data name="Lbl_StampLogoClear" xml:space="preserve">
+    <value>Remove title block logo</value>
+  </data>
+  <data name="Lbl_StampSection" xml:space="preserve">
+    <value>Assembly drawing title block</value>
+  </data>
+  <data name="Lbl_StampUnderline" xml:space="preserve">
+    <value>Underline</value>
+  </data>
   <data name="Lbl_VisualTemplate" xml:space="preserve">
     <value>Visual template (colors, branding)</value>
   </data>

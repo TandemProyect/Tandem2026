@@ -9,8 +9,20 @@ namespace Desing.Helpers
     {
         private const string ClientV2Folder = "~/Files/Intranet/ClientV2/";
         private const string ExtensionIcoFolder = "~/Files/Intranet/ExtensionIco/";
+        private const string CompanyStampFolder = "~/Files/Intranet/CompanyStamp/";
 
         public static string TrySaveClientV2File(HttpPostedFileBase file, string prefix, out string error)
+        {
+            return TrySaveImage(file, ClientV2Folder, prefix, out error);
+        }
+
+        /// <summary>Logo del sello del plano de montaje (Empresa).</summary>
+        public static string TrySaveCompanyStampLogo(HttpPostedFileBase file, string prefix, out string error)
+        {
+            return TrySaveImage(file, CompanyStampFolder, prefix, out error);
+        }
+
+        private static string TrySaveImage(HttpPostedFileBase file, string folder, string prefix, out string error)
         {
             error = null;
             if (file == null || file.ContentLength == 0)
@@ -32,7 +44,7 @@ namespace Desing.Helpers
                 return null;
             }
 
-            var physicalDir = HttpContext.Current.Server.MapPath(ClientV2Folder);
+            var physicalDir = HttpContext.Current.Server.MapPath(folder);
             if (!Directory.Exists(physicalDir))
             {
                 Directory.CreateDirectory(physicalDir);
@@ -42,7 +54,7 @@ namespace Desing.Helpers
             var physicalPath = Path.Combine(physicalDir, fileName);
             file.SaveAs(physicalPath);
             // Guardar siempre como ~/... para Url.Content (ToAbsolute produce /Files/... y rompe en algunos casos).
-            return (ClientV2Folder + fileName).Replace('\\', '/');
+            return (folder + fileName).Replace('\\', '/');
         }
 
         /// <summary>

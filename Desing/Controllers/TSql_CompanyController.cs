@@ -5,6 +5,7 @@ using Desing.Resources;
 using Microsoft.AspNet.Identity;
 using Newtonsoft.Json;
 using System;
+using Desing.Repositories.RepositoryDesing2;
 using System.Data.Entity;
 using System.Linq;
 using System.Linq.Dynamic.Core;
@@ -175,8 +176,14 @@ namespace Desing.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult Create([Bind(Include = CompanyCreateBindInclude)] DAL.TSql_Company model)
+        public ActionResult Create([Bind(Include = CompanyCreateBindInclude)] DAL.TSql_Company model, [Bind(Prefix = "Stamp")] CompanyStampFields stamp, HttpPostedFileBase StampLogoFile)
         {
+            stamp = stamp ?? new CompanyStampFields();
+            string stampLogoError;
+            var stampLogo = IntranetFileHelper.TrySaveCompanyStampLogo(StampLogoFile, "stamp", out stampLogoError);
+            if (stampLogoError != null) ModelState.AddModelError("", stampLogoError);
+            else if (stampLogo != null) stamp.TextStampLogo = stampLogo;
+            ViewBag.CompanyStamp = stamp;
             if (string.IsNullOrWhiteSpace(model.TextLabel))
             {
                 ModelState.AddModelError("TextLabel", Company.Val_CompanyNameRequired);
@@ -210,6 +217,7 @@ namespace Desing.Controllers
             model.BitIsDeleted = false;
             db.TSql_Company.Add(model);
             db.SaveChanges();
+            new AssemblyStampRepository(db).SaveCompany(model.SysObjectID, stamp);
 
             TempData["ToastType"] = "Act";
             TempData["ToastTitle"] = Company.ToastTitle_CreateCompany;
@@ -228,13 +236,20 @@ namespace Desing.Controllers
             PopulatePlantillas(company.LinPlantilla);
             PopulateUiLanguages(company.LinkLanguage);
             ViewBag.BranchesPanel = BuildBranchesPanel(id);
+            ViewBag.CompanyStamp = new AssemblyStampRepository(db).LoadCompany(id);
             return View(company);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult Edit([Bind(Include = CompanyEditBindInclude)] DAL.TSql_Company model)
+        public ActionResult Edit([Bind(Include = CompanyEditBindInclude)] DAL.TSql_Company model, [Bind(Prefix = "Stamp")] CompanyStampFields stamp, HttpPostedFileBase StampLogoFile)
         {
+            stamp = stamp ?? new CompanyStampFields();
+            string stampLogoError;
+            var stampLogo = IntranetFileHelper.TrySaveCompanyStampLogo(StampLogoFile, "stamp", out stampLogoError);
+            if (stampLogoError != null) ModelState.AddModelError("", stampLogoError);
+            else if (stampLogo != null) stamp.TextStampLogo = stampLogo;
+            ViewBag.CompanyStamp = stamp;
             var company = db.TSql_Company.FirstOrDefault(x => x.SysObjectID == model.SysObjectID);
             if (company == null)
             {
@@ -284,6 +299,8 @@ namespace Desing.Controllers
             company.AddLastDateChange = DateTime.UtcNow;
             company.Ntimeschanged = company.Ntimeschanged + 1;
             db.SaveChanges();
+
+            new AssemblyStampRepository(db).SaveCompany(company.SysObjectID, stamp);
 
             // Sin invalidar chrome, los empleados siguen con la plantilla antigua en cache (~5 min)
             // y las cookies de logo/color no se actualizan aunque se limpie cache del navegador.

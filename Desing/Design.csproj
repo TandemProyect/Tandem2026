@@ -304,6 +304,7 @@
     <Compile Include="Controllers\Desing_2Controller.cs" />
     <Compile Include="Controllers\Desing_2Controller.AiCommands.cs" />
     <Compile Include="Controllers\Desing_2Controller.AssemblyAttachments.cs" />
+    <Compile Include="Controllers\Desing_2Controller.AssemblyStamp.cs" />
     <Compile Include="Controllers\Desing_2Controller.AssemblyPlans.cs" />
     <Compile Include="Controllers\Desing_2Controller.AiUnknownPhrases.cs" />
     <Compile Include="Controllers\TandemXrApiController.cs" />
@@ -521,6 +522,7 @@
     <Compile Include="Repositories\RepositoryDesing2\DesignWorkerRepository.cs" />
     <Compile Include="Repositories\RepositoryDesing2\DesignWallArticleRepository.cs" />
     <Compile Include="Repositories\RepositoryDesing2\AssemblyAttachmentRepository.cs" />
+    <Compile Include="Repositories\RepositoryDesing2\AssemblyStampRepository.cs" />
     <Compile Include="Repositories\RepositoryDesing2\DesignAssemblyPlanRepository.cs" />
     <Compile Include="Repositories\RepositoryDesing2\DesignAssemblyViewRepository.cs" />
     <Compile Include="Repositories\RepositoryDesing2\DesignWallFaceBuilder.cs" />
@@ -3663,6 +3665,7 @@
     <Content Include="Views\TSql_Company\Details.cshtml" />
     <Content Include="Views\TSql_Company\Create.cshtml" />
     <Content Include="Views\TSql_Company\Edit.cshtml" />
+    <Content Include="Views\TSql_Company\_CompanyStampFields.cshtml" />
     <Content Include="Views\TSql_Company\_CompanyUiLanguageSelect.cshtml" />
     <Content Include="Views\TSql_Company\_CompanyBranchesDtCard.cshtml" />
     <Content Include="Views\TSql_Company\_CompanyBranchModal.cshtml" />
