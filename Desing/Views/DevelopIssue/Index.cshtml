@@ -1,4 +1,5 @@
 @model List<Desing.Helpers.DevelopIssueRow>
+@using System.Linq
 @using Desing.Helpers
 @using Desing.Resources
 @using Newtonsoft.Json
@@ -8,7 +9,8 @@
     var error = TempData["DevelopIssueError"] as string;
 }
 
-<div class="d-flex align-items-center justify-content-between mb-4">
+<div class="tandem-dt-list-page">
+<div class="d-flex align-items-center justify-content-between mb-2">
     <h4 class="py-3 mb-0">
         <span class="text-muted fw-light">
             <a href="@Url.Action("Index", "Home")">@DevelopIssue.Common_Home</a> /
@@ -36,15 +38,15 @@
     <div class="alert alert-danger">@error</div>
 }
 
-<div class="card mb-4">
-    <div class="card-body" style="padding:5px">
+<div class="card">
+    <div class="card-body develop-issue-scroll" style="padding:5px">
         @Html.AntiForgeryToken()
-        <ul class="nav nav-tabs mb-2 develop-issue-tabs" role="tablist">
-            <li class="nav-item"><button type="button" class="nav-link active" data-issue-tab="ALL">@DevelopIssue.Tab_All</button></li>
+        <ul class="nav nav-tabs mb-2 develop-issue-tabs flex-shrink-0" role="tablist">
+            <li class="nav-item"><button type="button" class="nav-link active" data-issue-tab="ALL">@DevelopIssue.Tab_All<span class="badge rounded-pill bg-label-secondary ms-2 js-issue-tab-count">@Model.Count</span></button></li>
             @* Una pestaña por estado activo (Configuración › Estados de US y Bugs). *@
             @foreach (var s in DevelopIssueStates.Active())
             {
-                <li class="nav-item"><button type="button" class="nav-link" data-issue-tab="@s.TextCode"><span class="develop-issue-dot" data-v="@s.TextCode"></span>@DevelopIssueStates.Text(s)</button></li>
+                <li class="nav-item"><button type="button" class="nav-link" data-issue-tab="@s.TextCode"><span class="develop-issue-dot" data-v="@s.TextCode"></span>@DevelopIssueStates.Text(s)<span class="badge rounded-pill bg-label-secondary ms-2 js-issue-tab-count">@Model.Count(x => x.TextState == s.TextCode)</span></button></li>
             }
         </ul>
         <table id="DevelopIssuesList" class="table table-hover" cellspacing="0" style="width: 100%">
@@ -81,25 +83,95 @@
         </table>
     </div>
 </div>
+</div>
+
+@section Styles {
+    <style>
+        /* La página no se desplaza (tandem-dt-list-page): el scroll vive en la tabla y la paginación queda siempre visible. */
+        .develop-issue-scroll .dataTables_wrapper .dataTables_scrollBody {
+            border-bottom: 0 !important;
+            overflow-y: auto !important;
+        }
+        .develop-issue-dt-top,
+        .develop-issue-dt-bottom {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: .75rem;
+            flex-wrap: wrap;
+            flex-shrink: 0;
+        }
+        .develop-issue-dt-top { margin-bottom: .25rem; }
+        .develop-issue-dt-bottom { padding-top: .25rem; }
+        .develop-issue-dt-top .dt-buttons,
+        .develop-issue-dt-top .dataTables_filter,
+        .develop-issue-dt-top .dataTables_filter label,
+        .develop-issue-dt-top .dataTables_filter input {
+            float: none;
+            margin-top: 0 !important;
+            margin-bottom: 0 !important;
+        }
+        .develop-issue-dt-bottom .dataTables_info {
+            float: none;
+            margin: 0 !important;
+            padding-top: 0 !important;
+            font-size: inherit;
+        }
+        .develop-issue-dt-bottom .dataTables_paginate { float: none; margin: 0 !important; }
+        .develop-issue-dt-bottom .dataTables_paginate .pagination { margin: 0 !important; }
+    </style>
+}
 
 @section scripts
 {
     @* El color de cada fila sale de su estado: Views/Shared/_DevelopIssueStateStyles.cshtml. *@
     <script>
-        window.developIssueI18n = { confirmDelete: @Html.Raw(JsonConvert.SerializeObject(DevelopIssue.Js_ConfirmDelete)) };
+        window.developIssueI18n = {
+            confirmDelete: @Html.Raw(JsonConvert.SerializeObject(DevelopIssue.Js_ConfirmDelete)),
+            stateChanged: @Html.Raw(JsonConvert.SerializeObject(DevelopIssue.Js_StateChanged)),
+            stateError: @Html.Raw(JsonConvert.SerializeObject(DevelopIssue.Js_StateError))
+        };
         window.developIssueUrls = { deleteIssue: '@Url.Action("Delete", "DevelopIssue")', setState: '@Url.Action("SetState", "DevelopIssue")' };
         $(function () {
+            function applyScrollBodyHeight() {
+                var host = document.querySelector('.develop-issue-scroll');
+                var body = host && host.querySelector('.dataTables_scrollBody');
+                if (!body) { return; }
+                var bar = host.querySelector('.develop-issue-dt-bottom');
+                var reserveBottom = 8 + ((bar && bar.offsetParent !== null) ? bar.getBoundingClientRect().height : 48);
+                var h = Math.floor(host.getBoundingClientRect().bottom - body.getBoundingClientRect().top - reserveBottom);
+                if (h < 140) { h = 140; }
+                body.style.height = h + 'px';
+                body.style.maxHeight = h + 'px';
+            }
+
             var options = TandemDataTablesList.applyListDefaults({
+                /* Menú + buscador arriba y info + paginación abajo, cada pareja en una sola línea. */
+                dom: '<"develop-issue-dt-top"Bf>rt<"develop-issue-dt-bottom"ip>',
                 order: [[5, 'desc']],
                 colReorder: { iFixedColumnsRight: 1 },
+                scrollY: 1,
+                scrollCollapse: true,
                 columnDefs: [
                     { targets: 7, orderable: false, searchable: false }
-                ]
+                ],
+                drawCallback: applyScrollBodyHeight
             });
             /* Las filas vienen en el HTML: sin esto DataTables pide JSON a la propia página. */
             delete options.ajax;
-            $('#DevelopIssuesList').DataTable(options);
+            var table = $('#DevelopIssuesList').DataTable(options);
+
+            function fitTable() {
+                applyScrollBodyHeight();
+                try { table.columns.adjust(); } catch (e) { /* noop */ }
+            }
+            setTimeout(fitTable, 50);
+            var resizeTimer;
+            $(window).on('resize', function () {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(fitTable, 150);
+            });
         });
     </script>
-    <script src="@Url.Content("~/Scripts/Intranet/develop-issue.js")?v=20261205f"></script>
+    <script src="@Url.Content("~/Scripts/Intranet/develop-issue.js")?v=20261214a"></script>
 }

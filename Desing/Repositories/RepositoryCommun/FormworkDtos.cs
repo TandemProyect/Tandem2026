@@ -177,6 +177,8 @@ namespace Desing.Repositories.RepositoryCommun
         public bool? _CHeck750R { get; set; }
         /// <summary>Paneles verticales. Si es false, los módulos de 2,70, 2,40 y 1,20 van todos tumbados.</summary>
         public bool? _CHeckTypeFormworkMode { get; set; }
+        /// <summary>Paneles de 2,40 m. Si es false, cada 2,40 se pone como dos de 1,20. Sin valor: sí.</summary>
+        public bool? _CHeckPanel2400 { get; set; }
         public double? _XCoordinate { get; set; }
         public double? _YCoordinate { get; set; }
         public double? _ZCoordinate { get; set; }

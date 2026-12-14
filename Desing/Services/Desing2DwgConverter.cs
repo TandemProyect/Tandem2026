@@ -185,6 +185,46 @@ namespace Desing.Services
             return false;
         }
 
+        /// <summary>
+        /// Plano de montaje: DXF (generado en el navegador) → DWG ACAD2018 con ODA, dentro de <paramref name="workDir"/>.
+        /// Mismos códigos de error que <see cref="TryConvert"/>; sin ODA no hay alternativa (oda_missing).
+        /// </summary>
+        public static bool TryConvertDxfToDwg(string dxfPath, string workDir, out string dwgPath, out string errorCode, out string errorDetail)
+        {
+            dwgPath = null;
+            errorCode = null;
+            errorDetail = null;
+            string tried;
+            var oda = ResolveOdaExe(out tried);
+            if (oda == null)
+            {
+                errorCode = "oda_missing";
+                errorDetail = "no existe " + tried + " — " + OdaDownloadUrl;
+                return false;
+            }
+            var inDir = Path.Combine(workDir, "in");
+            var outDir = Path.Combine(workDir, "out");
+            Directory.CreateDirectory(inDir);
+            Directory.CreateDirectory(outDir);
+            var inFile = Path.Combine(inDir, "plano.dxf");
+            if (!string.Equals(Path.GetFullPath(dxfPath), Path.GetFullPath(inFile), StringComparison.OrdinalIgnoreCase))
+            {
+                File.Copy(dxfPath, inFile, true);
+            }
+            var args = "\"" + inDir + "\" \"" + outDir + "\" ACAD2018 DWG 0 1 \"*.DXF\"";
+            if (!RunProcess(oda, args, workDir, out errorCode, out errorDetail)) return false;
+            var produced = Directory.GetFiles(outDir, "*.dwg").FirstOrDefault();
+            if (produced == null)
+            {
+                errorCode = "convert_no_output";
+                var err = Directory.GetFiles(outDir, "*.err").FirstOrDefault();
+                errorDetail = Truncate("exe=" + oda + "; sin .dwg de salida" + (err != null ? "; " + File.ReadAllText(err) : "") + (string.IsNullOrEmpty(errorDetail) ? "" : "; " + errorDetail));
+                return false;
+            }
+            dwgPath = produced;
+            return true;
+        }
+
         /// <summary>Pista legible para códigos NTSTATUS típicos al lanzar un .exe nativo en el servidor.</summary>
         private static string ExitCodeHint(int exitCode)
         {

@@ -360,7 +360,7 @@
         : Url.Content("~" + (wallListLogo.StartsWith("/") ? wallListLogo : "/" + wallListLogo));
 }
 <div id="desing2-dim-kinds-pop" class="desing2-dim-kinds-pop" hidden="hidden">
-    <div id="desing2-dim-kinds" class="desing2-dim-kinds" role="dialog" aria-modal="true" aria-labelledby="desing2-dim-kinds-title" data-remate-word="@MasterArticles.StlPreview_DimRemateWord">
+    <div id="desing2-dim-kinds" class="desing2-dim-kinds" role="dialog" aria-modal="true" aria-labelledby="desing2-dim-kinds-title" data-remate-word="@MasterArticles.StlPreview_DimRemateWord" data-thickness-prefix="@MasterArticles.StlPreview_DimThicknessPrefix">
         <div class="desing2-dim-kinds__head">
             <img src="@wallListLogoUrl" alt="" class="design-material-count-popup__logo@(wallListLogoIsLockup ? " tandem-brand-lockup" : "")" />
             @if (!wallListLogoIsLockup)
@@ -610,6 +610,10 @@
          data-sheet-fit="@MasterArticles.StlPreview_AssemblySheetFit"
          data-sheet-nav="@MasterArticles.StlPreview_AssemblySheetNav"
          data-sheet-save-url="@Url.Action("SaveAssemblyPlan", "Desing_2")"
+         data-sheet-dwg-url="@Url.Action("ExportAssemblyPlanDwg", "Desing_2")"
+         data-sheet-dwg-hint="@MasterArticles.StlPreview_AssemblySheetDwgHint"
+         data-sheet-dwg-building="@MasterArticles.StlPreview_AssemblySheetDwgBuilding"
+         data-sheet-dwg-failed="@MasterArticles.StlPreview_AssemblySheetDwgFailed"
          data-stamp-url="@Url.Action("AssemblyStamp", "Desing_2")"
          data-stamp-save-url="@Url.Action("SaveAssemblyStamp", "Desing_2")"
          data-sheet-sector="@MasterArticles.StlPreview_AssemblySheetSector"
@@ -638,6 +642,20 @@
          data-att-list-url="@Url.Action("ListAssemblyAttachments", "Desing_2")"
          data-att-upload-url="@Url.Action("UploadAssemblyAttachment", "Desing_2")"
          data-att-delete-url="@Url.Action("DeleteAssemblyAttachment", "Desing_2")"
+         data-att-legend-text-url="@Url.Action("SaveAssemblyLegendText", "Desing_2")"
+         data-sheet-new-text="@MasterArticles.StlPreview_AssemblySheetNewText"
+         data-sheet-edit-text="@MasterArticles.StlPreview_AssemblySheetEditText"
+         data-sheet-text-title="@MasterArticles.StlPreview_AssemblySheetTextTitle"
+         data-sheet-text-name="@MasterArticles.StlPreview_AssemblySheetTextName"
+         data-sheet-text-save-failed="@MasterArticles.StlPreview_AssemblySheetTextSaveFailed"
+         data-sheet-font-size="@MasterArticles.StlPreview_AssemblySheetFontSize"
+         data-sheet-size-small="@MasterArticles.StlPreview_AssemblySheetSizeSmall"
+         data-sheet-size-normal="@MasterArticles.StlPreview_AssemblySheetSizeNormal"
+         data-sheet-size-medium="@MasterArticles.StlPreview_AssemblySheetSizeMedium"
+         data-sheet-size-large="@MasterArticles.StlPreview_AssemblySheetSizeLarge"
+         data-sheet-size-huge="@MasterArticles.StlPreview_AssemblySheetSizeHuge"
+         data-sheet-align-justify="@MasterArticles.StlPreview_AssemblySheetAlignJustify"
+         data-sheet-legends-empty-text="@MasterArticles.StlPreview_AssemblySheetLegendsEmptyText"
          data-lib-pdfjs="@Url.Content("~/Scripts/vendor/assembly-sheet/pdf.min.js")"
          data-lib-pdfjs-worker="@Url.Content("~/Scripts/vendor/assembly-sheet/pdf.worker.min.js")"
          data-lib-mammoth="@Url.Content("~/Scripts/vendor/assembly-sheet/mammoth.browser.min.js")"
@@ -740,6 +758,8 @@
      data-clear-fail="@MasterArticles.StlPreview_Desing2PhaseClearFail"
      data-save-plan-url="@Url.Action("SavePhasePlan", "Desing_2")"
      data-load-plan-url="@Url.Action("LoadPhasePlan", "Desing_2")"
+     data-loading-walls="@MasterArticles.StlPreview_Desing2PhaseLoadingWalls"
+     data-pick-miss="@MasterArticles.StlPreview_Desing2PhasePickMiss"
      data-clear-plan-url="@Url.Action("ClearPhasePlan", "Desing_2")">
     <div class="modal-dialog modal-dialog-centered desing2-phase-dialog">
         <div class="modal-content design-material-count-popup">
@@ -833,8 +853,8 @@
     <script src="@Url.Content("~/Scripts/Desing2/desing2-stl-viewer-toolbar-wiring.js")?v=20261203a"></script>
     <script src="@Url.Content("~/Scripts/Desing2/desing2-wall-exchange.js")?v=20261029a"></script>
     <script src="@Url.Content("~/Scripts/Desing2/desing2-dwg-import.js")?v=20261112d"></script>
-    <script type="module" src="@Url.Content("~/Scripts/Desing2/desing2-assembly-plan.js")?v=20261205e"></script>
-    <script type="module" src="@Url.Content("~/Scripts/Desing2/desing2-phase-start.js")?v=20261130a"></script>
+    <script type="module" src="@Url.Content("~/Scripts/Desing2/desing2-assembly-plan.js")?v=20261207d"></script>
+    <script type="module" src="@Url.Content("~/Scripts/Desing2/desing2-phase-start.js")?v=20261207a"></script>
     <script type="module" src="@Url.Content("~/Scripts/Desing2/desing2-material-count-panel-name.js")?v=20261120a"></script>
     <script src="@Url.Content("~/Scripts/Desing2/desing2-dim-kinds.js")?v=20261116a"></script>
     <script src="@Url.Content("~/Scripts/Desing2/desing2-connection-test.js")"></script>

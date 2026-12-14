@@ -1217,6 +1217,7 @@
     <Content Include="Content\DesignTools\MenuIcon\TapeS11.png" />
     <Content Include="Content\DesignTools\MenuIcon\TapeS12.png" />
     <Content Include="Content\DesignTools\MenuIcon\TapeS13.png" />
+    <Content Include="Content\DesignTools\MenuIcon\TapeS14.png" />
     <Content Include="Content\DesignTools\MenuIcon\TapeS2.png" />
     <Content Include="Content\DesignTools\MenuIcon\TapeS3.png" />
     <Content Include="Content\DesignTools\MenuIcon\TapeS4.png" />
@@ -3611,6 +3612,7 @@
     <Content Include="Scripts\vendor\assembly-sheet\pdf.min.js" />
     <Content Include="Scripts\vendor\assembly-sheet\pdf.worker.min.js" />
     <Content Include="Scripts\Desing2\desing2-assembly-view-pdf.js" />
+    <Content Include="Scripts\Desing2\desing2-assembly-dxf.js" />
     <Content Include="Scripts\Desing2\desing2-assembly-sheet.js" />
     <Content Include="Scripts\Desing2\desing2-assembly-sheet-editor.js" />
     <Content Include="Scripts\Desing2\desing2-assembly-captures.js" />

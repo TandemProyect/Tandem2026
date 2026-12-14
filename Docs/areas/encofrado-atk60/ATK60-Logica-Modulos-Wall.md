@@ -149,3 +149,14 @@ Cada módulo se parte en paneles de pie con `Atk60PanelWidths.Decompose` (`Repos
 ## Estado
 - Reparto por conexiones del 26 oct 2026 sustituido el 28 oct 2026.
 - El múltiplo de 0,15 conserva el tablón en 0, 1 y 2 conexiones.
+
+## Sin paneles verticales: tumbado + resto de pie (08/12/2026)
+
+Con «Paneles verticales» desmarcado, un módulo que no mide 2,70, 2,40 ni 1,20 ya no se arma entero de pie. Se pone el tumbado de catálogo más largo (2,70, 2,40 o 1,20) que deje un resto de al menos 0,30, en múltiplos de 0,15, y ese resto va de pie (`Modulo270HeightPanelCatalog.TryLyingSplit`, `LyingPlusStanding`). Las bandas del tumbado son las del reparto tumbado de la altura.
+
+- 1,80 × 0,90 → tumbado 1,20 × 0,90 + 0,60 × 1,20 de pie.
+- 1,80 × 1,20 → tumbados 1,20 (0,90 + 0,30) + 0,60 de pie.
+- 4,50 × 1,50 → módulo 2,70 tumbado + módulo 1,80 = 1,20 tumbado + 0,60 de pie.
+- 1,35 → no cabe tumbado con resto válido: de pie, como antes.
+
+Alto de más de 2,70 (con o sin verticales): la banda tumbada de arriba de un módulo de 1,80, 2,10… ya no sale como un tumbado de ese largo, que no existe. Se reparte igual: 1,80 × 3,30 → 0,90 + 0,90 de 2,70 y encima tumbado 1,20 × 0,60 + 0,60 × 1,20 de pie. Si no cabe el tumbado, la banda va toda de pie.

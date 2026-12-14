@@ -34,13 +34,27 @@ El formulario del botón derecho (pestaña Configurar Tapes) guarda el inicio en
 | Archivo | Rol |
 |---------|-----|
 | `Repositories/Repository_Desing_2/Atk60/ExactWidthEndTape.cs` | Cierre de los dos extremos. Lo llama `Atk60WallsRepository.BuildPanel270ElementsForThreeJs`. |
-| `Repositories/Repository_Desing_2/Atk60/FormTie.cs` | Tirante del canto solo si el extremo es TapeS2. En el resto no. En espesor menor de 300 mm tampoco pone tirante de panel a menos de 100 mm de un extremo, salvo el suplemento del TapeS2. |
+| `Repositories/Repository_Desing_2/Atk60/FormTie.cs` | Tirante del canto en el TapeS2 y en el TapeS3 (panel de pie). En el resto no. En espesor menor de 300 mm no pone tirante de panel a menos de 100 mm de un extremo, salvo el suplemento del TapeS2 y el panel de pie del TapeS3. |
 | `Scripts/MasterArticles/master-article-details-stl-viewer.js` | Malla del remate de madera, pose de pilar de la placa, el giro en planta del rigidizador horizontal y el tamaño nativo de los paneles de canto de 0,45, 0,60, 0,75 y 0,90. |
 | `Scripts/Design/3D/Design_3d_Object.js` | Referencia antigua: `FilerSEMeS01`, `FilerSExS01`, `FilerRigiSExS01`. No editarla para este visor. |
 | `Repositories/Atk60/Wall/CommonElement.cs` | `SedUnionRigiHorizontal_0`: un `1850162` centrado en el espesor y placas `10443020`. El fijador `1850164` el filer antiguo no lo dibuja. |
 | `Repositories/Atk60/Wall/WallTapeSolape/ModuloTape_0_01.cs` | Alturas antiguas del solape, en cm: 65, 140 y 220 en el panel de 2,70. El visor nuevo usa los taladros, no esas cotas. |
 
 El C# se ve al volver a encofrar. El JavaScript del rigidizador pide Ctrl+F5. No hace falta tocar el plugin CAD.
+
+## TapeS14 (cualquier espesor, sin solape)
+
+14/12/2026. Última solución de cada bloque sin solape del formulario. Es el TapeS3 sin los tablones, cerrado con rigidizadores y gancho de cierre (`ExactWidthEndTape.AddTapeS14`). Se pinta antes que el resto de cierres y ese extremo ya no pasa por ellos (`EndIsFreeForClassic`).
+
+- Fenólico naranja `wood-orange` de 22 mm en el canto, ancho = espesor + 2 × 120 (cubre los dos paneles), `offsetAcross = −120`.
+- En cada taladro del panel (`HookHeightsMm`: 550 / 1350 / 2150 en 2,70): un rigidizador horizontal que cruza el canto, pegado por fuera del fenólico (centro a 22 + 30 mm del canto). `1850162` (0,75 m) si espesor + 240 ≤ 750; si no, `1850163` (1,20 m), con su descentrado (−1,5, −50, 15). El visor gira en planta los dos códigos en junta horizontal.
+- Placa `10443020` y gancho `1920811` como en el manual NEVI (esquina con panel regulable), corregido el 14/12: el gancho sale **por detrás del panel**. Vástago paralelo al muro, pegado a la espalda del marco (120 + 15 mm de la cara del hormigón). Pasa entre los perfiles del rigidizador y aprieta con la placa en su cara de fuera (a 22 + 60 mm del canto). El origen del gancho va 10 mm por fuera del canto. El pico (en el STL: X local +40…+80, Y local −66) entra en el panel y dobla hacia el hormigón para agarrar el perfil del canto. Si con el giro del extremo el pico quedara hacia fuera, el gancho lleva `BaseRotZ = 1` y el visor lo refleja en la Y local.
+- El panel del extremo conserva su tirante del canto (`KeepsPanelEndTie`), en cualquier espesor. No quita el remate de la longitud.
+- Regresión (14/12): 113 casos sin TapeS14 (espesores 0,25–0,90, tapes S1–S13, con y sin solape) idénticos byte a byte antes y después.
+
+## Alturas de los tapes con paneles tumbados (14/12/2026)
+
+`HeightBands` reparte el muro en bandas de catálogo (2,70 / 2,40 / 1,20), y un muro de 0,90 cae en la de 1,20. Con paneles tumbados, la cara acaba a 0,90 y el rigidizador de 1150 quedaba en el aire. `ExactWidthEndTape.BandTapeHeightsMm` toma la altura real del encofrado de cara: es el reparto de un módulo de 2,70 del muro, `FaceFormworkTopMm`. Si la banda no está llena, van **siempre dos**, en el centro del primer y del último tercio de lo que sí hay (1/6 y 5/6: 0,90 → 150 y 750). En los tercios exactos (300 y 600) el gancho tropieza con los perfiles transversales del tumbado. En 3,60 = 2,70 + 0,90 → 550 / 1350 / 2150 / 2850 / 3450. Aplica a TapeS1, TapeS14 y las placas del TapeS3. Las bandas llenas no cambian.
 
 ## TapeS3 (menos de 0,30 m, sin solape)
 
@@ -123,7 +137,9 @@ La grapa fija `10004220` va en la junta con el panel de 0,30 m, en las dos caras
 
 ## Tirante del canto
 
-Solo el TapeS2. En TapeS1, TapeS3, TapeS4 y TapeS5 el extremo lo cierran el angular, la unión o las grapas, y no se pinta el tirante del final del panel ni el del arranque del primer panel. `SkipsPanelEndTie`. En el suplemento del TapeS1 tampoco va el tirante del canto exterior, el que quedaba junto al rigidizador.
+Va en el TapeS2 y en el TapeS3. En TapeS1, TapeS4 y TapeS5 el extremo lo cierran el angular, la unión o las grapas, y no se pinta el tirante del final del panel ni el del arranque del primer panel. `SkipsPanelEndTie`. En el suplemento del TapeS1 tampoco va el tirante del canto exterior, el que quedaba junto al rigidizador.
+
+TapeS3 (08/12/2026): la madera va por fuera del canto, así que el panel de pie del extremo conserva su tirante a 43,7 mm, a las alturas de siempre (350 / 1 150 en 1,20). Manual NEVI p. 23 (cuatro pletinas de tirante por panel, una en cada esquina) y p. 52. Antes un 0,90 de pie junto al tape se quedaba sin tirantes: muro 1,50 × 1,20 × 0,25 → 3 columnas (43,7 / 943,7 / 1 456,3), no 1. `ExactWidthEndTape.KeepsPanelEndTie` → `FormTie.Place(keepStartTie, keepEndTie)`, solo en el muro recto. El tumbado sigue con su agujero interior (350 mm). El curvo no cambia.
 
 ## Solape en los dos extremos
 

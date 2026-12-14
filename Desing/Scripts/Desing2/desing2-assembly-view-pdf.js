@@ -34,11 +34,28 @@ export function renderView(THREE, group, opts, sharedRenderer) {
     const o = opts || {};
     const copy = group.clone(true);
     copy.updateMatrixWorld(true);
+    const f = viewFrame(THREE, copy, o.dir);
+    if (!f) return null;
+    const { camera, center, radius, dir } = f;
+    const realW = f.x1 - f.x0;
+    const realH = f.y1 - f.y0;
+    const maxPx = o.maxPx || MAX_PX;
+    const ppm = Math.min(Number(o.pxPerMm) || 0.4, maxPx / Math.max(realW, realH, 1));
+    const pxW = Math.max(1, Math.round(realW * ppm));
+    const pxH = Math.max(1, Math.round(realH * ppm));
+    return paintView(THREE, copy, camera, center, radius, dir, realW, realH, pxW, pxH, sharedRenderer);
+}
+
+/**
+ * Encuadre de renderView (también lo usa la exportación a DWG para que líneas e imagen coincidan): cámara
+ * ortogonal según `dir` y caja vista desde la cámara con un 2 % de margen. `copy` ya con matrixWorld al día.
+ */
+export function viewFrame(THREE, copy, dirArr) {
     const box = new THREE.Box3().setFromObject(copy);
     if (box.isEmpty()) return null;
     const center = box.getCenter(new THREE.Vector3());
     const radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 1);
-    const d = o.dir || [0, 0, 1];
+    const d = dirArr || [0, 0, 1];
     const dir = new THREE.Vector3(d[0], d[1], d[2]).normalize();
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, radius * 4 + 1000);
     camera.up.set(0, 1, 0);
@@ -63,15 +80,12 @@ export function renderView(THREE, group, opts, sharedRenderer) {
     if (!Number.isFinite(x0)) return null;
     const pad = Math.max(x1 - x0, y1 - y0) * 0.02;
     x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
-    const realW = x1 - x0;
-    const realH = y1 - y0;
-    const maxPx = o.maxPx || MAX_PX;
-    const ppm = Math.min(Number(o.pxPerMm) || 0.4, maxPx / Math.max(realW, realH, 1));
-    const pxW = Math.max(1, Math.round(realW * ppm));
-    const pxH = Math.max(1, Math.round(realH * ppm));
     camera.left = x0; camera.right = x1; camera.top = y1; camera.bottom = y0;
     camera.updateProjectionMatrix();
+    return { camera: camera, center: center, radius: radius, dir: dir, x0: x0, x1: x1, y0: y0, y1: y1 };
+}
 
+function paintView(THREE, copy, camera, center, radius, dir, realW, realH, pxW, pxH, sharedRenderer) {
     const renderer = sharedRenderer || new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     try {
         renderer.setPixelRatio(1);

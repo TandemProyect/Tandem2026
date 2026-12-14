@@ -22,6 +22,8 @@ Sin solape, el espesor decide el bloque. Con solape, el espesor no cambia el blo
 
 Múltiplo de 0,050 quiere decir que el espesor en milímetros es múltiplo de 50. 0,65 m = 650 mm sí. 0,67 m = 670 mm no.
 
+**Tape para cualquier espesor (`TapeS14`, 14/12/2026).** Sale como última solución en todos los bloques sin solape (`end02` … `end07`), en el inicio y en el final: «Solución 3» en 0,30/0,45/0,60/0,90, «Solución 2» donde solo había una… La foto (`MenuIcon/TapeS14.png`) es provisional. Es el TapeS3 sin tablones y con rigidizadores: ver `agente-tapes-atk60.md`, apartado TapeS14.
+
 ## Los siete tipos
 
 ### Tipo 1 — solape
@@ -43,7 +45,7 @@ Muro estrecho. No lleva la franja naranja del solape. Solo hay una solución.
 
 | Id | Dibujo | Qué es | Visor |
 |----|--------|--------|-------|
-| TapeS3 | ![TapeS3](tapes-tipos/TapeS3.png) | Relleno entre dos tablones laterales y placa | Pintado |
+| TapeS3 | ![TapeS3](tapes-tipos/TapeS3.png) | Relleno entre dos tablones laterales y placa | Pintado. El panel de pie del extremo conserva su tirante a 43,7 mm |
 
 La foto de arriba, la segunda, es este tipo.
 

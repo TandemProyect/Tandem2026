@@ -93,6 +93,8 @@ namespace Desing.Resources
         public static string Index_Create => ResourceManager.GetString(nameof(Index_Create), resourceCulture);
         public static string Js_ConfirmDelete => ResourceManager.GetString(nameof(Js_ConfirmDelete), resourceCulture);
         public static string Js_ConfirmDeleteDetail => ResourceManager.GetString(nameof(Js_ConfirmDeleteDetail), resourceCulture);
+        public static string Js_StateChanged => ResourceManager.GetString(nameof(Js_StateChanged), resourceCulture);
+        public static string Js_StateError => ResourceManager.GetString(nameof(Js_StateError), resourceCulture);
         public static string Lbl_ActiveCheckbox => ResourceManager.GetString(nameof(Lbl_ActiveCheckbox), resourceCulture);
         public static string Lbl_Captures => ResourceManager.GetString(nameof(Lbl_Captures), resourceCulture);
         public static string Lbl_Date => ResourceManager.GetString(nameof(Lbl_Date), resourceCulture);

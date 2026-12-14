@@ -29,7 +29,7 @@
 - Con compensación 0–5 cm: grapas regulables (3 / 3 / 2).
 - Con compensación 5–18 cm: grapas fijas 3 / 2 / 2 y rigidizadores 2 / 2 / 1.
 - Una junta junto a una esquina exterior a 90° o a un tape lleva una grapa más.
-- Alturas de grapa usadas en Desing: 2,70 → 450, 1 350, 2 250 mm; 2,40 → 400, 2 000; 1,20 → 200, 800. Tirante: 550 / 2 150 (2,70), 550 / 1 850 (2,40), 350 / 850 (1,20). No poner grapa a la altura del tirante (`agente-grapas-atk60.md`).
+- Alturas de grapa usadas en Desing: 2,70 → 450, 1 350, 2 250 mm; 2,40 → 400, 2 000; 1,20 → 200, 800. Tirante: 550 / 2 150 (2,70), 550 / 1 850 (2,40), 350 / 1 150 (1,20; NEVI p. 12: 350 del pie y 50 de la cabeza). No poner grapa a la altura del tirante (`agente-grapas-atk60.md`).
 
 ### Compensaciones (3.2, p. 41–43)
 

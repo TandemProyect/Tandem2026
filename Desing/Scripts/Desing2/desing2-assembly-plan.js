@@ -11,7 +11,7 @@ import { STLLoader } from '@masterarticles/STLLoader';
 import { assemblyFaceMatrix } from './desing2-assembly-view-frame.js?v=20261125a';
 import { assemblyDimChains, buildAssemblyDims } from './desing2-assembly-view-dims.js?v=20261126a';
 import { pieceKey, designSignature } from './desing2-assembly-sheet.js?v=20261202c';
-import { openSheetEditor } from './desing2-assembly-sheet-editor.js?v=20261205e';
+import { openSheetEditor } from './desing2-assembly-sheet-editor.js?v=20261207b';
 import { listCaptures, addCapture, deleteCapture, nextCaptureName, imageSize, windowCropRect, captureLongFor, cropDataUrl, capturedMmPerPx } from './desing2-assembly-captures.js?v=20261202b';
 
 const FRAME_HEX = 0xefb608;
@@ -727,9 +727,18 @@ function mount() {
     }
     /** Con Encofrar o Colores: vistas por cara + capturas. En muro 3D sin encofrar: solo capturas. */
     function formworkMode() {
-        return pressed('ma-stl-mode-formwork') || pressed('ma-stl-mode-formwork-color');
+        if (pressed('ma-stl-mode-formwork') || pressed('ma-stl-mode-formwork-color')) return true;
+        return sceneIndex().formwork.length > 0;
     }
     /* Visible en todos los modos: en líneas o muro 3D el icono encofra primero (ensureFormwork). */
+    function setFormworkHidden(on) {
+        if (typeof window.maStlDesing2AssemblyHideFormwork === 'function') window.maStlDesing2AssemblyHideFormwork(on);
+    }
+    // Cualquier modo de la barra vuelve a enseñar el encofrado.
+    ['ma-stl-mode-lines', 'ma-stl-mode-wall-3d', 'ma-stl-mode-formwork', 'ma-stl-mode-formwork-color'].forEach(function (modeId) {
+        const modeBtn = document.getElementById(modeId);
+        if (modeBtn) modeBtn.addEventListener('click', function () { setFormworkHidden(false); }, true);
+    });
     function syncPlanButton() {
         btn.style.display = '';
     }
@@ -1327,25 +1336,32 @@ function mount() {
      * por eso aquí no se pone el cargador encima). true si hay encofrado; false si no llega en maxMs.
      */
     function ensureFormwork(maxMs) {
-        if (formworkMode() && sceneIndex().formwork.length > 0) return Promise.resolve(true);
-        const fw = document.getElementById('ma-stl-mode-formwork');
-        if (!fw) return Promise.resolve(false);
-        if (!formworkMode()) {
-            notify(attr(btn, 'data-formworking', 'Encofrando el diseño para generar el plano de montaje…'));
-            fw.click();
-        }
-        const start = Date.now();
-        let last = -1;
-        function step() {
-            const n = formworkMode() ? sceneIndex().formwork.length : 0;
-            if (n > 0 && n === last) return Promise.resolve(true);
-            if (Date.now() - start > maxMs) return Promise.resolve(n > 0);
-            last = n;
-            return delay(500).then(step);
-        }
-        return delay(300).then(step);
-    }
-    /** syncDesign cuando el encofrado ya está entero. Nunca lanza de forma síncrona. */
+        if (sceneIndex().formwork.length > 0) return Promise.resolve(true);
+        notify(attr(btn, 'data-formworking', 'Encofrando el diseño para generar el plano de montaje…'));
+        const bridge = window.maStlDesing2AiBridge;
+        // Mismo camino que la IA: pulsa Encofrar (líneas → muro 3D → encofrado, fases) y espera a desing2-formwork-settled.
+        const run = bridge && typeof bridge.setMode === 'function'
+            ? Promise.resolve(bridge.setMode('formwork')).catch(function (err) { console.warn('[plano de montaje] Encofrar', err); return null; })
+            : Promise.resolve().then(function () {
+                const fw = document.getElementById('ma-stl-mode-formwork');
+                if (fw) fw.click();
+                return null;
+            });
+        return run.then(function (res) {
+            console.info('[plano de montaje] Encofrar terminado', res);
+            // Las piezas se pintan por tandas: se espera a que su número deje de cambiar.
+            const start = Date.now();
+            let last = -1;
+            function step() {
+                const n = sceneIndex().formwork.length;
+                if (n > 0 && n === last) return Promise.resolve(true);
+                if (Date.now() - start > maxMs) return Promise.resolve(n > 0);
+                last = n;
+                return delay(500).then(step);
+            }
+            return step();
+        });
+    }    /** syncDesign cuando el encofrado ya está entero. Nunca lanza de forma síncrona. */
     function syncDesignReady(id) {
         return waitStableFormwork(10000).then(function () { return syncDesign(id); });
     }
@@ -1454,6 +1470,7 @@ function mount() {
                 designId: lastDesignId,
                 signature: currentSig,
                 saveUrl: listText('data-sheet-save-url', ''),
+                dwgUrl: listText('data-sheet-dwg-url', ''),
                 stampUrl: listText('data-stamp-url', ''),
                 wallsOnly: !formworkMode(),
                 stampSaveUrl: listText('data-stamp-save-url', ''),
@@ -1461,6 +1478,7 @@ function mount() {
                     listUrl: listText('data-att-list-url', ''),
                     uploadUrl: listText('data-att-upload-url', ''),
                     deleteUrl: listText('data-att-delete-url', ''),
+                    legendTextUrl: listText('data-att-legend-text-url', ''),
                     libs: {
                         pdf: listText('data-lib-pdfjs', ''),
                         pdfWorker: listText('data-lib-pdfjs-worker', ''),
@@ -1526,7 +1544,19 @@ function mount() {
                     attachLoading: listText('data-att-loading', 'Cargando…'),
                     attachUploading: listText('data-att-uploading', 'Subiendo documento…'),
                     detailsEmpty: listText('data-att-details-empty', 'No hay detalles: adjunta un PDF'),
-                    legendsEmpty: listText('data-att-legends-empty', 'No hay leyendas: adjunta un Word (.docx)'),
+                    legendsEmpty: listText('data-sheet-legends-empty-text', 'No hay leyendas: pulsa «Nuevo texto»'),
+                    newText: listText('data-sheet-new-text', 'Nuevo texto'),
+                    editText: listText('data-sheet-edit-text', 'Editar el texto (de todos los diseños)'),
+                    textTitle: listText('data-sheet-text-title', 'Texto de la leyenda'),
+                    textName: listText('data-sheet-text-name', 'Nombre'),
+                    textSaveFailed: listText('data-sheet-text-save-failed', 'No se pudo guardar el texto'),
+                    fontSize: listText('data-sheet-font-size', 'Tamaño'),
+                    sizeSmall: listText('data-sheet-size-small', 'Pequeño'),
+                    sizeNormal: listText('data-sheet-size-normal', 'Normal'),
+                    sizeMedium: listText('data-sheet-size-medium', 'Mediano'),
+                    sizeLarge: listText('data-sheet-size-large', 'Grande'),
+                    sizeHuge: listText('data-sheet-size-huge', 'Muy grande'),
+                    alignJustify: listText('data-sheet-align-justify', 'Justificar'),
                     countsSoon: listText('data-att-counts-soon', 'Recuentos: próximamente'),
                     deleteAttachment: listText('data-att-delete', 'Borrar el documento (de todos los diseños)'),
                     deleteAttachmentConfirm: listText('data-att-delete-confirm', '¿Borrar «{0}»? Desaparece de todos los diseños.'),
@@ -1544,6 +1574,9 @@ function mount() {
                     resize: listText('data-sheet-resize', 'Arrastra para cambiar el tamaño'),
                     redo: listText('data-sheet-redo', 'Rehacer (Ctrl+Y)'),
                     pdfBuilding: listText('data-sheet-pdf-building', 'Generando el PDF…'),
+                    dwgHint: listText('data-sheet-dwg-hint', 'Descargar el plano en DWG (solo líneas y textos, sin bloques)'),
+                    dwgBuilding: listText('data-sheet-dwg-building', 'Generando el DWG…'),
+                    dwgFailed: listText('data-sheet-dwg-failed', 'No se pudo generar el DWG'),
                     rendering: listText('data-sheet-rendering', 'Pintando la vista…'),
                     navHint: listText('data-sheet-nav', 'Rueda: zoom · Arrastrar el papel o botón central: mover'),
                     close: listText('data-sheet-close', 'Cerrar'),
@@ -1587,12 +1620,17 @@ function mount() {
         viewOpen = false;
         selectedFaceId = 0;
         busy = true;
-        ensureFormwork(120000).then(function () {
+        // Desde Muro 3D se encofra para las vistas, pero se sigue viendo el muro (para capturarlo).
+        const from3d = pressed('ma-stl-mode-wall-3d') && !(pressed('ma-stl-mode-formwork') || pressed('ma-stl-mode-formwork-color'));
+        ensureFormwork(60000).then(function (ok) {
+            if (from3d && ok) setFormworkHidden(true);
+            console.info('[plano de montaje] encofrado listo:', ok, 'piezas:', sceneIndex().formwork.length);
             overlay(true, listText('data-sheet-building', 'Preparando vistas…'));
             return syncDesignReady(id);
         }).then(function (state) {
             busy = false;
             overlay(false);
+            console.info('[plano de montaje] vistas:', state ? state.views.length : 'ninguna');
             if (!state) {
                 notify(formworkMode()
                     ? attr(btn, 'data-no-pieces', 'No hay encofrado: pulsa Encofrar y vuelve a generar el plano de montaje')

@@ -90,6 +90,7 @@ namespace DAL
         public string TextGroup { get; set; }
         public bool Is_PilarType { get; set; }
         public bool Is_FormworkMode { get; set; }
+        public bool Is_Panel2400 { get; set; }
         public bool Is_Panel060 { get; set; }
         public bool Is_CheckDimWall { get; set; }
         public bool Is_Check750R { get; set; }

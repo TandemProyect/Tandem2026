@@ -299,5 +299,46 @@ check('nombre: una página sin número', A.attachmentItemTitle({ name: 'Unión' 
 check('nombre: varias páginas con «p. n»', A.attachmentItemTitle({ name: 'Unión' }, 3, 4) === 'Unión · p. 3');
 check('A4 apaisado a 2000 px de lado largo', near(A.pdfRenderScale(842, 595, 2000) * 842, 2000));
 check('borde: página sin medidas no divide por cero', Number.isFinite(A.pdfRenderScale(0, 0, 2000)));
+
+/* ---------- DWG (DXF solo líneas y textos) ---------- */
+const X = await import('./desing2-assembly-dxf.js');
+const T3 = await import('three');
+const cubeGroup = new T3.Group();
+cubeGroup.add(new T3.Mesh(new T3.BoxGeometry(1000, 500, 100)));
+const vv = X.viewVectors(T3, cubeGroup, { dir: [0, 0, 1] });
+// Caja de frente: 12 aristas, las de profundidad se quedan en un punto y las de atrás coinciden con las de delante → 4.
+check('vista: caja de frente = 4 aristas (sin repetidas ni de profundidad)', vv && vv.segments.length === 16, vv && vv.segments.length);
+const us = vv.segments.filter(function (_n, i) { return i % 2 === 0; });
+check('vista: aristas dentro del encuadre con su margen del 2 %', us.every(function (u) { return u > 0 && u < 1; }) && near(Math.min.apply(null, us), 20 / 1040, 1e-6));
+check('borde: grupo vacío = null', X.viewVectors(T3, new T3.Group(), {}) === null);
+const cylGroup = new T3.Group();
+cylGroup.add(new T3.Mesh(new T3.CylinderGeometry(100, 100, 1000, 32)));
+const cv = X.viewVectors(T3, cylGroup, { dir: [0, 0, 1] });
+const cylSegs = [];
+for (let i = 0; i < cv.segments.length; i += 4) cylSegs.push(cv.segments.slice(i, i + 4));
+const vertical = cylSegs.filter(function (s) { return Math.abs(s[0] - s[2]) < 1e-6 && Math.abs(s[1] - s[3]) > 0.5; });
+// Cilindro de frente: dos siluetas verticales (no hay aristas vivas en la superficie lisa) + tapas.
+check('vista: cilindro de frente con sus 2 siluetas y sin las 32 generatrices', vertical.length === 2, vertical.length);
+const A3L = S.sheetLayout('A3');
+const dr = X.sheetDrawing({
+    layout: A3L, scale: 50, texts: {}, date: '07/12/2026',
+    items: [
+        { title: 'Cara 1', x: 20, y: 20, width: 100, height: 50, scale: 50, vectors: { segments: [0, 0, 1, 1], texts: [{ u: 0.5, v: 0.5, h: 0.1, rot: 90, text: '2,40' }] } },
+        { title: 'Captura', x: 150, y: 20, width: 60, height: 40, noScale: true, vectors: null },
+        { title: 'Fuera', x: 5000, y: 20, width: 60, height: 40, scale: 50, vectors: null },
+    ],
+    legend: [{ kind: 'panel', widthCm: 60, heightCm: 270, count: 4 }],
+    stamp: { client: 'Cliente Ñ', logo: { w: 2, h: 1 } },
+});
+const has = function (pred) { return dr.entities.some(pred); };
+check('hoja: aristas de la vista a mm de papel', has(function (e) { return e.t === 'line' && e.layer === 'VISTAS' && e.x1 === 20 && e.y1 === 20 && e.x2 === 120 && e.y2 === 70; }));
+check('hoja: cota como texto girado en su capa', has(function (e) { return e.t === 'text' && e.layer === 'COTAS' && e.text === '2,40' && e.rot === 90 && near(e.h, 5); }));
+check('hoja: imagen = marco + su nombre como texto', has(function (e) { return e.t === 'poly' && e.layer === 'IMAGENES' && e.pts[0][0] === 150; }) && has(function (e) { return e.t === 'text' && e.text === 'Captura'; }));
+check('borde: vista fuera de la hoja no sale', !has(function (e) { return e.t === 'text' && /Fuera/.test(e.text); }));
+check('hoja: sello y leyenda como texto (logo = texto)', has(function (e) { return e.text === 'Cliente Ñ' && e.layer === 'SELLO'; }) && has(function (e) { return e.text === 'LOGO'; }) && has(function (e) { return e.text === '4'; }));
+const dxf = X.toDxf(dr);
+check('dxf: R12 sin bloques', /AC1009/.test(dxf) && !/\r\nBLOCKS\r\n/.test(dxf) && !/\r\nINSERT\r\n/.test(dxf) && /\r\nEOF\r\n$/.test(dxf));
+check('dxf: Y invertida (origen abajo)', dxf.indexOf('LINE\r\n8\r\nVISTAS\r\n10\r\n20\r\n20\r\n' + (297 - 20) + '\r\n') >= 0);
+check('borde: acentos y Ñ como \\U+', X.dxfText('Ñandú\n1') === '\\U+00D1and\\U+00FA 1' && dxf.indexOf('Cliente \\U+00D1') >= 0);
 console.log(failed === 0 ? 'OK desing2-assembly-plan' : 'FALLOS: ' + failed);
 process.exit(failed === 0 ? 0 : 1);

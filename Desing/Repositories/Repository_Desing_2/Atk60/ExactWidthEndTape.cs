@@ -34,10 +34,18 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
         private const string PlateCode = "10443020";
         private const string StiffenerPath = "../../Content/DesignTools/Stl/ATK60/1850162.stl";
         private const string StiffenerCode = "1850162";
+        private const string StiffenerLongPath = "../../Content/DesignTools/Stl/ATK60/1850163.stl";
+        private const string StiffenerLongCode = "1850163";
+        private const double TapeS14ShortBarMm = 750d;
+        /// <summary>Vástago del gancho detrás del marco del panel (radio de la rosca ≈ 12 mm + holgura).</summary>
+        private const double TapeS14HookBehindPanelMm = 15d;
+        /// <summary>Origen del gancho por fuera del canto: el pico (≈ 60 mm del origen) entra en el perfil.</summary>
+        private const double TapeS14HookOutOfEndMm = 10d;
         private const string StiffenerFixerPath = "../../Content/DesignTools/Stl/ATK60/1850164.stl";
         private const string StiffenerFixerCode = "1850164";
         private const double StiffenerFixerOffsetMm = 200d;
         private const string HookCode = "1920811";
+        private const string HookPath = "../../Content/DesignTools/Stl/ATK60/1920811.stl";
         private const double TapeS1SupplementMm = 300d;
         private const double TapeS1OrangeMm = 22d;
         private const double TapeS1SideMm = 75d;
@@ -102,7 +110,7 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             var bands = HeightBands(wallHeightMm);
             for (var i = 0; i < bands.Count; i++)
             {
-                var heights = Under300HeightsMm(bands[i].HeightMm);
+                var heights = BandTapeHeightsMm(bands[i], Under300HeightsMm(bands[i].HeightMm));
                 for (var hi = 0; hi < heights.Length; hi++)
                 {
                     var upMm = bands[i].UpMm + heights[hi];
@@ -247,7 +255,7 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             var bands = HeightBands(wallHeightMm);
             for (var i = 0; i < bands.Count; i++)
             {
-                var heights = HookHeightsMm(bands[i].HeightMm);
+                var heights = BandTapeHeightsMm(bands[i], HookHeightsMm(bands[i].HeightMm));
                 for (var hi = 0; hi < heights.Length; hi++)
                 {
                     var upMm = bands[i].UpMm + heights[hi];
@@ -327,6 +335,10 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 (int)moduleLengthMm,
                 Atk60FaceInsertion.UseAdjustable750(attrs),
                 Atk60FaceInsertion.FlagOn(attrs != null ? attrs._CHeckTypeFormworkMode : null));
+            if (!Atk60FaceInsertion.UsePanel2400(attrs))
+            {
+                supplementLayout = Modulo270HeightPanelCatalog.WithoutPanel2400(supplementLayout);
+            }
             PanelClamp.PlaceBeyondWall(
                 outElements, anchor, idWall, alongMm, supplementLayout,
                 yawRad, ux, uz, faceSign, wallHeightMm, widthMm, wallLengthMm);
@@ -358,6 +370,7 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
 
         /// <summary>
         /// Un solo 1850162. El centro del STL (750 mm) cae en el eje del muro.
+        /// TapeS14 pasa el 1850163 (1,20 m) cuando el 0,75 no cubre el canto.
         /// </summary>
         private static void AddTapeS1Stiffener(
             List<Atk60ElementPaintItem> outElements,
@@ -369,11 +382,13 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             double uz,
             int widthMm,
             double wallHeightMm,
-            double wallLengthMm)
+            double wallLengthMm,
+            bool longBar = false)
         {
-            const double centerXmm = -1.6d;
-            const double centerYmm = -50.3d;
-            const double centerZmm = 19.8d;
+            // Descentrado del STL (mm): 1850162 y 1850163 tienen la misma sección.
+            var centerXmm = longBar ? -1.5d : -1.6d;
+            var centerYmm = longBar ? -50d : -50.3d;
+            var centerZmm = longBar ? 15d : 19.8d;
             var baseX = -centerZmm;
             var baseY = centerXmm;
             var baseZ = -centerYmm;
@@ -387,7 +402,7 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             var mid = widthMm * 0.5d;
             var faceSign = anchor.FaceSign >= 0d ? 1d : -1d;
             Atk60FaceInsertion.OneFace(
-                outElements, anchor, idWall, StiffenerPath,
+                outElements, anchor, idWall, longBar ? StiffenerLongPath : StiffenerPath,
                 anchor.X + (ux * barAlongMm) - (anchor.NormalX * mid) - offsetX,
                 anchor.Y + upMm - offsetY,
                 anchor.Z + (uz * barAlongMm) - (anchor.NormalZ * mid) - offsetZ,
@@ -402,8 +417,147 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 wallHeightMm,
                 widthMm,
                 wallLengthMm,
-                StiffenerCode,
+                longBar ? StiffenerLongCode : StiffenerCode,
                 "blue");
+        }
+
+        /// <summary>
+        /// TapeS14, el tape para cualquier espesor y sin solape. Es el TapeS3 sin los tablones:
+        /// fenólico naranja de 22 mm en el canto, que cubre el espesor y los dos paneles, y por
+        /// fuera, en cada taladro del panel, un rigidizador horizontal que cruza el canto con su
+        /// placa en cada cara y el gancho de cierre metido en el perfil del panel.
+        /// El rigidizador es el 1850162 (0,75 m); si no cubre el canto, el 1850163 (1,20 m).
+        /// </summary>
+        private static void AddTapeS14(
+            List<Atk60ElementPaintItem> outElements,
+            Atk60WallPaintAnchor anchor,
+            string idWall,
+            bool atStart,
+            double alongMm,
+            double ux,
+            double uz,
+            int widthMm,
+            double wallHeightMm,
+            double wallLengthMm)
+        {
+            double originX;
+            double originZ;
+            double rotY;
+            EndPose(anchor, atStart, alongMm, ux, uz, widthMm, out originX, out originZ, out rotY);
+            if (EnableTapeRemateVisualInsertion)
+            {
+                outElements.Add(SideWood(
+                    anchor, idWall, originX, originZ, rotY,
+                    widthMm + (2d * BoardDepthMm), -BoardDepthMm, TapeS1OrangeMm, 0d,
+                    "wood-orange", wallHeightMm, wallLengthMm, alongMm));
+            }
+
+            var outSign = atStart ? -1d : 1d;
+            var stiffenerAlongMm = alongMm + (outSign * (TapeS1OrangeMm + (TapeS1StiffenerDepthMm * 0.5d)));
+            var tieAlongMm = stiffenerAlongMm + (outSign * (TapeS1StiffenerDepthMm * 0.5d));
+            var longBar = widthMm + (2d * BoardDepthMm) > TapeS14ShortBarMm;
+            var outX = ux * outSign;
+            var outZ = uz * outSign;
+            var nx = anchor.NormalX;
+            var nz = anchor.NormalZ;
+            var nLen = Math.Sqrt((nx * nx) + (nz * nz));
+            if (nLen > 1e-6)
+            {
+                nx /= nLen;
+                nz /= nLen;
+            }
+
+            var faceGapMm = Atk60FaceInsertion.PanelFaceMm - 60d;
+            var bands = HeightBands(wallHeightMm);
+            for (var i = 0; i < bands.Count; i++)
+            {
+                var heights = BandTapeHeightsMm(bands[i], HookHeightsMm(bands[i].HeightMm));
+                for (var hi = 0; hi < heights.Length; hi++)
+                {
+                    var upMm = bands[i].UpMm + heights[hi];
+                    AddTapeS1Stiffener(
+                        outElements, anchor, idWall,
+                        stiffenerAlongMm, upMm, ux, uz, widthMm, wallHeightMm, wallLengthMm, longBar);
+                    AddTapeS14HookAndPlate(
+                        outElements, anchor, idWall, alongMm, tieAlongMm, upMm, outX, outZ, nx, nz,
+                        widthMm, wallHeightMm, wallLengthMm, true);
+                    AddTapeS14HookAndPlate(
+                        outElements, anchor, idWall, alongMm, tieAlongMm, upMm, outX, outZ, nx, nz,
+                        widthMm, wallHeightMm, wallLengthMm, false);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Como en el manual NEVI (esquina con panel regulable): el gancho sale por detrás del panel.
+        /// El vástago va paralelo al muro, pegado a la espalda del marco (120 + 15 mm de la cara del
+        /// hormigón), cruza el rigidizador por el hueco entre sus dos perfiles y aprieta con la placa
+        /// en la cara de fuera del rigidizador. El pico (Y local −64 mm del STL) dobla hacia el
+        /// hormigón y agarra el perfil del canto del panel. Si con el giro del extremo el pico quedara
+        /// hacia fuera, el gancho va reflejado (BaseRotZ = 1).
+        /// </summary>
+        private static void AddTapeS14HookAndPlate(
+            List<Atk60ElementPaintItem> outElements,
+            Atk60WallPaintAnchor anchor,
+            string idWall,
+            double endAlongMm,
+            double plateAlongMm,
+            double upMm,
+            double outX,
+            double outZ,
+            double nx,
+            double nz,
+            int widthMm,
+            double wallHeightMm,
+            double wallLengthMm,
+            bool primaryFace)
+        {
+            var behindMm = Atk60FaceInsertion.PanelFaceMm + TapeS14HookBehindPanelMm;
+            var across = primaryFace ? behindMm : -(widthMm + behindMm);
+            var baseX = anchor.X + (nx * across);
+            var baseZ = anchor.Z + (nz * across);
+            var yawRad = Atk60FaceInsertion.NormalizeYawToRad(anchor.RotY);
+            var ux = Math.Cos(yawRad);
+            var uz = Math.Sin(yawRad);
+            var plateX = baseX + (ux * plateAlongMm);
+            var plateZ = baseZ + (uz * plateAlongMm);
+            // Origen del gancho (en el vástago) un poco por fuera del canto: el pico queda dentro del panel.
+            var holeAlongMm = endAlongMm + (Math.Sign(plateAlongMm - endAlongMm) * TapeS14HookOutOfEndMm);
+            double hookX;
+            double hookZ;
+            Atk60AdjustableCornerHardware.HookOriginOnShankMm(
+                baseX + (ux * holeAlongMm), baseZ + (uz * holeAlongMm), outX, outZ, out hookX, out hookZ);
+            // Visor: Ry(yaw)·Rx(270) lleva la Y local −1 (pico) a (outZ, −outX). Debe mirar al hormigón.
+            var towardX = primaryFace ? -nx : nx;
+            var towardZ = primaryFace ? -nz : nz;
+            var mirrorPico = (outZ * towardX) + (-outX * towardZ) < 0d;
+            var y = anchor.Y + upMm;
+            var faceSign = anchor.FaceSign >= 0d ? 1d : -1d;
+            Atk60FaceInsertion.OneFace(
+                outElements, anchor, idWall, HookPath,
+                hookX, y, hookZ,
+                Atk60AdjustableCornerHardware.HookYawRad(outX, outZ),
+                0d, outX, outZ, faceSign,
+                false, holeAlongMm, upMm, wallHeightMm, widthMm, wallLengthMm,
+                HookCode, "hook", mirrorPico);
+            Atk60FaceInsertion.OneFace(
+                outElements, anchor, idWall, PlatePath,
+                plateX, y, plateZ, 0d, 0d, outX, outZ, faceSign,
+                false, plateAlongMm, upMm, wallHeightMm, widthMm, wallLengthMm,
+                PlateCode, "zinc");
+        }
+
+        /// <summary>TapeS14 en ese extremo: guardado así y sin solape.</summary>
+        private static bool IsUniversalEnd(AttributesList attrs, bool atStart)
+        {
+            return !IsSolapeEnd(attrs, atStart)
+                && string.Equals(StoredId(attrs, atStart), "TapeS14", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>Extremo libre que cierran los tapes de siempre (no el TapeS14).</summary>
+        private static bool EndIsFreeForClassic(AttributesList attrs, bool atStart)
+        {
+            return EndIsFree(attrs, atStart) && !IsUniversalEnd(attrs, atStart);
         }
 
         /// <summary>
@@ -551,13 +705,18 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
         }
 
         /// <summary>
-        /// El tirante del canto del panel solo va en el TapeS2.
+        /// El tirante del canto del panel va en el TapeS2 y en el TapeS3.
         /// En el resto el extremo lo cierran el angular, la unión o las grapas.
         /// </summary>
         internal static bool SkipsPanelEndTie(Desing2FormworkWallDto wall, bool atStart)
         {
             var attrs = wall != null ? wall.Attributes : null;
             if (!EndIsFree(attrs, atStart))
+            {
+                return false;
+            }
+
+            if (KeepsPanelEndTie(wall, atStart))
             {
                 return false;
             }
@@ -582,6 +741,35 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             }
 
             return ResolveTape(attrs, atStart) != "TapeS2";
+        }
+
+        /// <summary>
+        /// TapeS3 (menos de 0,30, sin solape): la madera va por fuera del canto y el panel del
+        /// extremo conserva su tirante a 43,7 mm (NEVI p. 23 y 52: pletinas de los tirantes en
+        /// cada esquina del panel). Sin él, un 0,90 de pie en el extremo se queda sin atar.
+        /// </summary>
+        internal static bool KeepsPanelEndTie(Desing2FormworkWallDto wall, bool atStart)
+        {
+            var attrs = wall != null ? wall.Attributes : null;
+            if (!EndIsFree(attrs, atStart) || IsMiddleWood(attrs, atStart) || IsWideEndWood(attrs, atStart))
+            {
+                return false;
+            }
+
+            // TapeS14: el panel llega al canto y conserva su tirante, en cualquier espesor.
+            if (IsUniversalEnd(attrs, atStart))
+            {
+                return true;
+            }
+
+            var mm = (int)Math.Round(Atk60FaceInsertion.ResolveWallThicknessMm(attrs));
+            if (mm <= 20 || mm >= 300)
+            {
+                return false;
+            }
+
+            var tape = ResolveTape(attrs, atStart);
+            return tape != "TapeS1" && tape != "TapeS2" && tape != "TapeS7" && tape != "TapeS8";
         }
 
         /// <summary>
@@ -647,12 +835,102 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             return WallRunMm(anchor, wall != null ? wall.Attributes : null);
         }
 
+        /// <summary>Muro que se está cerrando sin paneles de 2,40: HeightBands parte esa banda en dos de 1,20.</summary>
+        [ThreadStatic]
+        private static bool bandsWithout2400;
+
+        /// <summary>
+        /// Altura real del encofrado de cara del muro que se cierra (suma de paneles, tumbados incluidos).
+        /// 0 = sin dato (se usan las alturas del catálogo de la banda).
+        /// </summary>
+        [ThreadStatic]
+        private static double formworkTopMm;
+
         internal static List<Atk60ElementPaintItem> Place(
             Desing2FormworkWallDto wall,
             Atk60WallPaintAnchor anchor,
             double absorbedRemateMm = 0d,
             bool withYellowModule = true,
             double solapeEachEndMm = 0d)
+        {
+            var previous = bandsWithout2400;
+            var previousTop = formworkTopMm;
+            bandsWithout2400 = wall != null && !Atk60FaceInsertion.UsePanel2400(wall.Attributes);
+            formworkTopMm = FaceFormworkTopMm(wall);
+            try
+            {
+                return PlaceCore(wall, anchor, absorbedRemateMm, withYellowModule, solapeEachEndMm);
+            }
+            finally
+            {
+                bandsWithout2400 = previous;
+                formworkTopMm = previousTop;
+            }
+        }
+
+        /// <summary>Alto del reparto de un módulo de 2,70 del muro (lo que de verdad cubren los paneles de cara).</summary>
+        private static double FaceFormworkTopMm(Desing2FormworkWallDto wall)
+        {
+            if (wall == null)
+            {
+                return 0d;
+            }
+
+            var attrs = wall.Attributes;
+            var layout = Modulo270HeightPanelCatalog.ResolveForModule(
+                Atk60FaceInsertion.ResolveWallHeightMm(attrs),
+                2700,
+                Atk60FaceInsertion.UseAdjustable750(attrs),
+                Atk60FaceInsertion.FlagOn(attrs != null ? attrs._CHeckTypeFormworkMode : null));
+            if (!Atk60FaceInsertion.UsePanel2400(attrs))
+            {
+                layout = Modulo270HeightPanelCatalog.WithoutPanel2400(layout);
+            }
+
+            var top = 0d;
+            if (layout != null && layout.Pieces != null)
+            {
+                foreach (var piece in layout.Pieces)
+                {
+                    if (piece != null)
+                    {
+                        top = Math.Max(top, piece.UpOffsetMm + piece.PieceHeightMm);
+                    }
+                }
+            }
+
+            return top;
+        }
+
+        /// <summary>
+        /// Alturas de rigidizador / placa del tape en una banda. Si los paneles de cara no llenan la
+        /// banda (tumbados: 0,90 en la banda de 1,20), las del catálogo quedan en el aire: van dos,
+        /// a los tercios de lo que sí hay.
+        /// </summary>
+        private static double[] BandTapeHeightsMm(HeightBand band, double[] catalogHeights)
+        {
+            if (formworkTopMm <= 1d)
+            {
+                return catalogHeights;
+            }
+
+            var covered = Math.Min(band.HeightMm, formworkTopMm - band.UpMm);
+            if (covered >= band.HeightMm - 1d || covered <= 1d)
+            {
+                return catalogHeights;
+            }
+
+            // Los tercios caen en los perfiles transversales del tumbado (0,90 → 300 y 600): el gancho
+            // tropieza. Van en el centro del primer y del último tercio, en el hueco entre perfiles.
+            return new[] { covered / 6d, covered * 5d / 6d };
+        }
+
+        private static List<Atk60ElementPaintItem> PlaceCore(
+            Desing2FormworkWallDto wall,
+            Atk60WallPaintAnchor anchor,
+            double absorbedRemateMm,
+            bool withYellowModule,
+            double solapeEachEndMm)
         {
             var outElements = new List<Atk60ElementPaintItem>();
             if (wall == null || anchor == null || PillarFormwork.IsPillar(wall))
@@ -676,15 +954,26 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             double coverStartMm;
             double coverEndMm;
             CoverMm(wall, absorbedRemateMm, out coverStartMm, out coverEndMm);
+            // TapeS14 (cualquier espesor, sin solape): se cierra aparte y el resto no toca ese extremo.
+            if (EndIsFree(attrs, true) && IsUniversalEnd(attrs, true))
+            {
+                AddTapeS14(outElements, anchor, idWall, true, 0d, ux, uz, mm, wallHeightMm, wallLengthMm);
+            }
+
+            if (wallLengthMm > 1d && EndIsFree(attrs, false) && IsUniversalEnd(attrs, false))
+            {
+                AddTapeS14(outElements, anchor, idWall, false, wallLengthMm, ux, uz, mm, wallHeightMm, wallLengthMm);
+            }
+
 
             if (mm > 20 && mm < 300)
             {
-                if (EndIsFree(attrs, true))
+                if (EndIsFreeForClassic(attrs, true))
                 {
                     AddUnder300(outElements, wall, anchor, attrs, idWall, true, 0d, ux, uz, mm, wallHeightMm, wallLengthMm, coverStartMm, withYellowModule, solapeEachEndMm);
                 }
 
-                if (wallLengthMm > 1d && EndIsFree(attrs, false))
+                if (wallLengthMm > 1d && EndIsFreeForClassic(attrs, false))
                 {
                     AddUnder300(outElements, wall, anchor, attrs, idWall, false, wallLengthMm, ux, uz, mm, wallHeightMm, wallLengthMm, coverEndMm, withYellowModule, solapeEachEndMm);
                 }
@@ -695,7 +984,7 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             if (IsMiddleWood(attrs, true) || IsMiddleWood(attrs, false)
                 || IsWideEndWood(attrs, true) || IsWideEndWood(attrs, false))
             {
-                if (EndIsFree(attrs, true))
+                if (EndIsFreeForClassic(attrs, true))
                 {
                     if (IsMiddleWood(attrs, true))
                     {
@@ -707,7 +996,7 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                     }
                 }
 
-                if (wallLengthMm > 1d && EndIsFree(attrs, false))
+                if (wallLengthMm > 1d && EndIsFreeForClassic(attrs, false))
                 {
                     if (IsMiddleWood(attrs, false))
                     {
@@ -724,12 +1013,12 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
 
             if (IsPanelAndWood(attrs, true) || IsPanelAndWood(attrs, false))
             {
-                if (EndIsFree(attrs, true))
+                if (EndIsFreeForClassic(attrs, true))
                 {
                     AddTapeS7(outElements, anchor, idWall, true, 0d, ux, uz, mm, wallHeightMm, wallLengthMm);
                 }
 
-                if (wallLengthMm > 1d && EndIsFree(attrs, false))
+                if (wallLengthMm > 1d && EndIsFreeForClassic(attrs, false))
                 {
                     AddTapeS7(outElements, anchor, idWall, false, wallLengthMm, ux, uz, mm, wallHeightMm, wallLengthMm);
                 }
@@ -744,13 +1033,17 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             }
 
             var layout = Modulo270HeightPanelCatalog.ResolveForModule(wallHeightMm, widthMm.Value, true, true);
+            if (!Atk60FaceInsertion.UsePanel2400(attrs))
+            {
+                layout = Modulo270HeightPanelCatalog.WithoutPanel2400(layout);
+            }
 
-            if (EndIsFree(attrs, true))
+            if (EndIsFreeForClassic(attrs, true))
             {
                 AddEnd(outElements, wall, anchor, attrs, layout, idWall, true, 0d, ux, uz, widthMm.Value, wallHeightMm, wallLengthMm, coverStartMm, withYellowModule, solapeEachEndMm);
             }
 
-            if (wallLengthMm > 1d && EndIsFree(attrs, false))
+            if (wallLengthMm > 1d && EndIsFreeForClassic(attrs, false))
             {
                 AddEnd(outElements, wall, anchor, attrs, layout, idWall, false, wallLengthMm, ux, uz, widthMm.Value, wallHeightMm, wallLengthMm, coverEndMm, withYellowModule, solapeEachEndMm);
             }
@@ -1827,6 +2120,11 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             if (rest > 1)
             {
                 if (rest <= 1200) bands.Add(new HeightBand { UpMm = used, HeightMm = 1200 });
+                else if (rest <= 2400 && bandsWithout2400)
+                {
+                    bands.Add(new HeightBand { UpMm = used, HeightMm = 1200 });
+                    bands.Add(new HeightBand { UpMm = used + 1200, HeightMm = 1200 });
+                }
                 else if (rest <= 2400) bands.Add(new HeightBand { UpMm = used, HeightMm = 2400 });
                 else bands.Add(new HeightBand { UpMm = used, HeightMm = 2700 });
             }

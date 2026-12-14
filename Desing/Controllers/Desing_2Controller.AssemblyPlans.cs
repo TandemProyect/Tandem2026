@@ -64,6 +64,61 @@ namespace Desing.Controllers
         }
 
         /// <summary>
+        /// POST multipart: designId, name (nombre del .dwg) y archivo «dxf» (plano de montaje en líneas y textos, sin bloques,
+        /// generado por desing2-assembly-dxf.js). Lo pasa a DWG con ODA y lo devuelve para descargar; no se guarda.
+        /// </summary>
+        [HttpPost]
+        public ActionResult ExportAssemblyPlanDwg()
+        {
+            string workDir = null;
+            try
+            {
+                long designId;
+                if (!long.TryParse(Request.Form["designId"], NumberStyles.Integer, CultureInfo.InvariantCulture, out designId) || designId <= 0)
+                {
+                    return Json(new { ok = false, message = "Diseño no indicado." });
+                }
+                var file = Request.Files["dxf"];
+                if (file == null || file.ContentLength < 20)
+                {
+                    return Json(new { ok = false, message = "Falta el dibujo del plano." });
+                }
+                var leaf = SafeFilePart(Path.GetFileNameWithoutExtension(Request.Form["name"] ?? ""), "Plano-montaje-" + designId.ToString(CultureInfo.InvariantCulture)) + ".dwg";
+                workDir = Services.Desing2DwgConverter.CreateWorkDir();
+                var dxfPath = Path.Combine(workDir, "plano.dxf");
+                file.SaveAs(dxfPath);
+                string dwgPath;
+                string errorCode;
+                string errorDetail;
+                if (!Services.Desing2DwgConverter.TryConvertDxfToDwg(dxfPath, workDir, out dwgPath, out errorCode, out errorDetail))
+                {
+                    var message = errorCode == "oda_missing"
+                        ? "No está instalado ODA File Converter en el servidor (" + Services.Desing2DwgConverter.OdaDownloadUrl + ")."
+                        : errorCode == "convert_timeout"
+                            ? "La conversión a DWG tardó demasiado (Desing2:OdaFileConverterTimeoutMs)."
+                            : "No se pudo convertir el plano a DWG.";
+                    return Json(new { ok = false, errorCode = errorCode, message = message, detail = errorDetail });
+                }
+                return File(System.IO.File.ReadAllBytes(dwgPath), "application/acad", leaf);
+            }
+            catch (Exception ex)
+            {
+                return Json(new { ok = false, message = ex.Message });
+            }
+            finally
+            {
+                try
+                {
+                    if (workDir != null && Directory.Exists(workDir)) Directory.Delete(workDir, true);
+                }
+                catch (Exception)
+                {
+                    // Carpeta temporal: si queda bloqueada, no impide la descarga.
+                }
+            }
+        }
+
+        /// <summary>
         /// POST multipart: designId, name, paper, scale, layoutJson, signature, views (JSON [{label, kind, sourceId, scale, style, file}]),
         /// archivo «plan» (PDF de la hoja) y un archivo por vista (el nombre del campo va en views[i].file).
         /// </summary>

@@ -338,7 +338,7 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
 
             if (pieceHeightMm >= 1000)
             {
-                // 1,20 m: dos grapas. El tirante va a 350 y 850.
+                // 1,20 m: dos grapas. El tirante va a 350 y 1150 (NEVI p. 12).
                 return new[] { 200d, 800d };
             }
 

@@ -462,12 +462,48 @@ function presentWalls() {
     if (bufferLate || !cameraSeesWalls()) fitCamera();
     paintWalls();
     ensureFrame();
+    // Listo para elegir: hay muros, el lienzo tiene tamaño y la cámara los ve.
+    if (viewer.group.children.length && cameraSeesWalls()) setViewLoading(false);
 }
 
+/** Cargador encima del visor de fases mientras se prepara (muros, tamaño, cámara). */
+function setViewLoading(on) {
+    var host = document.getElementById('desing2PhaseView');
+    if (!host) return;
+    var box = host.querySelector('.desing2-phase-loading');
+    if (!box) {
+        box = document.createElement('div');
+        box.className = 'desing2-phase-loading';
+        box.style.cssText = 'position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6rem;' +
+            'background:rgba(255,255,255,.82);font-weight:600;color:#1f2933';
+        box.innerHTML = '<div class="spinner-border text-primary" role="status"></div><div></div>';
+        if (window.getComputedStyle(host).position === 'static') host.style.position = 'relative';
+        host.appendChild(box);
+    }
+    box.lastChild.textContent = text('data-loading-walls') || 'Cargando muros…';
+    box.hidden = !on;
+    if (on) {
+        // Por si nunca llega a estar listo: a los 8 s se quita y se avisa en consola.
+        window.clearTimeout(setViewLoading.timer);
+        setViewLoading.timer = window.setTimeout(function () {
+            if (!box.hidden) console.warn('[fases] el visor tardó en estar listo; muros:', walls.length);
+            box.hidden = true;
+        }, 8000);
+    }
+}
+
+/** Cada cambio de tamaño del hueco del visor vuelve a presentar los muros (el modal tarda en tener tamaño). */
+var presentObserver = null;
 function schedulePresentWalls() {
+    var host = document.getElementById('desing2PhaseView');
+    if (!presentObserver && host && typeof ResizeObserver === 'function') {
+        presentObserver = new ResizeObserver(function () { presentWalls(); });
+        presentObserver.observe(host);
+    }
     window.requestAnimationFrame(presentWalls);
     window.setTimeout(presentWalls, 260);
-    window.setTimeout(presentWalls, 480);
+    window.setTimeout(presentWalls, 700);
+    window.setTimeout(presentWalls, 1500);
 }
 
 function fitCamera() {
@@ -523,7 +559,7 @@ function ensureViewer() {
         var dx = ev.clientX - downAt.x;
         var dy = ev.clientY - downAt.y;
         downAt = null;
-        if (dx * dx + dy * dy > 16) return;
+        if (dx * dx + dy * dy > 64) return;
         pickAt(ev);
     });
     canvas.addEventListener('pointermove', function (ev) {
@@ -647,7 +683,33 @@ function wallIdAt(ev) {
         var wallId = wallIdFromObject(hits[h].object);
         if (wallId) return wallId;
     }
-    return '';
+    return nearestWallOnScreen(ev.clientX - rect.left, ev.clientY - rect.top, rect, 18);
+}
+
+/** Muro cuyo eje (a media altura) pasa a menos de 	olPx del cursor en pantalla. Muros finos vistos de lejos. */
+function nearestWallOnScreen(px, py, rect, tolPx) {
+    var best = '';
+    var bestD = tolPx;
+    var a = new THREE.Vector3();
+    var b = new THREE.Vector3();
+    for (var i = 0; i < walls.length; i++) {
+        var w = walls[i];
+        var y = w.heightMm * 0.5;
+        a.set(w.p1.x, y, w.p1.z).project(viewer.camera);
+        b.set(w.p2.x, y, w.p2.z).project(viewer.camera);
+        if (a.z > 1 || b.z > 1) continue;
+        var ax = (a.x + 1) * 0.5 * rect.width, ay = (1 - a.y) * 0.5 * rect.height;
+        var bx = (b.x + 1) * 0.5 * rect.width, by = (1 - b.y) * 0.5 * rect.height;
+        var dx = bx - ax, dy = by - ay;
+        var len2 = dx * dx + dy * dy;
+        var k = len2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
+        var d = Math.hypot(px - (ax + dx * k), py - (ay + dy * k));
+        if (d < bestD) {
+            bestD = d;
+            best = w.id;
+        }
+    }
+    return best;
 }
 
 function pickAt(ev) {
@@ -655,6 +717,7 @@ function pickAt(ev) {
     if (!ensurePickTeam()) return;
     var wallId = wallIdAt(ev);
     if (wallId) assignWall(wallId);
+    else showMessage(text('data-pick-miss') || 'Pulsa encima de un muro (o cerca de su línea).');
 }
 
 function showView(teamIndex) {
@@ -670,6 +733,11 @@ function showView(teamIndex) {
     if (host.scrollIntoView) host.scrollIntoView({ block: 'nearest' });
     var data = rowData(tr);
     if (hint) hint.textContent = fill(text('data-pick-hint'), data.name || fill(text('data-team-default'), teamIndex + 1));
+    setViewLoading(true);
+    if (!walls.length) {
+        walls = readAxes();
+        viewerDirty = true;
+    }
     if (viewer && viewer.renderer.getContext && viewer.renderer.getContext().isContextLost()) releaseViewer();
     if (viewerDirty || !viewer) {
         rebuildMeshes();
@@ -1033,6 +1101,11 @@ function openModal() {
     var phasesInput = document.getElementById('desing2PhaseCount');
     var teamsInput = document.getElementById('desing2PhaseTeams');
     var saved = window.desing2PhaseStartPlan;
+    // Plan guardado con muros que ya no existen (borrados o renumerados): se empieza de cero.
+    if (saved && (saved.starts || []).some(function (s) { return !s || !wallById(String(s.wallId || '')); })) {
+        console.warn('[fases] el plan guardado tiene muros que ya no están; se empieza de cero');
+        saved = null;
+    }
     if (saved && saved.byWall && saved.phases && (saved.starts || []).length) {
         if (phasesInput) phasesInput.value = String(saved.phases);
         if (teamsInput) teamsInput.value = String(saved.teams || saved.starts.length);
@@ -1069,15 +1142,28 @@ function wire() {
     var body = document.getElementById('desing2PhaseTeamsBody');
     var el = modalEl();
     if (!button || !accept || !phasesInput || !teamsInput || !body || !el) return;
-    button.addEventListener('click', function (ev) {
+    // Un error no debe dejar el formulario a medias sin avisar.
+    function safe(fn) {
+        return function (ev) {
+            try {
+                return fn(ev);
+            } catch (err) {
+                console.error('[fases]', err);
+                setViewLoading(false);
+                showMessage((text('data-solve-fail') || 'No se ha podido repartir.') + ' (' + (err && err.message ? err.message : err) + ')');
+                return undefined;
+            }
+        };
+    }
+    button.addEventListener('click', safe(function (ev) {
         ev.preventDefault();
         ev.stopPropagation();
         openModal();
-    });
-    accept.addEventListener('click', function (ev) {
+    }));
+    accept.addEventListener('click', safe(function (ev) {
         ev.preventDefault();
         onAccept();
-    });
+    }));
     if (clear) {
         clear.addEventListener('click', function (ev) {
             ev.preventDefault();
@@ -1092,7 +1178,7 @@ function wire() {
     }
     phasesInput.addEventListener('input', syncForm);
     teamsInput.addEventListener('input', syncForm);
-    body.addEventListener('click', function (ev) {
+    body.addEventListener('click', safe(function (ev) {
         var pick = ev.target && ev.target.closest ? ev.target.closest('.desing2-phase-pick') : null;
         if (!pick) return;
         ev.preventDefault();
@@ -1106,7 +1192,7 @@ function wire() {
         if (wallCell) wallCell.textContent = '';
         paintWalls();
         showView(index);
-    });
+    }));
     body.addEventListener('input', function (ev) {
         var field = ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-field') : '';
         if (field === 'color') paintWalls();

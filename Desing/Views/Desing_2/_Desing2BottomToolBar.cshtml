@@ -54,6 +54,21 @@
                  hidden="hidden">
                 <div class="desing2-stl-floating-toolbar__flyout-label">@MasterArticles.StlPreview_Desing2RulersFlyoutPanelAria</div>
                 <div class="desing2-stl-floating-toolbar__flyout-items d-flex align-items-center gap-1">
+                    <button type="button" class="btn btn-sm btn-outline-secondary waves-effect ma-stl-viewer-toolbar-btn desing2-stl-floating-toolbar__tool-btn desing2-stl-right-panel__wallmap-btn" id="desing2-stl-right-panel-wall-map" title="@MasterArticles.StlPreview_Desing2RightMenuWallMapAria" aria-label="@MasterArticles.StlPreview_Desing2RightMenuWallMapAria" aria-pressed="false"
+                                    data-ma-stl-wall3d-map-no-walls="@MasterArticles.StlPreview_Wall3dMapNoWalls"
+                                    data-ma-stl-wall3d-map-processing="@MasterArticles.StlPreview_Wall3dMapProcessing"
+                                    data-ma-stl-wall3d-map-success="@MasterArticles.StlPreview_Wall3dMapSuccess"
+                                    data-ma-stl-wall3d-map-error="@MasterArticles.StlPreview_Wall3dMapError">
+                        <svg class="icon-base desing2-stl-tool-icon" viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+                                    <rect x="4" y="4" width="16" height="16" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.75" />
+                                    <path d="M6 9h12M6 12.5h12M6 16h8" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" />
+                                </svg>
+                    </button>
+
+                    <button type="button" class="btn btn-sm btn-outline-secondary waves-effect ma-stl-viewer-toolbar-btn desing2-stl-floating-toolbar__tool-btn active" id="ma-stl-xyz-axes-toggle" aria-pressed="true" title="@MasterArticles.StlPreview_XyzAxesToggleTitle">
+                        <i class="icon-base ri ri-compass-3-line" aria-hidden="true"></i>
+                        <span class="visually-hidden">@MasterArticles.StlPreview_XyzAxesAria</span>
+                    </button>
                     <button type="button" class="btn btn-sm btn-outline-secondary waves-effect ma-stl-viewer-toolbar-btn desing2-stl-floating-toolbar__tool-btn active" id="ma-stl-grid-toggle"
                             aria-pressed="true"
                             data-ma-grid-title-on="@MasterArticles.StlPreview_GridToggleTitleOn"

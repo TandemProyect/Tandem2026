@@ -37,7 +37,9 @@ namespace Desing.Repositories.RepositoryAtk60.ModulosATK60
                 wall, anchor, moduleCount, moduleLengthMm, startAlongMm,
                 moduleIndexOffset, moduleCountInWall, suppressLastEndJoint, false, trimStartTie, trimEndTie,
                 trimStartJointMm, trimEndJointMm, skipStartTie, skipFreeEndTie,
-                false, true);
+                false, true,
+                ExactWidthEndTape.KeepsPanelEndTie(wall, true),
+                ExactWidthEndTape.KeepsPanelEndTie(wall, false));
         }
 
         public static List<Atk60ElementPaintItem> BuildRemate(

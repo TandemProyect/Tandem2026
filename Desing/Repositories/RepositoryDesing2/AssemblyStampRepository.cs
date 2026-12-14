@@ -124,9 +124,22 @@ namespace Desing.Repositories.RepositoryDesing2
     {
         private static readonly Regex Dangerous = new Regex(@"<(script|style)\b[^>]*>.*?</\1\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline);
         private static readonly Regex Tag = new Regex(@"<(/?)([a-zA-Z0-9]+)([^>]*)>|<!--.*?-->", RegexOptions.Singleline);
-        private static readonly Regex Align = new Regex(@"text-align\s*:\s*(left|center|right)", RegexOptions.IgnoreCase);
+        private static readonly Regex Align = new Regex(@"text-align\s*:\s*(left|center|right|justify)", RegexOptions.IgnoreCase);
+        private static readonly Regex FontSize = new Regex(@"size\s*=\s*[""']?([1-7])", RegexOptions.IgnoreCase);
 
+        /// <summary>Pie del sello: b/i/u, saltos y alineación (sin justificar).</summary>
         public static string Sanitize(string html)
+        {
+            return Clean(html, false);
+        }
+
+        /// <summary>Leyendas de texto: además listas (ul/ol/li), justificado y tamaño (font size 1–7).</summary>
+        public static string SanitizeRich(string html)
+        {
+            return Clean(html, true);
+        }
+
+        private static string Clean(string html, bool rich)
         {
             if (string.IsNullOrWhiteSpace(html)) return "";
             var src = Dangerous.Replace(html, "");
@@ -142,11 +155,19 @@ namespace Desing.Repositories.RepositoryDesing2
                 if (name == "strong") name = "b";
                 if (name == "em") name = "i";
                 if (name == "br") { if (!close) sb.Append("<br>"); continue; }
-                if (name != "b" && name != "i" && name != "u" && name != "div" && name != "p") continue;
+                var basic = name == "b" || name == "i" || name == "u" || name == "div" || name == "p";
+                var extra = rich && (name == "ul" || name == "ol" || name == "li" || name == "font");
+                if (!basic && !extra) continue;
                 if (close) { sb.Append("</").Append(name).Append('>'); continue; }
-                var a = (name == "div" || name == "p") ? Align.Match(m.Groups[3].Value) : Match.Empty;
+                var a = (name == "div" || name == "p" || name == "li") ? Align.Match(m.Groups[3].Value) : Match.Empty;
+                if (a.Success && !rich && a.Groups[1].Value.ToLowerInvariant() == "justify") a = Match.Empty;
                 sb.Append('<').Append(name);
                 if (a.Success) sb.Append(" style=\"text-align:").Append(a.Groups[1].Value.ToLowerInvariant()).Append('"');
+                if (name == "font")
+                {
+                    var size = FontSize.Match(m.Groups[3].Value);
+                    if (size.Success) sb.Append(" size=\"").Append(size.Groups[1].Value).Append('"');
+                }
                 sb.Append('>');
             }
             sb.Append(Text(src.Substring(last)));

@@ -211,6 +211,12 @@
   <data name="Js_ConfirmDeleteDetail" xml:space="preserve">
     <value>¿Eliminar este detalle?</value>
   </data>
+  <data name="Js_StateChanged" xml:space="preserve">
+    <value>Estado cambiado a «{0}».</value>
+  </data>
+  <data name="Js_StateError" xml:space="preserve">
+    <value>No se pudo cambiar el estado.</value>
+  </data>
   <data name="Lbl_ActiveCheckbox" xml:space="preserve">
     <value>Activo (pestaña y desplegables)</value>
   </data>

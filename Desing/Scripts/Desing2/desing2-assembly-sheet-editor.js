@@ -5,9 +5,10 @@
  * El PDF sale a tamaño real. Lo colocado se guarda en el navegador por diseño.
  */
 import { SHEET_SIZES, SHEET_SCALES, sheetLayout, itemPaperSize, placedInside, dropPosition, sheetScaleText, panelLegend, sheetPdfDefinition, stampDrawing, normalizePages, addPage, removePage, pagesWithItem } from './desing2-assembly-sheet.js?v=20261205c';
-import { renderView, loadPdfMake, viewPdfDefinition } from './desing2-assembly-view-pdf.js?v=20261201b';
+import { renderView, loadPdfMake, viewPdfDefinition } from './desing2-assembly-view-pdf.js?v=20261207a';
+import { viewVectors, sheetDrawing, toDxf } from './desing2-assembly-dxf.js?v=20261207b';
 import { capturePdfDefinition } from './desing2-assembly-captures.js?v=20261202b';
-import { listAttachments, uploadAttachment, deleteAttachment, renderPdfPages, renderDocx, attachmentItemId, attachmentItemTitle } from './desing2-assembly-attachments.js?v=20261202a';
+import { listAttachments, uploadAttachment, deleteAttachment, renderPdfPages, renderDocx, renderHtmlText, saveLegendText, attachmentItemId, attachmentItemTitle } from './desing2-assembly-attachments.js?v=20261205a';
 
 const STORE_PREFIX = 'desing2-assembly-sheet:';
 const CAPTION_MM = 7;
@@ -52,6 +53,9 @@ function addStyle() {
         '.d2-sheet__stamppanel{position:absolute;right:.75rem;bottom:3.2rem;z-index:8;width:22rem;background:#fff;border:1px solid #cbd2d9;border-radius:.4rem;box-shadow:0 .5rem 1.5rem rgba(0,0,0,.18);padding:.75rem;font-size:.8rem}' +
         '.d2-sheet__stamptitle{font-weight:700;margin-bottom:.5rem}.d2-sheet__stamprow{display:grid;grid-template-columns:7.5rem 1fr;align-items:center;gap:.4rem;margin-bottom:.35rem}' +
         '.d2-sheet__stampactions{display:flex;gap:.4rem;justify-content:flex-end;flex-wrap:wrap;margin-top:.5rem}' +
+        '.d2-sheet__textpanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;width:min(40rem,92%);background:#fff;border:1px solid #cbd2d9;border-radius:.4rem;box-shadow:0 .75rem 2rem rgba(0,0,0,.25);padding:.9rem;font-size:.85rem}' +
+        '.d2-sheet__textsurface{min-height:12rem;max-height:50vh;overflow:auto;font:13px/1.4 Arial,Helvetica,sans-serif;color:#111}.d2-sheet__textsurface ul,.d2-sheet__textsurface ol{margin:2px 0 2px 22px;padding:0}' +
+        '.d2-sheet__textsize{width:auto;margin-left:.3rem}.d2-sheet__edit{position:absolute;left:2.1rem;top:.3rem;font-size:.75rem;line-height:1;padding:.15rem .3rem;border:1px solid #d92d20;border-radius:.25rem;background:#fff;color:#d92d20;cursor:pointer;border-color:#2563eb;color:#2563eb}' +
         '.d2-sheet__block{position:absolute;padding:.3rem;overflow:hidden;color:#1f2933;pointer-events:none}' +
         '.d2-sheet__item{position:absolute;cursor:move;user-select:none;outline:1px dashed transparent}' +
         '.d2-sheet__item:hover,.d2-sheet__item.is-drag{outline-color:#f59e0b}.d2-sheet__item.is-out{outline:2px solid #d92d20}' +
@@ -253,6 +257,11 @@ export function openSheetEditor(opts) {
     saveBtn.disabled = true;
     if (opts.saveUrl) bar.appendChild(saveBtn);
     bar.appendChild(pdfBtn);
+    const dwgBtn = el('button', 'btn btn-sm btn-outline-primary', 'DWG');
+    dwgBtn.type = 'button';
+    dwgBtn.title = t.dwgHint || 'Descargar el plano en DWG (solo líneas y textos, sin bloques)';
+    dwgBtn.disabled = true;
+    if (opts.dwgUrl) bar.appendChild(dwgBtn);
     bar.appendChild(closeBtn);
 
     const bodyEl = el('div', 'd2-sheet__body');
@@ -407,7 +416,8 @@ export function openSheetEditor(opts) {
     const TABS = [
         { id: 'views', label: t.tabViews || 'Vistas' },
         { id: 'details', label: t.tabDetails || 'Detalles', kind: 'detail', accept: '.pdf,application/pdf' },
-        { id: 'legends', label: t.tabLegends || 'Leyendas', kind: 'legend', accept: '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
+        // Leyendas: se escriben aquí (editor con formato); ya no se adjuntan Word.
+        { id: 'legends', label: t.tabLegends || 'Leyendas', kind: 'legend', write: true },
         { id: 'counts', label: t.tabCounts || 'Recuentos' },
     ];
     let activeTab = 'views';
@@ -500,6 +510,7 @@ export function openSheetEditor(opts) {
 
     let closed = false;
     let saving = false;
+    let exportingDwg = false;
     function close() {
         closed = true;
         if (renderer) {
@@ -734,9 +745,11 @@ export function openSheetEditor(opts) {
         Object.keys(tabBtns).forEach(function (k) { tabBtns[k].classList.toggle('is-on', k === activeTab); });
         tabTools.hidden = !tab.kind;
         if (tab.kind) {
-            attachBtn.innerHTML = '<i class="icon-base ri ri-attachment-line" aria-hidden="true"></i> ' +
-                escHtml(tab.kind === 'detail' ? (t.attachDetail || 'Adjuntar PDF') : (t.attachLegend || 'Adjuntar Word'));
-            attachInput.accept = tab.accept;
+            attachBtn.innerHTML = tab.write
+                ? '<i class="icon-base ri ri-text" aria-hidden="true"></i> ' + escHtml(t.newText || 'Nuevo texto')
+                : '<i class="icon-base ri ri-attachment-line" aria-hidden="true"></i> ' + escHtml(t.attachDetail || 'Adjuntar PDF');
+            attachBtn.disabled = !!tab.write && !(att && att.legendTextUrl);
+            if (tab.accept) attachInput.accept = tab.accept;
             tabMsg.textContent = attachState[tab.kind] || '';
         }
         paintList();
@@ -755,7 +768,7 @@ export function openSheetEditor(opts) {
         } else if (activeTab !== 'views' && !shown.length) {
             const msg = activeTab === 'counts'
                 ? (t.countsSoon || 'Recuentos: próximamente')
-                : (activeTab === 'details' ? (t.detailsEmpty || 'No hay detalles: adjunta un PDF') : (t.legendsEmpty || 'No hay leyendas: adjunta un Word (.docx)'));
+                : (activeTab === 'details' ? (t.detailsEmpty || 'No hay detalles: adjunta un PDF') : (t.legendsEmpty || 'No hay leyendas: pulsa «Nuevo texto»'));
             list.insertBefore(el('div', 'd2-sheet__tabempty d2-sheet__busy', msg), busyEl);
         }
         shown.forEach(function (item) {
@@ -784,6 +797,20 @@ export function openSheetEditor(opts) {
                     removePlaced(item.id);
                 });
                 th.appendChild(un);
+            }
+            if (item.attId && item.attHtml != null) {
+                // Leyenda de texto: se edita aquí (cambia en todos los diseños).
+                const edit = el('button', 'd2-sheet__edit');
+                edit.type = 'button';
+                edit.innerHTML = '<i class="icon-base ri ri-pencil-line" aria-hidden="true"></i>';
+                edit.title = t.editText || 'Editar el texto (de todos los diseños)';
+                edit.setAttribute('aria-label', edit.title);
+                edit.addEventListener('click', function (ev) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    openTextEditor(item.attId, item.attName, item.attHtml);
+                });
+                th.appendChild(edit);
             }
             if (item.attId) {
                 // Detalle o leyenda: se borra del servidor y desaparece de todos los diseños.
@@ -1097,6 +1124,7 @@ export function openSheetEditor(opts) {
         syncCleanBtn();
         applyView();
         pdfBtn.disabled = !items.length;
+        dwgBtn.disabled = !items.length || exportingDwg;
         saveBtn.disabled = !items.length || saving;
         status.classList.toggle('is-warn', outside > 0);
         if (outside > 0) status.textContent = fmt(t.outside || '{0} vistas se salen de la hoja: muévelas, quítalas o cambia escala o formato', [outside]);
@@ -1279,6 +1307,79 @@ export function openSheetEditor(opts) {
             });
     });
 
+    /* DWG: la hoja en líneas, polilíneas y textos (DXF en el navegador; el servidor lo pasa a DWG con ODA). */
+    function vectorsOf(item) {
+        if (item.vectors === undefined) {
+            let v = null;
+            if (item.group) {
+                try {
+                    if (item.built && opts.style) opts.style(item.built.holders, 'normal');
+                    v = viewVectors(THREE, item.group, { dir: item.dir, renderer: getRenderer() });
+                } catch (err) {
+                    console.warn('[plano de montaje] DWG, vista «' + item.title + '» sin líneas:', err);
+                }
+            }
+            item.vectors = v;
+        }
+        return item.vectors;
+    }
+    dwgBtn.addEventListener('click', function () {
+        if (exportingDwg || !opts.dwgUrl) return;
+        const layout = sheetLayout(paper.select.value);
+        const s = Number(scale.select.value);
+        const fileName = 'Plano-montaje-' + opts.designId + '-plano' + (store.page + 1) + '-' + layout.key + '-' + s + '.dwg';
+        exportingDwg = true;
+        dwgBtn.disabled = true;
+        setLoading(true, t.dwgBuilding || 'Generando el DWG…')
+            .then(function () {
+                const placed = placedList();
+                const drawing = sheetDrawing({
+                    layout: layout,
+                    scale: s,
+                    items: placed.map(function (p) {
+                        return { title: p.title, x: p.x, y: p.y, width: p.width, height: p.height, noScale: p.item.noScale, scale: p.scale, vectors: placedInside(p, layout) ? vectorsOf(p.item) : null };
+                    }),
+                    legend: legend,
+                    texts: t,
+                    date: todayText(),
+                    stamp: Object.assign(stampNow(layout, placed), { logo: stamp.logoDataUrl ? (stamp.logoSize || { w: 1, h: 1 }) : null }),
+                });
+                const fd = new FormData();
+                fd.append('designId', String(opts.designId));
+                fd.append('name', fileName);
+                fd.append('dxf', new Blob([toDxf(drawing)], { type: 'application/dxf' }), 'plano.dxf');
+                return fetch(opts.dwgUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
+            })
+            .then(function (r) {
+                const type = r.headers.get('Content-Type') || '';
+                if (!r.ok || type.indexOf('json') >= 0) {
+                    return r.json().catch(function () { return null; }).then(function (data) {
+                        throw new Error((data && data.message) || (t.dwgFailed || 'No se pudo generar el DWG'));
+                    });
+                }
+                return r.blob();
+            })
+            .then(function (blob) {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+            })
+            .catch(function (err) {
+                console.error('[plano de montaje] DWG:', err);
+                notify((err && err.message) || (t.dwgFailed || 'No se pudo generar el DWG'));
+            })
+            .then(function () {
+                setLoading(false);
+                exportingDwg = false;
+                dwgBtn.disabled = !items.length;
+            });
+    });
+
     draw();
     loadStamp();
 
@@ -1294,8 +1395,8 @@ export function openSheetEditor(opts) {
             return setLoading(true).then(function () { return prepare(); });
         });
         function prepare() {
-            function add(dataUrl, w, h, built) {
-                const item = { id: src.id, title: src.title, noScale: !!src.noScale, dataUrl: dataUrl, realWidthMm: w, realHeightMm: h, built: built || null, dir: src.dir, variants: {} };
+            function add(dataUrl, w, h, built, group) {
+                const item = { id: src.id, title: src.title, noScale: !!src.noScale, dataUrl: dataUrl, realWidthMm: w, realHeightMm: h, built: built || null, group: group || null, dir: src.dir, variants: {} };
                 items.push(item);
                 byId.set(item.id, item);
                 paintList();
@@ -1313,7 +1414,7 @@ export function openSheetEditor(opts) {
                     if (built.holders && opts.style) opts.style(built.holders, 'normal');
                     const image = renderView(THREE, built.group, { dir: src.dir, pxPerMm: 0.4, maxPx: 4096 }, getRenderer());
                     if (!image || !image.dataUrl || image.dataUrl.length < 200) throw new Error('imagen vacía');
-                    add(image.dataUrl, image.realWidthMm, image.realHeightMm, built.holders ? built : null);
+                    add(image.dataUrl, image.realWidthMm, image.realHeightMm, built.holders ? built : null, built.group);
                 }).catch(function (err) {
                     if (closed) return;
                     console.warn('[plano de montaje] vista «' + src.title + '», intento ' + n + ':', err);
@@ -1360,7 +1461,10 @@ export function openSheetEditor(opts) {
         if (closed || attachLoaded.has(a.id)) return Promise.resolve();
         attachLoaded.add(a.id);
         const group = a.kind === 'detail' ? 'details' : 'legends';
-        const pages = a.kind === 'detail' ? renderPdfPages(a, att.libs) : renderDocx(a, att.libs).then(function (img) { return [Object.assign({ page: 1, pages: 1 }, img)]; });
+        const one = function (img) { return [Object.assign({ page: 1, pages: 1 }, img)]; };
+        const pages = a.kind === 'detail'
+            ? renderPdfPages(a, att.libs)
+            : (a.html != null ? renderHtmlText(a.html, att.libs).then(one) : renderDocx(a, att.libs).then(one));
         return pages.then(function (list) {
             if (closed) return;
             list.forEach(function (p) {
@@ -1376,6 +1480,7 @@ export function openSheetEditor(opts) {
                     group: group,
                     attId: a.id,
                     attName: a.name,
+                    attHtml: a.html != null ? a.html : null,
                 };
                 items.push(item);
                 byId.set(item.id, item);
@@ -1411,7 +1516,104 @@ export function openSheetEditor(opts) {
             .then(function () { progress(null); });
     }
 
-    attachBtn.addEventListener('click', function () { attachInput.value = ''; attachInput.click(); });
+    attachBtn.addEventListener('click', function () {
+        if (tabOf(activeTab).write) { openTextEditor(0, '', ''); return; }
+        attachInput.value = '';
+        attachInput.click();
+    });
+
+    /* Editor de leyendas de texto: negrita, cursiva, subrayado, tamaño, alineación / justificado y listas. */
+    const textPanel = el('div', 'd2-sheet__textpanel');
+    textPanel.hidden = true;
+    textPanel.appendChild(el('div', 'd2-sheet__stamptitle', t.textTitle || 'Texto de la leyenda'));
+    const textName = el('input', 'form-control form-control-sm mb-2');
+    textName.type = 'text';
+    textName.maxLength = 500;
+    textName.placeholder = t.textName || 'Nombre';
+    textPanel.appendChild(textName);
+    const textBar = el('div', 'btn-group btn-group-sm mb-2 flex-wrap d2-sheet__textbar');
+    [
+        ['bold', '<strong>B</strong>', t.bold || 'Negrita'],
+        ['italic', '<em>I</em>', t.italic || 'Cursiva'],
+        ['underline', '<u>U</u>', t.underline || 'Subrayado'],
+        ['justifyLeft', '<i class="icon-base ri ri-align-left"></i>', t.alignLeft || 'Izquierda'],
+        ['justifyCenter', '<i class="icon-base ri ri-align-center"></i>', t.alignCenter || 'Centrar'],
+        ['justifyRight', '<i class="icon-base ri ri-align-right"></i>', t.alignRight || 'Derecha'],
+        ['justifyFull', '<i class="icon-base ri ri-align-justify"></i>', t.alignJustify || 'Justificar'],
+        ['insertUnorderedList', '<i class="icon-base ri ri-list-unordered"></i>', t.listBullets || 'Lista'],
+        ['insertOrderedList', '<i class="icon-base ri ri-list-ordered"></i>', t.listNumbers || 'Lista numerada'],
+    ].forEach(function (b) {
+        const btn = el('button', 'btn btn-outline-secondary');
+        btn.type = 'button';
+        btn.innerHTML = b[1];
+        btn.title = b[2];
+        btn.setAttribute('data-cmd', b[0]);
+        textBar.appendChild(btn);
+    });
+    const sizeSel = el('select', 'form-select form-select-sm d2-sheet__textsize');
+    sizeSel.title = t.fontSize || 'Tamaño de letra';
+    [['', t.fontSize || 'Tamaño'], ['2', t.sizeSmall || 'Pequeño'], ['3', t.sizeNormal || 'Normal'], ['4', t.sizeMedium || 'Mediano'], ['5', t.sizeLarge || 'Grande'], ['6', t.sizeHuge || 'Muy grande']].forEach(function (o) {
+        const opt = el('option', '', o[1]);
+        opt.value = o[0];
+        sizeSel.appendChild(opt);
+    });
+    textBar.appendChild(sizeSel);
+    textPanel.appendChild(textBar);
+    const textSurface = el('div', 'form-control d2-sheet__textsurface');
+    textSurface.contentEditable = 'true';
+    textPanel.appendChild(textSurface);
+    const textActions = el('div', 'd2-sheet__stampactions');
+    const textCancel = el('button', 'btn btn-sm btn-outline-secondary', t.cancel || 'Cancelar');
+    textCancel.type = 'button';
+    const textSave = el('button', 'btn btn-sm btn-primary', t.save || 'Guardar');
+    textSave.type = 'button';
+    textActions.appendChild(textCancel);
+    textActions.appendChild(textSave);
+    textPanel.appendChild(textActions);
+    root.appendChild(textPanel);
+    let textEditingId = 0;
+    textBar.addEventListener('mousedown', function (ev) { if (ev.target.closest('[data-cmd]')) ev.preventDefault(); });
+    textBar.addEventListener('click', function (ev) {
+        const b = ev.target.closest('[data-cmd]');
+        if (!b) return;
+        textSurface.focus();
+        document.execCommand(b.getAttribute('data-cmd'), false, null);
+    });
+    sizeSel.addEventListener('change', function () {
+        if (!sizeSel.value) return;
+        textSurface.focus();
+        document.execCommand('fontSize', false, sizeSel.value);
+        sizeSel.value = '';
+    });
+    function openTextEditor(id, name, html) {
+        if (!att || !att.legendTextUrl) return;
+        textEditingId = id || 0;
+        textName.value = name || '';
+        textSurface.innerHTML = html || '';
+        textPanel.hidden = false;
+        textSurface.focus();
+    }
+    textCancel.addEventListener('click', function () { textPanel.hidden = true; });
+    textSave.addEventListener('click', function () {
+        textSave.disabled = true;
+        saveLegendText(att.legendTextUrl, textEditingId, textName.value.trim(), textSurface.innerHTML)
+            .then(function (row) {
+                textPanel.hidden = true;
+                // Al editar, la imagen anterior se quita y se pinta de nuevo (en la hoja sigue en su sitio).
+                for (let i = items.length - 1; i >= 0; i--) {
+                    if (items[i].attId !== row.id) continue;
+                    byId.delete(items[i].id);
+                    items.splice(i, 1);
+                }
+                attachLoaded.delete(row.id);
+                return setLoading(true, t.rendering || 'Pintando la vista…').then(function () { return addAttachment(row); });
+            })
+            .catch(function (err) { notify((err && err.message) || (t.textSaveFailed || 'No se pudo guardar el texto')); })
+            .then(function () {
+                setLoading(false);
+                textSave.disabled = false;
+            });
+    });
     attachInput.addEventListener('change', function () {
         const tab = tabOf(activeTab);
         const files = Array.prototype.slice.call(attachInput.files || []);

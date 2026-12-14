@@ -20,7 +20,7 @@ Si la grapa fija se pone a la altura del tirante, choca con la placa.
 |-------|--------------------------|------------------------|
 | 2,70 m | 450, 1 350 y 2 250 mm (tres) | 550 y 2 150 mm |
 | 2,40 m | 400 y 2 000 mm (dos) | 550 y 1 850 mm |
-| 1,20 m | 200 y 800 mm (dos) | 350 y 850 mm |
+| 1,20 m | 200 y 800 mm (dos) | 350 y 1 150 mm (NEVI p. 12: 350 del pie, 50 de la cabeza; no es simétrico) |
 
 El error que no hay que repetir: leer 550 mm en el panel y usarlo para la grapa. 550 mm (y 350 mm en el de 1,20) es el taladro del tirante. La serie 550 + 800 + 800 + 550 deja la grapa encima de la placa.
 
@@ -137,6 +137,25 @@ Los ejemplos del manual apilan así, con el rigidizador en la junta:
 ## Tirantes del panel tumbado junto al extremo del muro (05/12/2026)
 
 En muros de menos de 0,30 de espesor, el tirante a menos de 100 mm del extremo se quita: ahí cierra el tablón del tape (`FormTie.DroppedAtWallEnd`). El 1,20 tumbado lleva sus tirantes a 44 mm de cada canto, así que junto al extremo perdía el suyo: en un muro de 1,20 con madera en los dos tapes se quedaba sin ninguno. Ahora el canto que pierde el tirante lo pasa a su agujero interior, a 350 mm del extremo (el mismo que usa el 1,20 de pie). El canto de la junta con el módulo vecino no cambia. El 2,40 y el 2,70 tumbados ya van a 550 mm y no se ven afectados. Código: rama de tumbados de `FormTie.Place`, la única que pone tirantes a los tumbados (la usan el recto, los tapes y el curvo por `Atk60ModuleAssembly`).
+
+## Tirantes del panel de pie junto a un TapeS3 (08/12/2026)
+
+Cada panel lleva su columna de tirantes (NEVI p. 23: cuatro pletinas de tirante, una por esquina; p. 64: unos 2 tirantes por panel). El de pie no tiene agujero interior, así que junto a un TapeS3 se queda el de 43,7 mm del extremo; la madera del tape va por fuera del canto y no choca. Ejemplo: 1,50 × 1,20 × 0,25 (0,90 + 0,60) → tirantes a 43,7 / 943,7 / 1 456,3, a 350 y 1 150.
+
+El panel de pie de 1,20 lleva los taladros a 350 mm del pie y a 50 mm de la cabeza (1 150), no a 350 / 850 (catálogo NEVI p. 12-14, cota 50 · 800 · 350; corregido el 08/12/2026 en `FormTie.VerticalHeights`). El 2,70 (550 / 2 150) y el 2,40 (550 / 1 850) sí son simétricos (p. 9-11). Ver `agente-tapes-atk60.md`, «Tirante del canto».
+
+## Paneles de 2,40 o dos de 1,20 (08/12/2026)
+
+Como en el Desing antiguo (`TSql_DefaultDesign.ExitingPanel2400`, `Modulo900.cs`): si no se usan paneles de 2,40, cada 2,40 de pie se pone como dos de 1,20 apilados, y cada tumbado de 2,40 de largo como dos tumbados de 1,20 seguidos. Tirantes (350 / 1 150 en cada 1,20), grapas y rigidizador de la junta horizontal salen solos.
+
+- Por muro: `_CHeckPanel2400` (sin valor = sí), en `TSql_DesignWall.Is_Panel2400`. Checkbox en Modificar muro y columna en la lista muro a muro.
+- Configuración del usuario: checkbox «Paneles de 2,40» en Configuración del visor, guardado en `TSql_DefaultDesign.ExitingPanel2400` (`Desing_2/SaveConfigPanel2400`). Al cambiarlo se aplica a todos los muros del diseño (mismo camino que la lista muro a muro, con deshacer) y se vuelve a encofrar si ya hay paneles; también es el valor de los muros nuevos. Después, cada muro se cambia en su formulario.
+- Motor: `Modulo270HeightPanelCatalog.WithoutPanel2400` en `Atk60ModuleAssembly` (recto, curvo, suplementos de tape) y en los tapes exactos; `ExactWidthEndTape.HeightBands` parte la banda de 2,40 de los paneles de cierre.
+- Pendiente: esquina L/T (escuadra interior y angular de 2,40) y pilares siguen con piezas de 2,40.
+
+## Placa del tirante en la cara del panel (14/12/2026)
+
+La placa `10443020` (y la de ala `1920894` y la tuerca `7238001`) apoya en la espalda del marco de **su** panel, no a 120 mm fijos. Los GLB de `Content/DesignTools/Atk-60NewGeneration/GLB` no miden todos 120 mm de canto (0,30 → 127, 0,90 → 135, 2,40 de 0,30 → 128…) y el visor pinta el panel con el origen del GLB en la cara del hormigón. Con 120 fijos la placa quedaba metida en el marco. `FormTie.PanelBackMm(código)` da el canto medido (Z máx del GLB). Sin dato, 120. La columna de junta (`PlaceJointColumn`) sigue a 120. Si se cambia un GLB, hay que actualizar la tabla.
 
 ## Dónde está en el código
 

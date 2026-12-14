@@ -8,13 +8,13 @@ import { LineMaterial } from '../Design/jsm/lines/LineMaterial.js';
 import { GLTFLoader } from '../Design/jsm/loaders/GLTFLoader.js';
 import { createDesing2WorkerTool } from './desing2-worker-tool.js?v=20261022-worker2d';
 import { createDesing2PillarTool } from './desing2-pillar-tool.js';
-import { mountWallEditForm } from './wall-edit-form.js?v=20261120g';
+import { mountWallEditForm } from './wall-edit-form.js?v=20261214a';
 import { mountWallAiChat, maStlWallAiUiTexts, maStlWallAiBootstrapCompact, maStlWallAiCompactTitle } from './wall-ai-assistant.js?v=20261202i';
 import { maStlDesignAiInit } from './design-ai-assistant.js?v=20261203b';
 import { formworkArticleColorHex, formworkColorModePaints, formworkKeepsFactoryRole, formworkMeshColorHex, formworkModeClickAction, formworkResolveSystemPanelColor, formworkSystemPanelColorHex, wallDimKindWithoutWall } from '../Desing2/formwork-panel-color.js?v=20261202a';
 import { buildDesignWallFaces } from '../Desing2/desing2-wall-faces.js?v=20261127a';
 import { assignCorrelativeWallCornerIds } from '../Desing2/desing2-wall-corner-ids.js?v=20261120a';
-import { mountWallBulkList } from './wall-bulk-list.js?v=20261026p';
+import { mountWallBulkList } from './wall-bulk-list.js?v=20261208a';
 import { mountDesignGroups } from './design-groups.js?v=20261023j';
 import { MaStlWallEditFinalize, MaStlWallStretchMath } from './ma-stl-wall-edit-finalize.js';
 import {
@@ -1461,6 +1461,8 @@ const MA_STL_ATK60_PANEL_DIM_OUT_MM = 1280;
 const MA_STL_ATK60_REMATE_DIM_OFFSET_MM = 880;
 /** Cotas de altura ATK-60: fuera de la cara, en vertical junto al módulo representativo. */
 const MA_STL_ATK60_HEIGHT_DIM_OFFSET_MM = 480;
+/** Paso con que se aleja del muro una cota ATK-60 que pisa a otra en la misma línea (mm escena). */
+const MA_STL_ATK60_DIM_SPREAD_STEP_MM = 400;
 /** Tolerancia para considerar dos cotas de longitud iguales (mm escena). */
 const MA_STL_WALL_DIM_LENGTH_VALUE_TOL_MM = 5;
 /** Lados donde se cotan tramos exteriores (no repetir norte/este = opuestos). */
@@ -5298,6 +5300,7 @@ function bootMasterArticleDetailsStlViewer() {
         '_IsUniversalPanel',
         '_CHeck750R',
         '_CHeckTypeFormworkMode',
+        '_CHeckPanel2400',
         '_CHeckDimWall',
         '_XCoordinate',
         '_YCoordinate',
@@ -5359,6 +5362,12 @@ function bootMasterArticleDetailsStlViewer() {
     function maStlDesing2WallDefaultHeightMm() {
         const n = Number(desing2EnvWallHeightMm);
         return Number.isFinite(n) && n > 0 ? n : MA_STL_WALL3D_DEFAULT_HEIGHT_MM;
+    }
+
+    /** Configuración del usuario (TSql_DefaultDesign.ExitingPanel2400): muro nuevo con paneles de 2,40. */
+    function maStlDesing2ConfigUsePanel2400() {
+        const el = document.getElementById('ma-stl-config-panel-2400');
+        return !(el instanceof HTMLInputElement) || el.checked;
     }
 
     function maStlWallLineResolveHeightMm(ud) {
@@ -5444,6 +5453,7 @@ function bootMasterArticleDetailsStlViewer() {
         if (ud._IsUniversalPanel == null) ud._IsUniversalPanel = true;
         if (ud._CHeck750R == null) ud._CHeck750R = ud._IsUniversalPanel !== false;
         if (ud._CHeckTypeFormworkMode == null) ud._CHeckTypeFormworkMode = true;
+        if (ud._CHeckPanel2400 == null) ud._CHeckPanel2400 = maStlDesing2ConfigUsePanel2400();
         if (ud._CHeckDimWall == null) ud._CHeckDimWall = true;
         ud._XCoordinate = midX;
         ud._YCoordinate = midY;
@@ -6153,8 +6163,10 @@ function bootMasterArticleDetailsStlViewer() {
                 // volver a enseñar ese tramo: si no, queda el hueco y el encofrado viejo lo tapa.
                 if (want > 1 && maStlWall3dConcreteMapActive && !obj.userData.maStlPhasePoured) return;
                 const phases = maStlDesing2PhasesOnMesh(obj, byWall);
-                const inCurrent = want > 1 && phases.some(function (phaseNo) { return phaseNo === want; });
-                const poured = want > 1 && phases.length > 0 && phases.every(function (phaseNo) { return phaseNo < want; });
+                // Uniones (esquinas, T, empalmes) llevan las fases de sus muros: si alguno ya está hormigonado,
+                // la unión es hormigón (se hormigonó con él). Ocultarla dejaba un hueco entre fases.
+                const poured = want > 1 && phases.some(function (phaseNo) { return phaseNo < want; });
+                const inCurrent = want > 1 && !poured && phases.some(function (phaseNo) { return phaseNo === want; });
                 if (inCurrent) {
                     obj.visible = false;
                     obj.userData.maStlPhasePourHidden = true;
@@ -7748,7 +7760,18 @@ function bootMasterArticleDetailsStlViewer() {
         return maStlDesing2Atk60SampleGroup;
     }
 
+    /**
+     * Plano de montaje desde Muro 3D: el encofrado se calcula (hace falta para las vistas de caras) pero no se ve,
+     * para capturar el muro en 3D. Las piezas siguen en la escena. Se apaga al pulsar un modo de la barra.
+     */
+    let maStlAssemblyFormworkHidden = false;
+    window.maStlDesing2AssemblyHideFormwork = function (on) {
+        maStlAssemblyFormworkHidden = !!on;
+        maStlDesing2SyncAtk60SampleVisibility();
+    };
+
     function maStlDesing2SpecialWallArticlesVisible() {
+        if (maStlAssemblyFormworkHidden) return false;
         if (maStlDesing2ModelMode !== 'wall3d') return false;
         if (maStlIsLineToolPlacementActive() || maStlIsWall2dToolActive()) return false;
         return true;
@@ -9442,8 +9465,12 @@ function bootMasterArticleDetailsStlViewer() {
                         const qRy = new THREE.Quaternion().setFromAxisAngle(
                             new THREE.Vector3(0, 1, 0), hookYaw);
                         unionClone.quaternion.copy(qRy).multiply(qRx);
+                        // TapeS14, cara de enfrente: el pico dobla hacia el otro lado (Y local del STL).
+                        if (maStlDesing2ToFiniteNumber(item.BaseRotZ) > 0.5) {
+                            unionClone.scale.y = -unionClone.scale.y;
+                        }
                     }
-                    if (elementCode === '1850162' && seam && !alongFace) {
+                    if ((elementCode === '1850162' || elementCode === '1850163') && seam && !alongFace) {
                         const qPlan = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI * 0.5);
                         unionClone.quaternion.premultiply(qPlan);
                     }
@@ -9490,7 +9517,12 @@ function bootMasterArticleDetailsStlViewer() {
                             if (obj && obj.isMesh) obj.material = rigidMat;
                         });
                     } else if (elementCode === '1850162' || elementCode === '1850163' || elementCode === '1850164' || elementCode === '1920811') {
-                        const rigidMat = maStlDesing2GetAtk60RigidMaterial();
+                        let rigidMat = maStlDesing2GetAtk60RigidMaterial();
+                        if (unionClone.scale.y < 0) {
+                            // Gancho reflejado: con la escala negativa las caras se invierten.
+                            rigidMat = rigidMat.clone();
+                            rigidMat.side = THREE.DoubleSide;
+                        }
                         unionClone.traverse(function (obj) {
                             if (obj && obj.isMesh) obj.material = rigidMat;
                         });
@@ -12310,8 +12342,9 @@ let maStlWallApplyAllHeightMm = 0;
             if (maStlRulerAnchorCrossObject) {
                 maStlRulerAnchorCrossObject.visible = maStlUcsRulersManualOn;
             }
+            // Bola roja del anclaje (ayuda de desarrollo): oculta.
             if (maStlRulerAnchorBallMesh) {
-                maStlRulerAnchorBallMesh.visible = true;
+                maStlRulerAnchorBallMesh.visible = false;
             }
             maStlXyzAxesGroup.visible = maStlXyzAxesGate ? maStlXyzAxesManualOn : false;
             maStlUcsAxesGroup.visible = false;
@@ -27209,9 +27242,18 @@ let maStlWallApplyAllHeightMm = 0;
                 labelMid: raw.labelMid,
                 labelMm: raw.thicknessMm,
                 kind: 'thickness',
+                textLiteral: maStlWallDimThicknessText(raw.thicknessMm),
             });
         }
         return placements;
+    }
+
+    /** «E=0,25» (en inglés «W=0,25»): el prefijo sale de data-thickness-prefix del panel de cotas. */
+    function maStlWallDimThicknessText(mm) {
+        const root = document.getElementById('desing2-dim-kinds');
+        const prefix = String((root && root.getAttribute('data-thickness-prefix')) || '').trim();
+        const value = maStlDesing2DimEditableMetersDisplayFromMm(mm);
+        return prefix ? prefix + value : value;
     }
 
     /** Con «acótame el muro 7» solo cuentan las cotas de ese eje; sin enfoque de la IA, todas. */
@@ -27931,24 +27973,6 @@ let maStlWallApplyAllHeightMm = 0;
     /** Etiqueta S-n de esquina: verde oscuro para que se lea (el bloque de esquina sigue en lima). */
     const MA_STL_WALL_DIM_CORNER_LABEL_HEX = 0x1f7a1f;
 
-    /** Altura de cabeza del muro (mm), o la de por defecto. */
-    function maStlWallDimAxisTopMm(ud) {
-        const hM = Number(ud && ud._DataHeight);
-        return Number.isFinite(hM) && hM > 0 ? hM * 1000 : maStlDesing2WallDefaultHeightMm();
-    }
-
-    /**
-     * En muro 3D la cota se dibuja a la altura de la cabeza del muro: en perspectiva, a ras de suelo
-     * la parte alta de los muros de los bordes la tapaba. En líneas sigue en el suelo.
-     */
-    function maStlWallDimLiftToWallTop(pl, topMm) {
-        if (!pl || maStlDesing2ModelMode !== 'wall3d' || !(topMm > 0)) return pl;
-        const y = MA_STL_DESING2_WORKSPACE_FLOOR_Y_MM + topMm + MA_STL_USER_FLOOR_LINE_DIM_DRAW_Y_EPS_MM + 2;
-        pl.floorY = y;
-        if (pl.labelMid) pl.labelMid.y = y;
-        return pl;
-    }
-
     /**
      * Tres cotas de muro, en todos los ejes.
      * Parcial va la más pegada, luego a ejes y el total la más fuera, para que no se pisen.
@@ -28038,7 +28062,6 @@ let maStlWallApplyAllHeightMm = 0;
                     pl.labelMid.x += shiftX;
                     pl.labelMid.z += shiftZ;
                 }
-                maStlWallDimLiftToWallTop(pl, maStlWallDimAxisTopMm(ud));
                 placements.push(pl);
                 return pl;
             };
@@ -28050,7 +28073,7 @@ let maStlWallApplyAllHeightMm = 0;
                 pl.textChars = 4;
             };
 
-            const pushWidth = function (station, outUx, outUz) {
+            const pushWidth = function (station, outUx, outUz, dimOutMm) {
                 const halfSelf = maStlWall2dModelAxisThicknessMm(ud) * 0.5;
                 if (!(halfSelf > 10)) return;
                 const faceOut = {
@@ -28066,7 +28089,7 @@ let maStlWallApplyAllHeightMm = 0;
                     faceIn,
                     outUx,
                     outUz,
-                    820,
+                    dimOutMm,
                     halfSelf * 2,
                     'wall-thickness'
                 );
@@ -28075,11 +28098,16 @@ let maStlWallApplyAllHeightMm = 0;
                 pl.axisId = ud.id;
                 pl.editKind = 'thickness';
                 markOutside(pl, -1);
-                maStlWallDimLiftToWallTop(pl, maStlWallDimAxisTopMm(ud));
+                pl.textLiteral = maStlWallDimThicknessText(halfSelf * 2);
+                pl.textChars = pl.textLiteral.length;
                 placements.push(pl);
             };
 
             const alone = !(half1 > 10) && !(half2 > 10);
+            // Espesor: en la banda de las cotas de longitud, un poco por debajo de la primera
+            // (la parcial si está), medido desde el eje en el extremo p2 del muro.
+            const widthBandMm = (showPartial ? offPartial : showAxes ? offAxes : offTotal) + 400;
+            const widthOutMm = Math.max(300, widthBandMm - half2 - 280);
             if (alone) {
                 if (showTotal) {
                     const offAlone = showPartial ? offPartial : showAxes ? offAxes : offTotal;
@@ -28087,7 +28115,8 @@ let maStlWallApplyAllHeightMm = 0;
                     pushWidth(
                         { x: outer2.x + ux * 280, z: outer2.z + uz * 280 },
                         ux,
-                        uz
+                        uz,
+                        widthOutMm
                     );
                 }
                 continue;
@@ -28098,7 +28127,8 @@ let maStlWallApplyAllHeightMm = 0;
                 pushWidth(
                     { x: outer2.x + ux * 280, z: outer2.z + uz * 280 },
                     ux,
-                    uz
+                    uz,
+                    widthOutMm
                 );
             }
             if (showPartial) {
@@ -28273,7 +28303,6 @@ let maStlWallApplyAllHeightMm = 0;
                 pl.textChars = idText.length;
                 pl.axisId = ud.id;
                 pl.legendColor = 0x171717;
-                maStlWallDimLiftToWallTop(pl, maStlWallDimAxisTopMm(ud));
                 placements.push(pl);
                 if (!maStlWallDimKindEnabled('walls-axes')) {
                     maStlWallDimAppendLengthAlong(placements, ud.p1Mm, ud.p2Mm, normal.nx, normal.nz, {
@@ -28303,9 +28332,6 @@ let maStlWallApplyAllHeightMm = 0;
             pl.textChars = item.text.length;
             pl.axisId = corner.axisIds && corner.axisIds[0];
             pl.legendColor = MA_STL_WALL_DIM_CORNER_LABEL_HEX;
-            let cornerTop = 0;
-            (corner.axisUds || []).forEach(function (cu) { cornerTop = Math.max(cornerTop, maStlWallDimAxisTopMm(cu)); });
-            maStlWallDimLiftToWallTop(pl, cornerTop);
             placements.push(pl);
         }
         return placements;
@@ -28751,7 +28777,68 @@ let maStlWallApplyAllHeightMm = 0;
                 if (heights[h]) placements.push(heights[h]);
             }
         }
+        maStlWallDimSpreadAtk60Overlaps(placements);
         return maStlWallDimAppendFaceIdPlacements(maStlWallDimAppendWallIdPlacements(placements));
+    }
+
+    /**
+     * Cotas ATK-60 en planta que caen sobre la misma línea que otra y se solapan a lo largo:
+     * se alejan del muro de paso en paso hasta quedar libres. Las de muro y las verticales no se mueven.
+     */
+    function maStlWallDimSpreadAtk60Overlaps(placements) {
+        const lineOf = function (pl) {
+            if (!pl || pl.vertical || pl.curvedGuide || pl.segs || !pl.pA || !pl.pB) return null;
+            if (!pl.extA_end || !pl.extB_end) return null;
+            const dx = pl.extB_end.x - pl.extA_end.x;
+            const dz = pl.extB_end.z - pl.extA_end.z;
+            const len = Math.hypot(dx, dz);
+            if (!(len > 1)) return null;
+            return { ux: dx / len, uz: dz / len, a: pl.extA_end, b: pl.extB_end };
+        };
+        const clash = function (la, lb) {
+            if (Math.abs(la.ux * lb.uz - la.uz * lb.ux) > 0.02) return false;
+            const perp = (lb.a.x - la.a.x) * -la.uz + (lb.a.z - la.a.z) * la.ux;
+            if (Math.abs(perp) > 60) return false;
+            const ta0 = 0;
+            const ta1 = (la.b.x - la.a.x) * la.ux + (la.b.z - la.a.z) * la.uz;
+            const tb0 = (lb.a.x - la.a.x) * la.ux + (lb.a.z - la.a.z) * la.uz;
+            const tb1 = (lb.b.x - la.a.x) * la.ux + (lb.b.z - la.a.z) * la.uz;
+            const lo = Math.max(Math.min(ta0, ta1), Math.min(tb0, tb1));
+            const hi = Math.min(Math.max(ta0, ta1), Math.max(tb0, tb1));
+            return hi - lo > 20;
+        };
+        const fixed = [];
+        for (let i = 0; i < placements.length; i++) {
+            const pl = placements[i];
+            const line = lineOf(pl);
+            if (!line) continue;
+            const kind = String(pl.kind || '');
+            if (kind.indexOf('atk60-') === 0) {
+                const ox = pl.extA_end.x - pl.pA.x;
+                const oz = pl.extA_end.z - pl.pA.z;
+                const on = Math.hypot(ox, oz);
+                if (on > 1) {
+                    const sx = (ox / on) * MA_STL_ATK60_DIM_SPREAD_STEP_MM;
+                    const sz = (oz / on) * MA_STL_ATK60_DIM_SPREAD_STEP_MM;
+                    let cur = line;
+                    for (let guard = 0; guard < 8 && fixed.some(function (f) { return clash(f, cur); }); guard++) {
+                        pl.extA_end = { x: pl.extA_end.x + sx, z: pl.extA_end.z + sz };
+                        pl.extB_end = { x: pl.extB_end.x + sx, z: pl.extB_end.z + sz };
+                        if (pl.labelMid) {
+                            pl.labelMid = Object.assign({}, pl.labelMid, {
+                                x: pl.labelMid.x + sx,
+                                z: pl.labelMid.z + sz,
+                            });
+                        }
+                        cur = lineOf(pl);
+                    }
+                    fixed.push(cur);
+                    continue;
+                }
+            }
+            fixed.push(line);
+        }
+        return placements;
     }
 
     function maStlAtk60ReadPaintValue(obj, pascalName) {
@@ -28849,6 +28936,8 @@ let maStlWallApplyAllHeightMm = 0;
             const along = maStlAtk60ReadPaintNum(item, 'LocalAlongMm');
             if (!Number.isFinite(along)) continue;
             if (type === 'Union') continue;
+            // Esquinas (E27004210…, «LCorner»): su ala de 0,30 no es un panel de la cara.
+            if (/^E\d/.test(code) || maStlAtk60ReadPaintStr(item, 'Orientation').toLowerCase() === 'lcorner') continue;
             const isRemate = type === 'Remate' || code === 'REMATE_WOOD';
             if (isRemate) {
                 // Las maderas del tape no son remates entre paneles: no se acotan.
@@ -28870,9 +28959,11 @@ let maStlWallApplyAllHeightMm = 0;
                 maStlAtk60ReadPaintNum(item, 'ModuleLengthMm'),
                 [1200, 2400, 2700]
             );
+            // Tumbado: PieceWidthMm es su largo a lo largo del muro (1,20 / 2,40 / 2,70).
+            const lying = type === 'Panel' && maStlAtk60ReadPaintStr(item, 'Orientation').toLowerCase() === 'tumbado';
             const panelLen = maStlWallDimMatchAtk60CatalogMm(
                 maStlAtk60ReadPaintNum(item, 'PieceWidthMm'),
-                [300, 450, 600, 750, 900]
+                lying ? [1200, 2400, 2700] : [300, 450, 600, 750, 900]
             );
             if (!moduleLen && !panelLen) continue;
             if (!byWall[wallId]) byWall[wallId] = { modules: [], panels: [], remates: [] };
@@ -28899,7 +28990,12 @@ let maStlWallApplyAllHeightMm = 0;
             const uz = Math.sin(yawRad);
 
             const moduleList = maStlWallDimClusterAtk60Spans(pack.modules);
-            const panelList = maStlWallDimClusterAtk60Spans(pack.panels || []);
+            // Un tumbado que ocupa justo un módulo ya sale en la cota de módulos.
+            const panelList = maStlWallDimClusterAtk60Spans(pack.panels || []).filter(function (p) {
+                return !moduleList.some(function (m) {
+                    return Math.abs(m.len - p.len) <= 1 && Math.abs(m.along - p.along) <= 2;
+                });
+            });
             let spanMm = 0;
             for (let ms = 0; ms < moduleList.length; ms++) {
                 spanMm = Math.max(spanMm, moduleList[ms].along + moduleList[ms].len);
@@ -36277,6 +36373,7 @@ let maStlWallApplyAllHeightMm = 0;
                 '_IsUniversalPanel',
                 '_CHeck750R',
                 '_CHeckTypeFormworkMode',
+                '_CHeckPanel2400',
                 '_CHeckDimWall',
                 '_XCoordinate',
                 '_YCoordinate',
@@ -36353,6 +36450,7 @@ let maStlWallApplyAllHeightMm = 0;
         stiffOutCheckbox: null,
         panel750Checkbox: null,
         verticalPanelsCheckbox: null,
+        panel2400Checkbox: null,
         propInCheckbox: null,
         propOutCheckbox: null,
         propInInfCheckbox: null,
@@ -36550,6 +36648,7 @@ let maStlWallApplyAllHeightMm = 0;
             tapeEnd: st.tapeSelectedId || '',
             panel750: !!(st.panel750Checkbox && st.panel750Checkbox.checked),
             verticalPanels: !!(st.verticalPanelsCheckbox && st.verticalPanelsCheckbox.checked),
+            panel2400: !st.panel2400Checkbox || !!st.panel2400Checkbox.checked,
             ud: ud,
             axisUd: axisUd,
             /* IdWall del encofrado = _idObject del muro 3D (id ?? wallId ?? wallGroupId del eje). */
@@ -37104,6 +37203,7 @@ let maStlWallApplyAllHeightMm = 0;
         const stiffOut = !!(st.stiffOutCheckbox && st.stiffOutCheckbox.checked);
         const use750 = !!(st.panel750Checkbox && st.panel750Checkbox.checked);
         const verticalPanels = !!(st.verticalPanelsCheckbox && st.verticalPanelsCheckbox.checked);
+        const use2400 = !!(st.panel2400Checkbox && st.panel2400Checkbox.checked);
         const dimWall = !!(st.dimCheckbox && st.dimCheckbox.checked);
         for (let i = 0; i < targets.length; i++) {
             const ln = targets[i];
@@ -37123,6 +37223,7 @@ let maStlWallApplyAllHeightMm = 0;
                 ud._IsUniversalPanel = use750;
             }
             if (st.verticalPanelsCheckbox) ud._CHeckTypeFormworkMode = verticalPanels;
+            if (st.panel2400Checkbox) ud._CHeckPanel2400 = use2400;
             if (st.dimCheckbox) ud._CHeckDimWall = dimWall;
         }
     }
@@ -37215,6 +37316,7 @@ let maStlWallApplyAllHeightMm = 0;
         maStlWallInspectFormState.stiffOutCheckbox = r.stiffOutCheckbox;
         maStlWallInspectFormState.panel750Checkbox = r.panel750Checkbox;
         maStlWallInspectFormState.verticalPanelsCheckbox = r.verticalPanelsCheckbox;
+        maStlWallInspectFormState.panel2400Checkbox = r.panel2400Checkbox || null;
         maStlWallInspectFormState.propInCheckbox = r.propInCheckbox;
         maStlWallInspectFormState.propOutCheckbox = r.propOutCheckbox;
         maStlWallInspectFormState.propInInfCheckbox = r.propInInfCheckbox;
@@ -37449,6 +37551,9 @@ let maStlWallApplyAllHeightMm = 0;
         }
         if (maStlWallInspectFormState.verticalPanelsCheckbox) {
             maStlWallInspectFormState.verticalPanelsCheckbox.checked = maStlWallInspectFlagOn(propUd, '_CHeckTypeFormworkMode');
+        }
+        if (maStlWallInspectFormState.panel2400Checkbox) {
+            maStlWallInspectFormState.panel2400Checkbox.checked = maStlWallInspectFlagOn(propUd, '_CHeckPanel2400');
         }
         if (maStlWallInspectFormState.dimCheckbox) {
             maStlWallInspectFormState.dimCheckbox.checked = maStlWallInspectFlagOn(propUd, '_CHeckDimWall');
@@ -43696,7 +43801,7 @@ let maStlWallApplyAllHeightMm = 0;
                     }
                 })
                 .catch(function (err) {
-                    if (cookieOk) {
+                if (cookieOk) {
                         maStlDesing2FlashSaveViewFeedback(saveStateBtn);
                     }
                     const errTpl = saveStateBtn.getAttribute('data-ma-stl-save-walls-error') || '';
@@ -43866,6 +43971,31 @@ let maStlWallApplyAllHeightMm = 0;
             const el = ev.target;
             if (!(el instanceof HTMLInputElement)) return;
             const id = el.id;
+            if (id === 'ma-stl-config-panel-2400') {
+                if (ev.type !== 'change') return;
+                const saveUrl = el.getAttribute('data-ma-stl-save-url');
+                if (saveUrl) {
+                    fetch(saveUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+                        body: 'usePanel2400=' + (el.checked ? 'true' : 'false'),
+                        credentials: 'same-origin'
+                    }).catch(function () { });
+                }
+                /* General: vale para todos los muros del diseño; luego cada muro se cambia en su formulario. */
+                const rows = maStlWallBulkListCollect();
+                for (let i = 0; i < rows.length; i++) rows[i].panel2400 = el.checked;
+                maStlWallBulkListApply(rows);
+                if (typeof window.maStlDesing2HasFormworkPanels === 'function'
+                    && window.maStlDesing2HasFormworkPanels()) {
+                    if (typeof window.maStlDesing2ClearAtk60Visuals === 'function') {
+                        window.maStlDesing2ClearAtk60Visuals();
+                    }
+                    const formBtn = document.getElementById('ma-stl-mode-formwork');
+                    if (formBtn && !formBtn.disabled) formBtn.click();
+                }
+                return;
+            }
             if (id === 'ma-stl-config-prop-spacing') {
                 if (ev.type === 'change' || ev.type === 'blur') {
                     const parsed = maStlParseLengthInputValueToMm(el.value);
@@ -44267,6 +44397,7 @@ let maStlWallApplyAllHeightMm = 0;
                 stiffOut: maStlWallInspectFlagOn(ud, '_CHeckRijiOutside'),
                 panel750: use750,
                 verticalPanels: maStlWallInspectFlagOn(ud, '_CHeckTypeFormworkMode'),
+                panel2400: maStlWallInspectFlagOn(ud, '_CHeckPanel2400'),
                 propIn: maStlWallInspectFlagOn(ud, '_CHeckPropInside'),
                 propOut: maStlWallInspectFlagOn(ud, '_CHeckPropOutside'),
                 propInInf: maStlWallInspectFlagOn(ud, '_CHeckPropInsideInf'),
@@ -44298,6 +44429,7 @@ let maStlWallApplyAllHeightMm = 0;
             ud._CHeck750R = !!row.panel750;
             ud._IsUniversalPanel = !!row.panel750;
             ud._CHeckTypeFormworkMode = !!row.verticalPanels;
+            ud._CHeckPanel2400 = row.panel2400 !== false;
             ud._CHeckPropInside = !!row.propIn;
             ud._CHeckPropOutside = !!row.propOut;
             ud._CHeckPropInsideInf = !!row.propInInf;

@@ -564,6 +564,7 @@
           <Property Name="TextGroup" Type="nvarchar" MaxLength="128" />
           <Property Name="Is_PilarType" Type="bit" Nullable="false" />
           <Property Name="Is_FormworkMode" Type="bit" Nullable="false" />
+          <Property Name="Is_Panel2400" Type="bit" Nullable="false" />
           <Property Name="Is_Panel060" Type="bit" Nullable="false" />
           <Property Name="Is_CheckDimWall" Type="bit" Nullable="false" />
           <Property Name="Is_Check750R" Type="bit" Nullable="false" />
@@ -6772,6 +6773,7 @@
           <Property Name="TextGroup" Type="String" MaxLength="128" FixedLength="false" Unicode="true" />
           <Property Name="Is_PilarType" Type="Boolean" Nullable="false" />
           <Property Name="Is_FormworkMode" Type="Boolean" Nullable="false" />
+          <Property Name="Is_Panel2400" Type="Boolean" Nullable="false" />
           <Property Name="Is_Panel060" Type="Boolean" Nullable="false" />
           <Property Name="Is_CheckDimWall" Type="Boolean" Nullable="false" />
           <Property Name="Is_Check750R" Type="Boolean" Nullable="false" />
@@ -8322,6 +8324,7 @@
                 <ScalarProperty Name="Is_CheckDimWall" ColumnName="Is_CheckDimWall" />
                 <ScalarProperty Name="Is_Panel060" ColumnName="Is_Panel060" />
                 <ScalarProperty Name="Is_FormworkMode" ColumnName="Is_FormworkMode" />
+                <ScalarProperty Name="Is_Panel2400" ColumnName="Is_Panel2400" />
                 <ScalarProperty Name="Is_PilarType" ColumnName="Is_PilarType" />
                 <ScalarProperty Name="TextGroup" ColumnName="TextGroup" />
                 <ScalarProperty Name="TextIdWall_270" ColumnName="TextIdWall_270" />

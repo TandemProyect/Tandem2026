@@ -220,6 +220,7 @@ export function mountWallBulkList(deps) {
                 Object.assign({ title: checkTitle('Rigidizadores en cara exterior', 'stiffOut') }, checkCol('stiffOut')),
                 Object.assign({ title: checkTitle('Utilizar paneles 0,75 regulables', 'panel750') }, checkCol('panel750')),
                 Object.assign({ title: checkTitle('Paneles verticales', 'verticalPanels') }, checkCol('verticalPanels')),
+                Object.assign({ title: checkTitle('Paneles de 2,40', 'panel2400') }, checkCol('panel2400')),
             ])),
             tapes: makeTable('desing2WallListTapes', groupCols().concat([
                 Object.assign({ title: checkTitle('Solape inicial', 'solapeIni') }, checkCol('solapeIni')),

@@ -530,8 +530,10 @@ export function mountWallEditForm(parent, options) {
 
     const panel750 = makeCheck('Utilizar paneles 0,75 regulables');
     const verticalPanels = makeCheck('Paneles verticales');
+    const panel2400 = makeCheck('Utilizar paneles de 2,40 (si no, dos de 1,20)');
     muroPane.appendChild(panel750.wrap);
     muroPane.appendChild(verticalPanels.wrap);
+    muroPane.appendChild(panel2400.wrap);
 
     const actions = document.createElement('div');
     actions.style.display = 'flex';
@@ -605,8 +607,18 @@ export function mountWallEditForm(parent, options) {
         return { id: id, label: label, image: icon(fileName) };
     }
 
+    /** Tape para cualquier espesor (TapeS14): última solución de cada bloque sin solape. Foto provisional. */
+    function withUniversalTape(catalog) {
+        Object.keys(catalog).forEach(function (key) {
+            if (key === 'end01') return;
+            const list = catalog[key].options;
+            list.push(opt('TapeS14', 'Solución ' + (list.length + 1), 'TapeS14.png'));
+        });
+        return catalog;
+    }
+
     function blocks() {
-        return {
+        return withUniversalTape({
             end01: {
                 text: 'El ancho de muro tiene solape',
                 defaultId: 'TapeS1',
@@ -655,7 +667,7 @@ export function mountWallEditForm(parent, options) {
                     opt('TapeS12', 'Solución 2', 'TapeS13.png'),
                 ],
             },
-        };
+        });
     }
 
     function widthMeters(ud) {
@@ -750,6 +762,7 @@ export function mountWallEditForm(parent, options) {
             stiffOutCheckbox: stiffOut.input,
             panel750Checkbox: panel750.input,
             verticalPanelsCheckbox: verticalPanels.input,
+            panel2400Checkbox: panel2400.input,
             propInCheckbox: propIn.input,
             propOutCheckbox: propOut.input,
             propInInfCheckbox: propInInf.input,
@@ -859,6 +872,7 @@ export function mountWallEditForm(parent, options) {
                 stiffOut: !!stiffOut.input.checked,
                 panel750: !!panel750.input.checked,
                 verticalPanels: !!verticalPanels.input.checked,
+                panel2400: !!panel2400.input.checked,
                 propIn: !!propIn.input.checked,
                 propOut: !!propOut.input.checked,
                 propInInf: !!propInInf.input.checked,
@@ -885,6 +899,7 @@ export function mountWallEditForm(parent, options) {
             stiffOut.input.checked = model.stiffOut !== false;
             panel750.input.checked = model.panel750 !== false;
             verticalPanels.input.checked = model.verticalPanels !== false;
+            panel2400.input.checked = model.panel2400 !== false;
             propIn.input.checked = model.propIn !== false;
             propOut.input.checked = model.propOut !== false;
             propInInf.input.checked = model.propInInf !== false;

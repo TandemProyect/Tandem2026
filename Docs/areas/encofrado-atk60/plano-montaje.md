@@ -94,6 +94,7 @@ Enganches: `window.maStlDesing2AssemblySceneGroups` (visor principal) y `window.
 - Servidor: `Controllers/Desing_2Controller.AssemblyAttachments.cs` (`UploadAssemblyAttachment` comprueba extensión y cabecera `%PDF` / `PK`, `ListAssemblyAttachments?kind=`, `AssemblyAttachmentFile?id=`, `DeleteAssemblyAttachment`) y `Repositories/RepositoryDesing2/AssemblyAttachmentRepository.cs` (SQL directo).
 - Navegador: `Scripts/Desing2/desing2-assembly-attachments.js` pasa cada documento a imagen. PDF con pdf.js 3.11; Word con mammoth (a HTML, ancho A4) + html2canvas. Librerías en `Scripts/vendor/assembly-sheet/` (con sus licencias), cargadas solo al abrir la hoja. Solo `.docx`; el `.doc` antiguo no se puede leer.
 - Al guardar el plano, cada detalle o leyenda colocada se guarda también como vista (`TextKind` = `detail` | `legend`).
+- **Leyendas escritas en la aplicación (05/12/2026)**: en «Leyendas» ya no se adjunta Word. «Nuevo texto» abre un editor (negrita, cursiva, subrayado, tamaño, izquierda / centro / derecha / justificado, listas) y el lápiz de la miniatura lo edita (cambia en todos los diseños). Se guarda en `TSql_AssemblyAttachment.TextHtml` (`TextKind` = `legend`, extensión `.html`, sin archivo) con `SaveAssemblyLegendText` (`id` opcional, `name`, `html`), limpio con `StampHtml.SanitizeRich`. En el navegador se pasa a imagen con html2canvas (`renderHtmlText`, 600 px de ancho, fondo transparente). Script `2026-12-05d_alter_TSql_AssemblyAttachment_TextHtml.sql` (las 5 bases). Las leyendas Word antiguas siguen saliendo.
 
 ## Generar siempre (robustez)
 
@@ -136,7 +137,8 @@ De arriba abajo (columna «De dónde sale» = ayuda):
 - Empresa = la del empleado del usuario (`TSql_Employee.LinCompany`). Logo, fondo y pie se editan en Empresa → Crear/Editar, bloque «Sello del plano de montaje» (`Views/TSql_Company/_CompanyStampFields.cshtml`): subida del logo a `~/Files/Intranet/CompanyStamp/` (`IntranetFileHelper.TrySaveCompanyStampLogo`) y editor del pie como los textos de la plantilla de oferta (`contenteditable` + `execCommand`).
 - Scripts `2026-12-05_alter_Company_Design_assembly_stamp.sql` y `2026-12-05b_alter_TSql_Company_stamp_address.sql` (añade `TextStampAddressHtml`; quita `TextPhone`, `TextEmail`, `TextWeb`, que solo vivieron ese día, si están vacías), aplicados el 05/12/2026 en develop local, producción, `tdesingexport`, `atenkostagingnet` y `tdesingnet`. Columnas fuera de `Model.edmx`: `Repositories/RepositoryDesing2/AssemblyStampRepository.cs` (SQL directo).
 - Servidor: `Controllers/Desing_2Controller.AssemblyStamp.cs` (`AssemblyStamp?designId=` JSON, `SaveAssemblyStamp`). Script de la columna de valores: `2026-12-05c_alter_TSql_Design_V2_assembly_stamp_json.sql` (las 5 bases, 05/12/2026).
-- Pie: `stampHtmlLines(html)` (sin DOM) lo pasa a líneas con tramos `{ text, bold, italic, underline }`; vista previa con `<span>` y PDF con texto pdfmake por tramos.`n- Dibujo: `stampDrawing(block, data, texts)` en `desing2-assembly-sheet.js` devuelve rectángulos, líneas, textos e imagen en mm. La usan la vista previa del editor y el PDF, así que salen iguales. Alto del sello = 16,2 filas de `0,07 × ancho de columna` (A1: 143 mm), como mucho el 62 % del alto del marco.
+- Pie: `stampHtmlLines(html)` (sin DOM) lo pasa a líneas con tramos `{ text, bold, italic, underline }`; vista previa con `<span>` y PDF con texto pdfmake por tramos.
+- Dibujo: `stampDrawing(block, data, texts)` en `desing2-assembly-sheet.js` devuelve rectángulos, líneas, textos e imagen en mm. La usan la vista previa del editor y el PDF, así que salen iguales. Alto del sello = 16,2 filas de `0,07 × ancho de columna` (A1: 143 mm), como mucho el 62 % del alto del marco.
 
 ## Planos guardados (PDF en el servidor)
 
@@ -145,6 +147,14 @@ De arriba abajo (columna «De dónde sale» = ayuda):
 - **Oferta** (`Views/Jobside/_OfferAssemblyPlansPane.cshtml`, pestaña «Planos de montaje» de `OfferDetails`): todos los planos de los diseños de la oferta (`TSql_Design_V2.LinkOffers`), con diseño, formato, escala, usuario y fecha; debajo de cada plano, sus vistas (tipo, estilo, escala). Cada uno se abre en PDF; el plano se puede borrar. Textos en `_gen_jobside_resources.js` (`OfferWorkspace_AssemblyPlans_*`).
 - Tablas: script `Desing/Scripts/TemporalScript/2026-12-02_create_TSql_DesignAssemblyPlan.sql`, aplicado el 02/12/2026 en develop local, producción, `tdesingexport`, `atenkostagingnet` y `tdesingnet`. Aún no están en `Model.edmx`.
 - Pendiente: la pestaña en el detalle del diseño (no hay página de detalle de diseño todavía); marcar planos «desactualizados» comparando `TextDesignSignature` con la huella actual.
+
+## Plano en DWG (solo líneas y textos)
+
+- Botón **DWG** (junto a PDF en «Generar PDF»): descarga el plano abierto en `.dwg` (ACAD2018), en mm de papel 1:1, **sin bloques**. Textos, cotas e imágenes van como **TEXT**; lo demás, como **LINE** o **POLYLINE**.
+- `Scripts/Desing2/desing2-assembly-dxf.js`: `viewVectors` proyecta las aristas (`EdgesGeometry` 25°) y las líneas de cota de cada vista con escena 3D (caras y perspectiva) con la misma cámara y encuadre que la imagen (`viewFrame` de `desing2-assembly-view-pdf.js`). Aristas = vivas (> 25°), bordes y **siluetas** (curvas: puntales, tubos). **Líneas ocultas**: se pinta un mapa de profundidad con la misma cámara (WebGL, hasta 4096 px) y de cada arista solo quedan los tramos visibles (margen 2 mm o 1,5 px); sale lo mismo que la imagen del PDF. Sin WebGL salen todas. Las etiquetas de cota (`userData.assemblyDimLabel`) pasan como texto con su giro.
+- `sheetDrawing` monta la hoja como el PDF: marco y columna, vistas y su rótulo «VISTA: …», leyenda de paneles y sello (`stampDrawing`). Las capturas, los detalles, las leyendas y el logo, que son imágenes, salen como marco con su nombre. Lo que se sale de la hoja no entra. `toDxf` escribe un DXF R12 (Y hacia arriba, texto no ASCII como `\U+XXXX`, estilo STANDARD con arial.ttf).
+- Capas: MARCO, SELLO, VISTAS, COTAS (rojo), TEXTOS, IMAGENES.
+- Servidor: `POST Desing_2/ExportAssemblyPlanDwg` (`designId`, `name`, archivo `dxf`) pasa el DXF a DWG con ODA (`Desing2DwgConverter.TryConvertDxfToDwg`, `ODAFileConverter "in" "out" ACAD2018 DWG 0 1 "*.DXF"`) en una carpeta temporal y lo devuelve; no se guarda. Sin ODA → JSON `oda_missing`.
 
 ## Caras (F-n)
 

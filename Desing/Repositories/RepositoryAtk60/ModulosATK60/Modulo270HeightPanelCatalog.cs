@@ -52,11 +52,26 @@ namespace Desing.Repositories.RepositoryAtk60.ModulosATK60
                 return RemapLayoutToModuleLength(BuildGreedyTumbadoLayout(target), moduleLengthMm, useAdjustable750);
             }
 
+            // Sin paneles verticales y otro largo (1,80, 1,65, 4,50…): tumbado lo que se pueda y de pie solo el resto.
+            if (!verticalPanels && target <= 2700d)
+            {
+                var lying = BuildGreedyTumbadoLayout(target);
+                if (LayoutIsAllTumbado(lying))
+                {
+                    var band = lying.CatalogHeightMm > 0 ? lying.CatalogHeightMm : 1200;
+                    var mixed = LyingPlusStanding(lying, moduleLengthMm, useAdjustable750, StandingFamilyMm(band));
+                    if (mixed != null)
+                    {
+                        return mixed;
+                    }
+                }
+            }
+
             var layout = target > 2700d
                 ? BuildTallVerticalStackLayout(target)
                 : BuildLayoutForNormalizedHeight(target);
 
-            return RemapLayoutToModuleLength(layout, moduleLengthMm, useAdjustable750);
+            return RemapLayoutToModuleLength(layout, moduleLengthMm, useAdjustable750, verticalPanels);
         }
 
         /// <summary>
@@ -705,7 +720,7 @@ namespace Desing.Repositories.RepositoryAtk60.ModulosATK60
             return Build(catalogHeightMm, pieces.ToArray());
         }
 
-        private static Modulo270Layout RemapLayoutToModuleLength(Modulo270Layout source, int moduleLengthMm, bool useAdjustable750)
+        private static Modulo270Layout RemapLayoutToModuleLength(Modulo270Layout source, int moduleLengthMm, bool useAdjustable750, bool verticalPanels = true)
         {
             if (source == null || source.Pieces == null || source.Pieces.Count == 0)
             {
@@ -720,9 +735,19 @@ namespace Desing.Repositories.RepositoryAtk60.ModulosATK60
 
             // Tumbado real: 2,70, 2,40 o 1,20. Un 1,65 no es un 2,40 encogido.
             // El muro bajo (todo tumbado) se arma de pie: 1,65 = 0,90 + 0,75.
+            // Sin paneles verticales se tumba lo que se pueda y de pie solo el resto: 1,80 = 1,20 tumbado + 0,60.
             if (!IsCatalogLyingLength(moduleLengthMm) && LayoutIsAllTumbado(source))
             {
                 var band = source.CatalogHeightMm > 0 ? source.CatalogHeightMm : 1200;
+                if (!verticalPanels)
+                {
+                    var mixed = LyingPlusStanding(source, moduleLengthMm, useAdjustable750, StandingFamilyMm(band));
+                    if (mixed != null)
+                    {
+                        return mixed;
+                    }
+                }
+
                 return StandingColumns(source.CatalogHeightMm, columns, StandingFamilyMm(band));
             }
 
@@ -737,6 +762,33 @@ namespace Desing.Repositories.RepositoryAtk60.ModulosATK60
                 }
 
                 var isTumbado = string.Equals(template.Orientation, "Tumbado", StringComparison.OrdinalIgnoreCase);
+                if (isTumbado && !IsCatalogLyingLength(moduleLengthMm))
+                {
+                    // Banda tumbada encima de paneles de pie (alto > 2,70) en un módulo de 1,80, 2,10…:
+                    // no hay tumbado de ese largo. Tumbado de catálogo + resto de pie; si no cabe, toda de pie.
+                    var standH = StandingFamilyMm(template.PieceHeightMm);
+                    int lyingMm;
+                    List<int> rest;
+                    var standAlong = 0;
+                    var standColumns = columns;
+                    if (TryLyingSplit(moduleLengthMm, useAdjustable750, out lyingMm, out rest))
+                    {
+                        pieces.Add(PieceTumbado(
+                            ResolveVerticalGlbCode(lyingMm, template.PieceHeightMm),
+                            template.PieceHeightMm, lyingMm, template.UpOffsetMm));
+                        standAlong = lyingMm;
+                        standColumns = rest;
+                    }
+
+                    foreach (var width in standColumns)
+                    {
+                        pieces.Add(PieceVertical(ResolveVerticalGlbCode(standH, width), width, standH, standAlong, template.UpOffsetMm));
+                        standAlong += width;
+                    }
+
+                    continue;
+                }
+
                 if (isTumbado)
                 {
                     // Tumbado solo en 2,70 / 2,40 / 1,20. El GLB largo debe coincidir
@@ -763,6 +815,69 @@ namespace Desing.Repositories.RepositoryAtk60.ModulosATK60
             }
 
             return Build(source.CatalogHeightMm, pieces.ToArray());
+        }
+
+        /// <summary>
+        /// Muro sin paneles verticales y módulo que no es un largo de tumbado (1,80, 1,65, 2,10…):
+        /// primero el tumbado más largo (2,70, 2,40 o 1,20) que deje un resto que se pueda cubrir de pie,
+        /// con las mismas bandas que el layout; detrás, el resto en paneles de pie. null si no cabe ninguno.
+        /// </summary>
+        private static Modulo270Layout LyingPlusStanding(Modulo270Layout source, int moduleLengthMm, bool useAdjustable750, int standingHeightMm)
+        {
+            int lying;
+            List<int> columns;
+            if (!TryLyingSplit(moduleLengthMm, useAdjustable750, out lying, out columns))
+            {
+                return null;
+            }
+
+            var pieces = new List<Modulo270PieceLayout>();
+            foreach (var template in source.Pieces)
+            {
+                if (template != null)
+                {
+                    pieces.Add(PieceTumbado(
+                        ResolveVerticalGlbCode(lying, template.PieceHeightMm),
+                        template.PieceHeightMm, lying, template.UpOffsetMm));
+                }
+            }
+
+            var along = lying;
+            foreach (var width in columns)
+            {
+                pieces.Add(PieceVertical(ResolveVerticalGlbCode(standingHeightMm, width), width, standingHeightMm, along, 0));
+                along += width;
+            }
+
+            return Build(source.CatalogHeightMm, pieces.ToArray());
+        }
+
+        /// <summary>
+        /// Largo que no es de tumbado: el tumbado más largo (2,70, 2,40 o 1,20) que deje un resto de al menos
+        /// 0,30, en múltiplos de 0,15 y que se reparta en paneles de pie. 1,80 → 1,20 + [0,60]; 1,35 → no.
+        /// </summary>
+        private static bool TryLyingSplit(int moduleLengthMm, bool useAdjustable750, out int lyingMm, out List<int> standingColumns)
+        {
+            foreach (var lying in new[] { 2700, 2400, 1200 })
+            {
+                var rest = moduleLengthMm - lying;
+                if (rest < 300 || rest % 150 != 0)
+                {
+                    continue;
+                }
+
+                var columns = DecomposeLengthToPanelWidths(rest, useAdjustable750);
+                if (columns.Count > 0 && columns.Sum() == rest)
+                {
+                    lyingMm = lying;
+                    standingColumns = columns;
+                    return true;
+                }
+            }
+
+            lyingMm = 0;
+            standingColumns = null;
+            return false;
         }
 
         private static List<int> DecomposeLengthToPanelWidths(int lengthMm, bool useAdjustable750)
@@ -792,6 +907,57 @@ namespace Desing.Repositories.RepositoryAtk60.ModulosATK60
             return PieceVertical(
                 ResolveVerticalGlbCode(source.PieceHeightMm, panelWidthMm),
                 panelWidthMm, source.PieceHeightMm, source.AlongOffsetMm + offsetMm, source.UpOffsetMm);
+        }
+
+        /// <summary>
+        /// Muro sin paneles de 2,40 (Desing antiguo, ExitingPanel2400 = false): cada 2,40 de pie pasa a
+        /// dos de 1,20 apilados, y cada tumbado de 2,40 de largo a dos tumbados de 1,20 seguidos.
+        /// Sin paneles de 2,40 devuelve el mismo objeto.
+        /// </summary>
+        internal static Modulo270Layout WithoutPanel2400(Modulo270Layout source)
+        {
+            if (source == null || source.Pieces == null || !source.Pieces.Any(Is2400Piece))
+            {
+                return source;
+            }
+
+            var pieces = new List<Modulo270PieceLayout>();
+            foreach (var piece in source.Pieces)
+            {
+                if (!Is2400Piece(piece))
+                {
+                    pieces.Add(piece);
+                    continue;
+                }
+
+                if (string.Equals(piece.Orientation, "Tumbado", StringComparison.OrdinalIgnoreCase))
+                {
+                    for (var k = 0; k < 2; k++)
+                    {
+                        pieces.Add(CreateTumbadoPiece(piece.PieceHeightMm, 1200, piece.AlongOffsetMm + (k * 1200), piece.UpOffsetMm));
+                    }
+
+                    continue;
+                }
+
+                for (var k = 0; k < 2; k++)
+                {
+                    pieces.Add(CreateVerticalPiece(piece.PieceWidthMm, 1200, piece.AlongOffsetMm, piece.UpOffsetMm + (k * 1200)));
+                }
+            }
+
+            return Build(source.CatalogHeightMm, pieces.ToArray());
+        }
+
+        private static bool Is2400Piece(Modulo270PieceLayout piece)
+        {
+            if (piece == null)
+            {
+                return false;
+            }
+
+            var tumbado = string.Equals(piece.Orientation, "Tumbado", StringComparison.OrdinalIgnoreCase);
+            return (tumbado ? piece.PieceWidthMm : piece.PieceHeightMm) == 2400;
         }
 
         /// <summary>Panel de pie nuevo (vano multi-panel / tumbados del Asistente IA).</summary>

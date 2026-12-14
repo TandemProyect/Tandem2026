@@ -451,6 +451,9 @@
   <data name="StlPreview_AssemblyPlanWorking" xml:space="preserve">
     <value>Generating assembly plan…</value>
   </data>
+  <data name="StlPreview_AssemblySheetAlignJustify" xml:space="preserve">
+    <value>Justify</value>
+  </data>
   <data name="StlPreview_AssemblySheetAttachDelete" xml:space="preserve">
     <value>Delete the document (from all designs)</value>
   </data>
@@ -505,11 +508,26 @@
   <data name="StlPreview_AssemblySheetDrop" xml:space="preserve">
     <value>Drag the views on the right onto the sheet</value>
   </data>
+  <data name="StlPreview_AssemblySheetDwgBuilding" xml:space="preserve">
+    <value>Generating the DWG…</value>
+  </data>
+  <data name="StlPreview_AssemblySheetDwgFailed" xml:space="preserve">
+    <value>The DWG could not be generated</value>
+  </data>
+  <data name="StlPreview_AssemblySheetDwgHint" xml:space="preserve">
+    <value>Download the sheet as DWG (lines and texts only, no blocks)</value>
+  </data>
+  <data name="StlPreview_AssemblySheetEditText" xml:space="preserve">
+    <value>Edit the text (all designs)</value>
+  </data>
   <data name="StlPreview_AssemblySheetFiller" xml:space="preserve">
     <value>Filler</value>
   </data>
   <data name="StlPreview_AssemblySheetFit" xml:space="preserve">
     <value>Fit</value>
+  </data>
+  <data name="StlPreview_AssemblySheetFontSize" xml:space="preserve">
+    <value>Size</value>
   </data>
   <data name="StlPreview_AssemblySheetHeading" xml:space="preserve">
     <value>ASSEMBLY DRAWING</value>
@@ -529,6 +547,9 @@
   <data name="StlPreview_AssemblySheetLegendsEmpty" xml:space="preserve">
     <value>No legends: attach a Word file (.docx)</value>
   </data>
+  <data name="StlPreview_AssemblySheetLegendsEmptyText" xml:space="preserve">
+    <value>No legends: press &quot;New text&quot;</value>
+  </data>
   <data name="StlPreview_AssemblySheetNav" xml:space="preserve">
     <value>Wheel: zoom · Drag the paper or middle button: pan</value>
   </data>
@@ -537,6 +558,9 @@
   </data>
   <data name="StlPreview_AssemblySheetNewPageHint" xml:space="preserve">
     <value>Add an empty sheet for the views that do not fit</value>
+  </data>
+  <data name="StlPreview_AssemblySheetNewText" xml:space="preserve">
+    <value>New text</value>
   </data>
   <data name="StlPreview_AssemblySheetNextPage" xml:space="preserve">
     <value>Next sheet</value>
@@ -616,6 +640,21 @@
   <data name="StlPreview_AssemblySheetShowControls" xml:space="preserve">
     <value>Show scale and view type</value>
   </data>
+  <data name="StlPreview_AssemblySheetSizeHuge" xml:space="preserve">
+    <value>Huge</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSizeLarge" xml:space="preserve">
+    <value>Large</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSizeMedium" xml:space="preserve">
+    <value>Medium</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSizeNormal" xml:space="preserve">
+    <value>Normal</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSizeSmall" xml:space="preserve">
+    <value>Small</value>
+  </data>
   <data name="StlPreview_AssemblySheetStampClient" xml:space="preserve">
     <value>Client</value>
   </data>
@@ -675,6 +714,15 @@
   </data>
   <data name="StlPreview_AssemblySheetTabViews" xml:space="preserve">
     <value>Views</value>
+  </data>
+  <data name="StlPreview_AssemblySheetTextName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="StlPreview_AssemblySheetTextSaveFailed" xml:space="preserve">
+    <value>Could not save the text</value>
+  </data>
+  <data name="StlPreview_AssemblySheetTextTitle" xml:space="preserve">
+    <value>Legend text</value>
   </data>
   <data name="StlPreview_AssemblySheetTitle" xml:space="preserve">
     <value>Generate PDF</value>
@@ -906,6 +954,12 @@
   </data>
   <data name="StlPreview_Desing2ConfigOffsetDefaultPlaceholder" xml:space="preserve">
     <value>e.g. 0.30 · 300 mm</value>
+  </data>
+  <data name="StlPreview_Desing2ConfigPanel2400Hint" xml:space="preserve">
+    <value>Unchecked: each 2.40 panel is placed as two 1.20 panels. Applies to every wall in the design; you can then change it wall by wall.</value>
+  </data>
+  <data name="StlPreview_Desing2ConfigPanel2400Label" xml:space="preserve">
+    <value>2.40 panels</value>
   </data>
   <data name="StlPreview_Desing2ConfigPropSpacingAria" xml:space="preserve">
     <value>Maximum distance between props, in meters. Default 2.40. Formwork does not exceed it.</value>
@@ -1378,6 +1432,9 @@
   <data name="StlPreview_Desing2PhaseLegend" xml:space="preserve">
     <value>Phase {0} · {1} m² · {2} corners · {3} tapes</value>
   </data>
+  <data name="StlPreview_Desing2PhaseLoadingWalls" xml:space="preserve">
+    <value>Loading walls…</value>
+  </data>
   <data name="StlPreview_Desing2PhaseNeedAllWalls" xml:space="preserve">
     <value>Choose the starting wall of each crew.</value>
   </data>
@@ -1401,6 +1458,9 @@
   </data>
   <data name="StlPreview_Desing2PhasePickHint" xml:space="preserve">
     <value>{0}. Click the wall it starts on.</value>
+  </data>
+  <data name="StlPreview_Desing2PhasePickMiss" xml:space="preserve">
+    <value>Click on a wall (or close to its line).</value>
   </data>
   <data name="StlPreview_Desing2PhasePickWall" xml:space="preserve">
     <value>Origin wall</value>
@@ -1743,6 +1803,9 @@
   </data>
   <data name="StlPreview_DimRemateWord" xml:space="preserve">
     <value>end piece</value>
+  </data>
+  <data name="StlPreview_DimThicknessPrefix" xml:space="preserve">
+    <value>W=</value>
   </data>
   <data name="StlPreview_DimToolAria" xml:space="preserve">
     <value>Show or hide dimensions. Double-click opens the types</value>

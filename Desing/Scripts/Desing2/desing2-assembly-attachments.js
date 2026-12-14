@@ -143,3 +143,43 @@ export function renderDocx(att, libs) {
         });
     });
 }
+
+/** Crea (id vacío) o cambia una leyenda escrita en la aplicación. Devuelve la fila como la lista. */
+export function saveLegendText(url, id, name, html) {
+    const fd = new FormData();
+    if (id) fd.append('id', String(id));
+    fd.append('name', name || '');
+    fd.append('html', html || '');
+    return fetch(url, { method: 'POST', body: fd, credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            if (!data || !data.ok) throw new Error((data && data.message) || 'No se pudo guardar el texto');
+            return data.item;
+        });
+}
+
+/** Ancho del texto pintado (px) y margen: el alto es el que ocupe. */
+const TEXT_WIDTH_PX = 600;
+
+/**
+ * Leyenda de texto (HTML ya limpio en el servidor) como una imagen: { dataUrl, width, height }.
+ * Fondo transparente para que en la hoja solo se vea el texto.
+ */
+export function renderHtmlText(html, libs) {
+    return loadScript(libs.html2canvas).then(function () {
+        if (!window.html2canvas) throw new Error('html2canvas no disponible');
+        const box = document.createElement('div');
+        box.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + TEXT_WIDTH_PX + 'px;padding:8px 10px;background:transparent;color:#111;' +
+            'font:13px/1.4 Arial,Helvetica,sans-serif;box-sizing:border-box;word-wrap:break-word';
+        box.innerHTML = '<style>.d2-text p,.d2-text div{margin:0}.d2-text ul,.d2-text ol{margin:2px 0 2px 22px;padding:0}</style>' +
+            '<div class="d2-text">' + (html || '') + '</div>';
+        document.body.appendChild(box);
+        return window.html2canvas(box, { backgroundColor: null, scale: 3, logging: false }).then(function (canvas) {
+            box.remove();
+            return { dataUrl: canvas.toDataURL('image/png'), width: canvas.width, height: canvas.height };
+        }, function (err) {
+            box.remove();
+            throw err;
+        });
+    });
+}

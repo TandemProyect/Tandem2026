@@ -79,7 +79,9 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             double trimEndJointMm = -1d,
             bool skipStartTie = false,
             bool skipFreeEndTie = false,
-            bool stackedPanelTies = false)
+            bool stackedPanelTies = false,
+            bool keepStartTie = false,
+            bool keepEndTie = false)
         {
             var isLast = moduleIndex >= countInWall;
             double rightmost = -1d;
@@ -161,7 +163,8 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                         piece.UpOffsetMm, tumbadoAlongs,
                         rows.ToArray(),
                         wing, yawRad, ux, uz, faceSign,
-                        heightLimit, wallThicknessMm, wallLengthMm, piece.PieceWidthMm, tiesBeyondWall, trimStartTie, trimEndTie, trimStartJointMm, trimEndJointMm);
+                        heightLimit, wallThicknessMm, wallLengthMm, piece.PieceWidthMm, tiesBeyondWall, trimStartTie, trimEndTie, trimStartJointMm, trimEndJointMm,
+                        false, false, PanelBackMm(piece.ElementCode));
                     continue;
                 }
 
@@ -189,15 +192,18 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 }
 
                 // Panel de pie más alto que el hormigón (muro 0,60 con panel 1,20; o apilado
-                // curvo): tirantes 350/850 al borde del panel. Capar a wallHeightMm borraba el 850.
+                // curvo): tirantes 350/1150 al borde del panel. Capar a wallHeightMm borraba el de arriba.
                 var verticalTop = piece.UpOffsetMm + piece.PieceHeightMm;
                 var verticalLimit = wallHeightMm > verticalTop ? wallHeightMm : verticalTop;
 
+                // TapeS3: la madera va por fuera del canto; el panel de pie no tiene agujero
+                // interior, así que su tirante a 43,7 mm del extremo se queda.
                 PlaceRow(
                     outElements, anchor, idWall, moduleBaseAlongMm + piece.AlongOffsetMm,
                     piece.UpOffsetMm, alongs.ToArray(), heights,
                     false, yawRad, ux, uz, faceSign,
-                    verticalLimit, wallThicknessMm, wallLengthMm, piece.PieceWidthMm, tiesBeyondWall, trimStartTie, trimEndTie, trimStartJointMm, trimEndJointMm);
+                    verticalLimit, wallThicknessMm, wallLengthMm, piece.PieceWidthMm, tiesBeyondWall, trimStartTie, trimEndTie, trimStartJointMm, trimEndJointMm,
+                    keepStartTie, keepEndTie, PanelBackMm(piece.ElementCode));
             }
         }
 
@@ -222,7 +228,10 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             bool trimStartTie = false,
             bool trimEndTie = false,
             double trimStartJointMm = 0d,
-            double trimEndJointMm = -1d)
+            double trimEndJointMm = -1d,
+            bool keepStartTie = false,
+            bool keepEndTie = false,
+            double faceGapMm = Atk60FaceInsertion.PanelFaceMm)
         {
             foreach (var local in alongLocal)
             {
@@ -252,9 +261,11 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 }
 
                 // Menos de 0,30: el cierre lo pone el tablón del extremo.
-                // El tirante del panel, a 44 mm del borde, caía en el fenólico.
-                // El suplemento del TapeS2 sí usa ese tirante de fin de panel.
-                if (DroppedAtWallEnd(alongMm, tiesBeyondWall, wallThicknessMm, wallLengthMm))
+                // El suplemento del TapeS2 sí usa ese tirante de fin de panel, y el panel
+                // de pie del TapeS3 también (keepStartTie / keepEndTie).
+                if (DroppedAtWallEnd(alongMm, tiesBeyondWall, wallThicknessMm, wallLengthMm)
+                    && !(keepStartTie && alongMm < 100d)
+                    && !(keepEndTie && alongMm > wallLengthMm - 100d))
                 {
                     continue;
                 }
@@ -275,7 +286,7 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                         outElements, anchor, idWall, path,
                         alongMm, plateUpMm, yawRad, ux, uz, faceSign,
                         wallHeightMm, wallThicknessMm, wallLengthMm,
-                        Atk60FaceInsertion.PanelFaceMm, 0d, code, "zinc");
+                        faceGapMm, 0d, code, "zinc");
                     PlaceBar(
                         outElements, anchor, idWall,
                         alongMm, upMm, yawRad, ux, uz, faceSign,
@@ -289,8 +300,43 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                         outElements, anchor, idWall, NutPath,
                         alongMm, upMm, yawRad, ux, uz, faceSign,
                         wallHeightMm, wallThicknessMm, wallLengthMm,
-                        Atk60FaceInsertion.PanelFaceMm, 0d, "7238001", "zinc");
+                        faceGapMm, 0d, "7238001", "zinc");
                 }
+            }
+        }
+
+        /// <summary>
+        /// Espalda del marco del panel (mm desde la cara del hormigón), medida en su GLB
+        /// (Content/DesignTools/Atk-60NewGeneration/GLB, Z máx). El visor pinta el panel con
+        /// el origen del GLB en la cara y los modelos no tienen todos 120 mm: con la placa fija
+        /// a 120 se quedaba metida en el 0,30 (127) y en el 0,90 (135). Sin dato: 120.
+        /// </summary>
+        private static double PanelBackMm(string elementCode)
+        {
+            var code = (elementCode ?? string.Empty).Trim();
+            if (code.StartsWith("PANEL_", StringComparison.OrdinalIgnoreCase))
+            {
+                code = code.Substring(6);
+            }
+
+            switch (code)
+            {
+                case "12304211": return 118d;
+                case "12454212": return 118d;
+                case "12604213": return 121d;
+                case "12754120": return 122d;
+                case "12904215": return 121d;
+                case "24304244": return 128d;
+                case "24454243": return 123d;
+                case "24604242": return 121d;
+                case "24754224": return 127d;
+                case "24904240": return 127d;
+                case "27304205": return 127d;
+                case "27454206": return 120d;
+                case "27604207": return 120d;
+                case "27754219": return 120d;
+                case "27904209": return 135d;
+                default: return Atk60FaceInsertion.PanelFaceMm;
             }
         }
 
@@ -380,29 +426,36 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             return HoleInsetMm;
         }
 
+        /// <summary>
+        /// Taladros del panel de pie (NEVI p. 9-14): 2,70 → 550 / 2 150; 2,40 → 550 / 1 850;
+        /// 1,20 → 350 del pie y 50 de la cabeza (1 150). El 1,20 no es simétrico.
+        /// </summary>
         private static double[] VerticalHeights(int pieceHeightMm)
         {
-            double fromEnd;
+            double fromFoot;
+            double fromHead;
             if (pieceHeightMm >= 2000)
             {
-                fromEnd = 550d;
+                fromFoot = 550d;
+                fromHead = 550d;
             }
             else if (pieceHeightMm >= 1000)
             {
-                fromEnd = 350d;
+                fromFoot = 350d;
+                fromHead = 50d;
             }
             else
             {
                 return new double[0];
             }
 
-            var fromHead = pieceHeightMm - fromEnd;
-            if (fromHead <= fromEnd + 1d)
+            var top = pieceHeightMm - fromHead;
+            if (top <= fromFoot + 1d)
             {
-                return new[] { fromEnd };
+                return new[] { fromFoot };
             }
 
-            return new[] { fromEnd, fromHead };
+            return new[] { fromFoot, top };
         }
 
         private static bool IsTumbado(Modulo270PieceLayout piece)

@@ -113,6 +113,8 @@ namespace Desing.Controllers
 
                 PropSpacingMm = ReadDesignPropSpacingMm(designId),
 
+                UsePanel2400 = ReadUserPanel2400(),
+
                 BrandLogoUrl = ResolvePlantillaLogoUrl(Url, (ViewBag.PlantillaMark as string) ?? (ViewBag.PlantillaLogo as string))
 
             };
@@ -3500,6 +3502,84 @@ namespace Desing.Controllers
                 }
 
                 return Json(new { Exito = true, SpacingMm = spacingMm });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { Exito = false, Mensaje = ex.Message });
+            }
+        }
+
+        /// <summary>Configuración del usuario: paneles de 2,40 (TSql_DefaultDesign.ExitingPanel2400). Sin fila, sí.</summary>
+        private bool ReadUserPanel2400()
+        {
+            try
+            {
+                var userId = IntranetAuditHelper.ResolveCurrentUserId(User);
+                if (string.IsNullOrEmpty(userId))
+                {
+                    return true;
+                }
+
+                var row = db.TSql_DefaultDesign.FirstOrDefault(x => x.LinkAspNetUsers == userId);
+                return row == null || row.ExitingPanel2400;
+            }
+            catch
+            {
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// Guarda en la configuración del usuario si usa paneles de 2,40 (TSql_DefaultDesign.ExitingPanel2400).
+        /// Sin 2,40, el encofrado pone dos paneles de 1,20. Vale para los muros nuevos; cada muro guarda el suyo.
+        /// </summary>
+        [HttpPost]
+        public JsonResult SaveConfigPanel2400(bool usePanel2400)
+        {
+            try
+            {
+                var userId = IntranetAuditHelper.ResolveCurrentUserId(User);
+                if (string.IsNullOrEmpty(userId))
+                {
+                    return Json(new { Exito = false, Mensaje = "Sesión no válida." });
+                }
+
+                var rows = db.TSql_DefaultDesign.Where(x => x.LinkAspNetUsers == userId).ToList();
+                if (rows.Count == 0)
+                {
+                    var now = DateTime.UtcNow;
+                    rows.Add(db.TSql_DefaultDesign.Add(new TSql_DefaultDesign
+                    {
+                        LinkAspNetUsers = userId,
+                        NumberClosingStartEndWall = 1,
+                        NumberWallheigh = 1,
+                        NumberwallWidth = 1,
+                        NumberwallLength = 1,
+                        LinkEnvironment = 2,
+                        LinTapeInialEndWallIsLessThan300 = 1,
+                        LinTapeInialEndWallIMoreThan300 = 1,
+                        AddTapeWidthExactIfPossible = true,
+                        IsSolutionCornerWithUniversalPanel = true,
+                        OrbitControlsType = 1,
+                        Ntimeschanged = 1,
+                        LinkMadeBy = userId,
+                        LinModifiedBy = userId,
+                        AddChangeBy = userId,
+                        AddDateMade = now,
+                        AddLastDateChange = now,
+                        BitIsDeleted = false,
+                    }));
+                }
+
+                foreach (var row in rows)
+                {
+                    row.ExitingPanel2400 = usePanel2400;
+                    row.LinModifiedBy = userId;
+                    row.AddLastDateChange = DateTime.UtcNow;
+                }
+
+                db.SaveChanges();
+                return Json(new { Exito = true, UsePanel2400 = usePanel2400 });
             }
             catch (Exception ex)
             {

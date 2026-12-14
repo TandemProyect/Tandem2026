@@ -58,6 +58,9 @@ namespace Desing.Models
         /// <summary>Distancia máxima entre puntales del diseño, en mm. Por defecto 2400.</summary>
         public double PropSpacingMm { get; set; }
 
+        /// <summary>Configuración del usuario (TSql_DefaultDesign.ExitingPanel2400): muros nuevos con paneles de 2,40.</summary>
+        public bool UsePanel2400 { get; set; } = true;
+
 
 
         /// <summary>Logo de la plantilla activa (misma resolución que el menú lateral).</summary>

@@ -17,6 +17,8 @@ namespace Desing.Repositories.RepositoryDesing2
         public string TextPath { get; set; }
         public long NumberFileBytes { get; set; }
         public DateTime AddDateMade { get; set; }
+        /// <summary>Leyenda escrita en la aplicación (HTML limpio). null = documento con archivo.</summary>
+        public string TextHtml { get; set; }
     }
 
     /// <summary>
@@ -59,7 +61,7 @@ namespace Desing.Repositories.RepositoryDesing2
         public List<AssemblyAttachmentRow> List(string kind)
         {
             return _db.Database.SqlQuery<AssemblyAttachmentRow>(
-                @"SELECT IdObject, TextLabel, TextKind, TextFileName, TextExtension, TextPath, NumberFileBytes, AddDateMade
+                @"SELECT IdObject, TextLabel, TextKind, TextFileName, TextExtension, TextPath, NumberFileBytes, AddDateMade, TextHtml
                   FROM dbo.TSql_AssemblyAttachment
                   WHERE Is_Delete = 0 AND Is_Active = 1 AND (@kind IS NULL OR TextKind = @kind)
                   ORDER BY TextKind, TextLabel, IdObject;",
@@ -69,9 +71,32 @@ namespace Desing.Repositories.RepositoryDesing2
         public AssemblyAttachmentRow Find(long id)
         {
             return _db.Database.SqlQuery<AssemblyAttachmentRow>(
-                @"SELECT IdObject, TextLabel, TextKind, TextFileName, TextExtension, TextPath, NumberFileBytes, AddDateMade
+                @"SELECT IdObject, TextLabel, TextKind, TextFileName, TextExtension, TextPath, NumberFileBytes, AddDateMade, TextHtml
                   FROM dbo.TSql_AssemblyAttachment WHERE IdObject = @id AND Is_Delete = 0;",
                 new SqlParameter("@id", id)).FirstOrDefault();
+        }
+
+        /// <summary>Leyenda de texto (sin archivo): kind = legend, extensión .html. El HTML llega ya limpio.</summary>
+        public long InsertText(string label, string html, string userId)
+        {
+            return _db.Database.SqlQuery<long>(
+                @"INSERT INTO dbo.TSql_AssemblyAttachment (TextLabel, TextKind, TextFileName, TextExtension, TextPath, NumberFileBytes, LinkMadeBy, TextHtml)
+                  OUTPUT INSERTED.IdObject
+                  VALUES (@label, N'legend', N'', N'.html', N'', 0, @user, @html);",
+                new SqlParameter("@label", Cut(label, 500)),
+                new SqlParameter("@user", userId ?? ""),
+                new SqlParameter("@html", html ?? "")).Single();
+        }
+
+        /// <summary>Cambia nombre y texto de una leyenda de texto. 0 si no existe o es un documento con archivo.</summary>
+        public int UpdateText(long id, string label, string html, string userId)
+        {
+            return _db.Database.ExecuteSqlCommand(
+                @"UPDATE dbo.TSql_AssemblyAttachment
+                     SET TextLabel = @label, TextHtml = @html, LinModifiedBy = @user, AddLastDateChange = GETDATE(), Ntimeschanged = Ntimeschanged + 1
+                   WHERE IdObject = @id AND Is_Delete = 0 AND TextHtml IS NOT NULL;",
+                new SqlParameter("@id", id), new SqlParameter("@label", Cut(label, 500)),
+                new SqlParameter("@html", html ?? ""), new SqlParameter("@user", userId ?? ""));
         }
 
         /// <summary>Borrado lógico. El archivo se queda en disco.</summary>

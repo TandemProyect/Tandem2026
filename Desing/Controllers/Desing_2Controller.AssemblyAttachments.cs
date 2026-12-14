@@ -51,7 +51,8 @@ namespace Desing.Controllers
                 fileName = a.TextFileName,
                 ext = a.TextExtension,
                 bytes = a.NumberFileBytes,
-                url = Url.Action("AssemblyAttachmentFile", "Desing_2", new { id = a.IdObject })
+                html = a.TextHtml == null ? null : StampHtml.SanitizeRich(a.TextHtml),
+                url = a.TextHtml == null ? Url.Action("AssemblyAttachmentFile", "Desing_2", new { id = a.IdObject }) : null
             };
         }
 
@@ -98,6 +99,45 @@ namespace Desing.Controllers
                     try { System.IO.File.Delete(physical); } catch { /* huérfano */ }
                     throw;
                 }
+            }
+            catch (Exception ex)
+            {
+                return Json(new { ok = false, message = ex.Message });
+            }
+        }
+
+        /// <summary>
+        /// Leyenda escrita en la aplicación (pestaña «Leyendas»): crea (id vacío) o cambia una. El HTML del editor
+        /// se limpia con StampHtml.SanitizeRich (negrita, cursiva, subrayado, alineación y justificado, listas, tamaño).
+        /// </summary>
+        [HttpPost]
+        [ValidateInput(false)]
+        public JsonResult SaveAssemblyLegendText(long? id, string name, string html)
+        {
+            try
+            {
+                var clean = StampHtml.SanitizeRich(html);
+                if (string.IsNullOrWhiteSpace(System.Text.RegularExpressions.Regex.Replace(clean, "<[^>]+>|&nbsp;", "")))
+                {
+                    return Json(new { ok = false, message = "El texto está vacío." });
+                }
+                var label = string.IsNullOrWhiteSpace(name) ? "Leyenda" : name.Trim();
+                var repository = new AssemblyAttachmentRepository(db);
+                var user = IntranetAuditHelper.ResolveCurrentUserId(User);
+                long rowId;
+                if (id.HasValue && id.Value > 0)
+                {
+                    if (repository.UpdateText(id.Value, label, clean, user) == 0)
+                    {
+                        return Json(new { ok = false, message = "No encontrado." });
+                    }
+                    rowId = id.Value;
+                }
+                else
+                {
+                    rowId = repository.InsertText(label, clean, user);
+                }
+                return Json(new { ok = true, item = AttachmentJson(repository.Find(rowId)) });
             }
             catch (Exception ex)
             {

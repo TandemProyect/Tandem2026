@@ -235,7 +235,9 @@
     <script>
         window.developIssueI18n = {
             confirmDeleteDetail: @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(DevelopIssue.Js_ConfirmDeleteDetail)),
-            removeFile: @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(DevelopIssue.Btn_RemoveFile))
+            removeFile: @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(DevelopIssue.Btn_RemoveFile)),
+            stateChanged: @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(DevelopIssue.Js_StateChanged)),
+            stateError: @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(DevelopIssue.Js_StateError))
         };
         window.developIssueUrls = {
             deleteDetail: '@Url.Action("DeleteDetail", "DevelopIssue")',
@@ -243,7 +245,7 @@
             issueId: @Model.IdObject
         };
     </script>
-    <script src="@Url.Content("~/Scripts/Intranet/develop-issue.js")?v=20261205f"></script>
+    <script src="@Url.Content("~/Scripts/Intranet/develop-issue.js")?v=20261214a"></script>
     <script>
         $('#developIssueAssess').on('click', function () {
             var btn = $(this), label = btn.find('span'), text = label.text(), msg = $('#developIssueAssessMsg');

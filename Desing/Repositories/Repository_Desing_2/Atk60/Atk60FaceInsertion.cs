@@ -190,6 +190,12 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             return FlagOn(attrs._IsUniversalPanel);
         }
 
+        /// <summary>Paneles de 2,40 m. Desactivado: dos de 1,20 (Desing antiguo, ExitingPanel2400).</summary>
+        internal static bool UsePanel2400(AttributesList attrs)
+        {
+            return attrs == null || !attrs._CHeckPanel2400.HasValue || attrs._CHeckPanel2400.Value;
+        }
+
         internal static double NormalizeYawToRad(double yaw)
         {
             var abs = Math.Abs(yaw);

@@ -48,6 +48,7 @@ namespace Desing.Repositories.RepositoryDesing2
         public bool? _IsUniversalPanel { get; set; }
         public bool? _CHeck750R { get; set; }
         public bool? _CHeckTypeFormworkMode { get; set; }
+        public bool? _CHeckPanel2400 { get; set; }
         public double? _XCoordinate { get; set; }
         public double? _YCoordinate { get; set; }
         public double? _ZCoordinate { get; set; }
@@ -404,6 +405,7 @@ namespace Desing.Repositories.RepositoryDesing2
             entity.Is_Check750R = useAdjustable750;
             entity.Is_UniversalPanel = line._IsUniversalPanel ?? useAdjustable750;
             entity.Is_FormworkMode = line._CHeckTypeFormworkMode ?? true;
+            entity.Is_Panel2400 = line._CHeckPanel2400 ?? true;
             if (line.IsSpecial.HasValue)
             {
                 entity.Is_Special = line.IsSpecial.Value;
@@ -458,6 +460,7 @@ namespace Desing.Repositories.RepositoryDesing2
                 _IsUniversalPanel = row.Is_UniversalPanel,
                 _CHeck750R = row.Is_Check750R,
                 _CHeckTypeFormworkMode = row.Is_FormworkMode,
+                _CHeckPanel2400 = row.Is_Panel2400,
                 _Tape_0 = row.TextTape_0,
                 _Tape_1 = row.TextTape_1,
                 _Tape_2 = row.TextTape_2,

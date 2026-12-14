@@ -451,6 +451,9 @@
   <data name="StlPreview_AssemblyPlanWorking" xml:space="preserve">
     <value>Generando plano de montaje…</value>
   </data>
+  <data name="StlPreview_AssemblySheetAlignJustify" xml:space="preserve">
+    <value>Justificar</value>
+  </data>
   <data name="StlPreview_AssemblySheetAttachDelete" xml:space="preserve">
     <value>Borrar el documento (de todos los diseños)</value>
   </data>
@@ -505,11 +508,26 @@
   <data name="StlPreview_AssemblySheetDrop" xml:space="preserve">
     <value>Arrastra las vistas de la derecha a la hoja</value>
   </data>
+  <data name="StlPreview_AssemblySheetDwgBuilding" xml:space="preserve">
+    <value>Generando el DWG…</value>
+  </data>
+  <data name="StlPreview_AssemblySheetDwgFailed" xml:space="preserve">
+    <value>No se pudo generar el DWG</value>
+  </data>
+  <data name="StlPreview_AssemblySheetDwgHint" xml:space="preserve">
+    <value>Descargar el plano en DWG (solo líneas y textos, sin bloques)</value>
+  </data>
+  <data name="StlPreview_AssemblySheetEditText" xml:space="preserve">
+    <value>Editar el texto (de todos los diseños)</value>
+  </data>
   <data name="StlPreview_AssemblySheetFiller" xml:space="preserve">
     <value>Remate</value>
   </data>
   <data name="StlPreview_AssemblySheetFit" xml:space="preserve">
     <value>Encuadrar</value>
+  </data>
+  <data name="StlPreview_AssemblySheetFontSize" xml:space="preserve">
+    <value>Tamaño</value>
   </data>
   <data name="StlPreview_AssemblySheetHeading" xml:space="preserve">
     <value>PLANO DE MONTAJE</value>
@@ -529,6 +547,9 @@
   <data name="StlPreview_AssemblySheetLegendsEmpty" xml:space="preserve">
     <value>No hay leyendas: adjunta un Word (.docx)</value>
   </data>
+  <data name="StlPreview_AssemblySheetLegendsEmptyText" xml:space="preserve">
+    <value>No hay leyendas: pulsa «Nuevo texto»</value>
+  </data>
   <data name="StlPreview_AssemblySheetNav" xml:space="preserve">
     <value>Rueda: zoom · Arrastrar el papel o botón central: mover</value>
   </data>
@@ -537,6 +558,9 @@
   </data>
   <data name="StlPreview_AssemblySheetNewPageHint" xml:space="preserve">
     <value>Añadir un plano vacío para las vistas que no caben</value>
+  </data>
+  <data name="StlPreview_AssemblySheetNewText" xml:space="preserve">
+    <value>Nuevo texto</value>
   </data>
   <data name="StlPreview_AssemblySheetNextPage" xml:space="preserve">
     <value>Plano siguiente</value>
@@ -616,6 +640,21 @@
   <data name="StlPreview_AssemblySheetShowControls" xml:space="preserve">
     <value>Mostrar escala y tipo de vista</value>
   </data>
+  <data name="StlPreview_AssemblySheetSizeHuge" xml:space="preserve">
+    <value>Muy grande</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSizeLarge" xml:space="preserve">
+    <value>Grande</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSizeMedium" xml:space="preserve">
+    <value>Mediano</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSizeNormal" xml:space="preserve">
+    <value>Normal</value>
+  </data>
+  <data name="StlPreview_AssemblySheetSizeSmall" xml:space="preserve">
+    <value>Pequeño</value>
+  </data>
   <data name="StlPreview_AssemblySheetStampClient" xml:space="preserve">
     <value>Cliente</value>
   </data>
@@ -675,6 +714,15 @@
   </data>
   <data name="StlPreview_AssemblySheetTabViews" xml:space="preserve">
     <value>Vistas</value>
+  </data>
+  <data name="StlPreview_AssemblySheetTextName" xml:space="preserve">
+    <value>Nombre</value>
+  </data>
+  <data name="StlPreview_AssemblySheetTextSaveFailed" xml:space="preserve">
+    <value>No se pudo guardar el texto</value>
+  </data>
+  <data name="StlPreview_AssemblySheetTextTitle" xml:space="preserve">
+    <value>Texto de la leyenda</value>
   </data>
   <data name="StlPreview_AssemblySheetTitle" xml:space="preserve">
     <value>Generar PDF</value>
@@ -906,6 +954,12 @@
   </data>
   <data name="StlPreview_Desing2ConfigOffsetDefaultPlaceholder" xml:space="preserve">
     <value>p. ej. 0,30 · 300 mm</value>
+  </data>
+  <data name="StlPreview_Desing2ConfigPanel2400Hint" xml:space="preserve">
+    <value>Desmarcado: cada panel de 2,40 se pone como dos de 1,20. Se aplica a todos los muros del diseño; luego puedes cambiarlo muro a muro.</value>
+  </data>
+  <data name="StlPreview_Desing2ConfigPanel2400Label" xml:space="preserve">
+    <value>Paneles de 2,40</value>
   </data>
   <data name="StlPreview_Desing2ConfigPropSpacingAria" xml:space="preserve">
     <value>Distancia máxima entre puntales, en metros. Por defecto 2,40. No se rebasa al encofrar.</value>
@@ -1378,6 +1432,9 @@
   <data name="StlPreview_Desing2PhaseLegend" xml:space="preserve">
     <value>Fase {0} · {1} m² · {2} esquinas · {3} tapes</value>
   </data>
+  <data name="StlPreview_Desing2PhaseLoadingWalls" xml:space="preserve">
+    <value>Cargando muros…</value>
+  </data>
   <data name="StlPreview_Desing2PhaseNeedAllWalls" xml:space="preserve">
     <value>Elige el muro de inicio de cada equipo.</value>
   </data>
@@ -1401,6 +1458,9 @@
   </data>
   <data name="StlPreview_Desing2PhasePickHint" xml:space="preserve">
     <value>{0}. Pulsa el muro por el que empieza.</value>
+  </data>
+  <data name="StlPreview_Desing2PhasePickMiss" xml:space="preserve">
+    <value>Pulsa encima de un muro (o cerca de su línea).</value>
   </data>
   <data name="StlPreview_Desing2PhasePickWall" xml:space="preserve">
     <value>Muro de origen</value>
@@ -1743,6 +1803,9 @@
   </data>
   <data name="StlPreview_DimRemateWord" xml:space="preserve">
     <value>remate</value>
+  </data>
+  <data name="StlPreview_DimThicknessPrefix" xml:space="preserve">
+    <value>E=</value>
   </data>
   <data name="StlPreview_DimToolAria" xml:space="preserve">
     <value>Mostrar u ocultar las cotas. Doble clic abre los tipos</value>
