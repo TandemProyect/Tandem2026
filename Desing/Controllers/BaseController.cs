@@ -20,6 +20,8 @@ namespace Desing.Controllers
         public const string PlantillaCookieName = "tandem_plantilla";
         public const string PlantillaColorCookieName = "tandem_plantilla_color";
         public const string PlantillaTextColorCookieName = "tandem_plantilla_text";
+        public const string PlantillaLinkHoverColorCookieName = "tandem_plantilla_link_hover";
+        public const string PlantillaActiveLinkTextColorCookieName = "tandem_plantilla_active_link_text";
         public const string PlantillaLogoCookieName = "tandem_plantilla_logo";
         public const string PlantillaFaviconCookieName = "tandem_plantilla_favicon";
         public const string PlantillaIsDefaultCookieName = "tandem_plantilla_isdefault";
@@ -45,6 +47,8 @@ namespace Desing.Controllers
             public string BrandTextColor { get; set; }
             public string BrandAccentColor { get; set; }
             public string LinkColor { get; set; }
+            public string LinkHoverColor { get; set; }
+            public string ActiveLinkTextColor { get; set; }
             public bool IsDefault { get; set; }
         }
 
@@ -91,6 +95,7 @@ namespace Desing.Controllers
             ViewBag.PlantillaBrandText = "T Desing.net";
             ViewBag.PlantillaBrandTextColor = "";
             ViewBag.PlantillaBrandAccentColor = "#f29100";
+            ViewBag.PlantillaActiveLinkTextColor = "#ffffff";
             ApplyPlantillaCookiesWithoutDb();
             if (pluginCadChrome)
                 ViewBag.SkipRemoteFonts = true;
@@ -258,6 +263,8 @@ namespace Desing.Controllers
                     BrandTextColor = p.AttBrandTextColor,
                     BrandAccentColor = p.AttBrandAccentColor,
                     LinkColor = p.AttLinkColor,
+                    LinkHoverColor = p.AttLinkHoverColor,
+                    ActiveLinkTextColor = p.AttActiveLinkTextColor,
                     IsDefault = p.AttIsDefault
                 })
                 .FirstOrDefault();
@@ -287,6 +294,8 @@ namespace Desing.Controllers
                     BrandTextColor = p.AttBrandTextColor,
                     BrandAccentColor = p.AttBrandAccentColor,
                     LinkColor = p.AttLinkColor,
+                    LinkHoverColor = p.AttLinkHoverColor,
+                    ActiveLinkTextColor = p.AttActiveLinkTextColor,
                     IsDefault = p.AttIsDefault
                 })
                 .FirstOrDefault();
@@ -331,7 +340,7 @@ namespace Desing.Controllers
 
             var employee = db.TSql_Employee
                 .AsNoTracking()
-                .Where(n => n.LinAspNetUsert == aspNetUserId)
+                .Where(n => n.LinAspNetUsert == aspNetUserId && !n.AttIsDeleted)
                 .Select(n => new
                 {
                     n.AttPhotoMenu,
@@ -341,28 +350,46 @@ namespace Desing.Controllers
                 })
                 .FirstOrDefault();
 
-            if (employee == null) return null;
+            var user = db.AspNetUsers
+                .AsNoTracking()
+                .Where(u => u.Id == aspNetUserId)
+                .Select(u => new { u.UserName, u.Email })
+                .FirstOrDefault();
+
+            var avatar = !string.IsNullOrWhiteSpace(employee?.AttPhotoMenu)
+                ? employee.AttPhotoMenu.Trim()
+                : "~/assets/materio/img/avatars/1.png";
+            var userName = ((employee != null ? (employee.AttName ?? "") : "") + " " + (employee != null ? (employee.AttSurname ?? "") : "")).Trim();
+            if (string.IsNullOrWhiteSpace(userName))
+            {
+                userName = !string.IsNullOrWhiteSpace(user?.UserName)
+                    ? user.UserName
+                    : (!string.IsNullOrWhiteSpace(user?.Email) ? user.Email : "Usuario");
+            }
 
             var userChrome = new UserChromeViewData
             {
-                Avatar = employee.AttPhotoMenu,
-                UserName = ((employee.AttName ?? "") + " " + (employee.AttSurname ?? "")).Trim()
+                Avatar = avatar,
+                UserName = userName
             };
 
-            var company = db.TSql_Company
-                .AsNoTracking()
-                .Where(c => c.SysObjectID == employee.LinCompany && !c.BitIsDeleted)
-                .Select(c => new
-                {
-                    c.LinPlantilla,
-                    c.LinkLanguage
-                })
-                .FirstOrDefault();
-
-            if (company != null)
+            if (employee != null)
             {
-                userChrome.PlantillaId = company.LinPlantilla;
-                userChrome.LanguageId = company.LinkLanguage;
+                var company = db.TSql_Company
+                    .AsNoTracking()
+                    .Where(c => c.SysObjectID == employee.LinCompany && !c.BitIsDeleted)
+                    .Select(c => new
+                    {
+                        c.LinPlantilla,
+                        c.LinkLanguage
+                    })
+                    .FirstOrDefault();
+
+                if (company != null)
+                {
+                    userChrome.PlantillaId = company.LinPlantilla;
+                    userChrome.LanguageId = company.LinkLanguage;
+                }
             }
 
             HttpRuntime.Cache.Insert(key, userChrome, null, DateTime.UtcNow.Add(UserChromeCacheDuration), System.Web.Caching.Cache.NoSlidingExpiration);
@@ -553,6 +580,12 @@ namespace Desing.Controllers
             ViewBag.PlantillaLinkColor = string.IsNullOrWhiteSpace(plantilla.LinkColor)
                 ? ""
                 : plantilla.LinkColor.Trim();
+            ViewBag.PlantillaLinkHoverColor = string.IsNullOrWhiteSpace(plantilla.LinkHoverColor)
+                ? "#6c757d"
+                : plantilla.LinkHoverColor.Trim();
+            ViewBag.PlantillaActiveLinkTextColor = string.IsNullOrWhiteSpace(plantilla.ActiveLinkTextColor)
+                ? "#ffffff"
+                : plantilla.ActiveLinkTextColor.Trim();
 
             // Si cookies de marca van atrasadas respecto a la plantilla resuelta (p. ej. tras Edit),
             // las reescribimos para Login/Account y siguientes requests sin BD.
@@ -601,25 +634,39 @@ namespace Desing.Controllers
             WritePlainCookie(PlantillaFaviconCookieName, favicon);
             WritePlantillaColorCookies(
                 row != null ? row.Color : null,
-                row != null ? row.BrandTextColor : null);
+                row != null ? row.BrandTextColor : null,
+                row != null ? row.LinkHoverColor : null,
+                row != null ? row.ActiveLinkTextColor : null);
         }
 
-        private void WritePlantillaColorCookies(string color, string textColor)
+        private void WritePlantillaColorCookies(string color, string textColor, string linkHoverColor, string activeLinkTextColor)
         {
             WritePlainCookie(PlantillaColorCookieName, NormalizeHexCookie(color, MaterioDefaultColor));
             var text = NormalizeHexCookie(textColor, "");
             if (!string.IsNullOrWhiteSpace(text))
                 WritePlainCookie(PlantillaTextColorCookieName, text);
+            var hover = NormalizeHexCookie(linkHoverColor, "#6c757d");
+            if (!string.IsNullOrWhiteSpace(hover))
+                WritePlainCookie(PlantillaLinkHoverColorCookieName, hover);
+            var activeText = NormalizeHexCookie(activeLinkTextColor, "#ffffff");
+            if (!string.IsNullOrWhiteSpace(activeText))
+                WritePlainCookie(PlantillaActiveLinkTextColorCookieName, activeText);
         }
 
         private void ApplyPlantillaCookiesWithoutDb()
         {
             var color = ReadCookieValue(PlantillaColorCookieName);
             var text = ReadCookieValue(PlantillaTextColorCookieName);
+            var linkHover = ReadCookieValue(PlantillaLinkHoverColorCookieName);
+            var activeLinkText = ReadCookieValue(PlantillaActiveLinkTextColorCookieName);
             if (LooksLikeHex(color))
                 ViewBag.PlantillaColor = color;
             if (LooksLikeHex(text))
                 ViewBag.PlantillaBrandTextColor = text;
+            if (LooksLikeHex(linkHover))
+                ViewBag.PlantillaLinkHoverColor = linkHover;
+            if (LooksLikeHex(activeLinkText))
+                ViewBag.PlantillaActiveLinkTextColor = activeLinkText;
 
             var isDefault = ReadCookieValue(PlantillaIsDefaultCookieName);
             if (!string.Equals(isDefault, "0", StringComparison.Ordinal))

@@ -54,6 +54,9 @@ namespace Desing.Repositories.RepositoryAtk60
             ApplyConnectedEndTrim(walls);
             var modulos = GetWallsForCadSystems(walls, connectedEnds);
             var elements = BuildThreeJsPaintPayload(walls, modulos);
+            FormTie.Tidy(elements.Elements);
+            PanelClamp.MergeContiguousRemateClamps(elements.Elements);
+            RemateStiffener.Place(elements, walls);
             for (var ci = 0; ci < curved.Count; ci++)
             {
                 elements.Elements.AddRange(CurvedWallFormwork.Place(curved[ci]));
@@ -1056,7 +1059,7 @@ namespace Desing.Repositories.RepositoryAtk60
                         cornerLeadMm, cornerTrailMm, moduleSpanMm, wallRunMm);
                     if (cornerLeadMm > 0d)
                     {
-                        outElements.AddRange(EndFiller.Build(wall, anchor, remateMm, cornerRemateAlongMm));
+                        outElements.AddRange(EndFiller.Build(wall, anchor, remateMm, cornerRemateAlongMm, true, true, true));
                     }
                 }
 
@@ -1115,7 +1118,7 @@ namespace Desing.Repositories.RepositoryAtk60
 
                 if (cornerRemate && cornerTrailMm > 0d)
                 {
-                    outElements.AddRange(EndFiller.Build(wall, anchor, remateMm, cornerRemateAlongMm));
+                    outElements.AddRange(EndFiller.Build(wall, anchor, remateMm, cornerRemateAlongMm, true, true, true));
                 }
 
                 PushPullProp.PlaceAlongWall(outElements, wall, anchor);

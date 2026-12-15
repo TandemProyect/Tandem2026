@@ -65,6 +65,8 @@ namespace Desing.Resources
         public static string Err_PlantillaNotFound => ResourceManager.GetString(nameof(Err_PlantillaNotFound), resourceCulture);
         public static string Help_BrandText => ResourceManager.GetString(nameof(Help_BrandText), resourceCulture);
         public static string Help_BrandTextColor => ResourceManager.GetString(nameof(Help_BrandTextColor), resourceCulture);
+        public static string Help_ActiveLinkTextColor => ResourceManager.GetString(nameof(Help_ActiveLinkTextColor), resourceCulture);
+        public static string Help_LinkHoverColor => ResourceManager.GetString(nameof(Help_LinkHoverColor), resourceCulture);
         public static string Help_FaviconSize => ResourceManager.GetString(nameof(Help_FaviconSize), resourceCulture);
         public static string Help_LogoFormats => ResourceManager.GetString(nameof(Help_LogoFormats), resourceCulture);
         public static string Help_OnlyOneDefault => ResourceManager.GetString(nameof(Help_OnlyOneDefault), resourceCulture);
@@ -84,6 +86,10 @@ namespace Desing.Resources
         public static string Lbl_MainColor => ResourceManager.GetString(nameof(Lbl_MainColor), resourceCulture);
         public static string Lbl_LinkColor => ResourceManager.GetString(nameof(Lbl_LinkColor), resourceCulture);
         public static string Lbl_LinkColorTitle => ResourceManager.GetString(nameof(Lbl_LinkColorTitle), resourceCulture);
+        public static string Lbl_LinkHoverColor => ResourceManager.GetString(nameof(Lbl_LinkHoverColor), resourceCulture);
+        public static string Lbl_LinkHoverColorTitle => ResourceManager.GetString(nameof(Lbl_LinkHoverColorTitle), resourceCulture);
+        public static string Lbl_ActiveLinkTextColor => ResourceManager.GetString(nameof(Lbl_ActiveLinkTextColor), resourceCulture);
+        public static string Lbl_ActiveLinkTextColorTitle => ResourceManager.GetString(nameof(Lbl_ActiveLinkTextColorTitle), resourceCulture);
         public static string Help_LinkColor => ResourceManager.GetString(nameof(Help_LinkColor), resourceCulture);
         public static string Lbl_NameRequired => ResourceManager.GetString(nameof(Lbl_NameRequired), resourceCulture);
         public static string List_DefaultLockedTooltip => ResourceManager.GetString(nameof(List_DefaultLockedTooltip), resourceCulture);
@@ -95,6 +101,8 @@ namespace Desing.Resources
         public static string Page_EditTitle => ResourceManager.GetString(nameof(Page_EditTitle), resourceCulture);
         public static string Ph_BrandText => ResourceManager.GetString(nameof(Ph_BrandText), resourceCulture);
         public static string Ph_BrandTextColor => ResourceManager.GetString(nameof(Ph_BrandTextColor), resourceCulture);
+        public static string Ph_LinkHoverColor => ResourceManager.GetString(nameof(Ph_LinkHoverColor), resourceCulture);
+        public static string Ph_ActiveLinkTextColor => ResourceManager.GetString(nameof(Ph_ActiveLinkTextColor), resourceCulture);
         public static string Ph_FaviconPath => ResourceManager.GetString(nameof(Ph_FaviconPath), resourceCulture);
         public static string Ph_LogoPath => ResourceManager.GetString(nameof(Ph_LogoPath), resourceCulture);
         public static string Ph_Name => ResourceManager.GetString(nameof(Ph_Name), resourceCulture);
@@ -113,6 +121,8 @@ namespace Desing.Resources
         public static string Val_AccentColorHexFormat => ResourceManager.GetString(nameof(Val_AccentColorHexFormat), resourceCulture);
         public static string Val_AccentColorRequired => ResourceManager.GetString(nameof(Val_AccentColorRequired), resourceCulture);
         public static string Val_BrandTextColorHexFormat => ResourceManager.GetString(nameof(Val_BrandTextColorHexFormat), resourceCulture);
+        public static string Val_LinkHoverColorHexFormat => ResourceManager.GetString(nameof(Val_LinkHoverColorHexFormat), resourceCulture);
+        public static string Val_ActiveLinkTextColorHexFormat => ResourceManager.GetString(nameof(Val_ActiveLinkTextColorHexFormat), resourceCulture);
         public static string Val_BrandTextRequired => ResourceManager.GetString(nameof(Val_BrandTextRequired), resourceCulture);
         public static string Val_DuplicateNameCreate => ResourceManager.GetString(nameof(Val_DuplicateNameCreate), resourceCulture);
         public static string Val_DuplicateNameEdit => ResourceManager.GetString(nameof(Val_DuplicateNameEdit), resourceCulture);

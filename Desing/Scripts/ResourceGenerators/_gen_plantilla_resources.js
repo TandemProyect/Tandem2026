@@ -44,6 +44,10 @@ const es = Object.fromEntries(
       "El color de acento debe estar en formato HEX, ej.: #f29100.",
     Val_BrandTextColorHexFormat:
       "Color de texto: vacío (hereda color primario) o HEX, ej.: #4c4c4c.",
+    Val_LinkHoverColorHexFormat:
+      "El color del hover del enlace debe estar en formato HEX, ej.: #6c757d.",
+    Val_ActiveLinkTextColorHexFormat:
+      "El color del texto del enlace activo debe estar en formato HEX, ej.: #ffffff.",
     Val_MainColorRequired: "El color principal es obligatorio.",
     Val_MainColorHexFormat:
       "El color principal debe estar en formato HEX, ej.: #349d7d.",
@@ -81,6 +85,10 @@ const es = Object.fromEntries(
     Lbl_MainColor: "Color principal *",
     Lbl_LinkColor: "Color de Link",
     Lbl_LinkColorTitle: "Color de los enlaces y los iconos",
+    Lbl_LinkHoverColor: "Color hover de Link",
+    Lbl_LinkHoverColorTitle: "Color al pasar el ratón por los enlaces",
+    Lbl_ActiveLinkTextColor: "Color texto enlace activo",
+    Lbl_ActiveLinkTextColorTitle: "Color del texto cuando el enlace está activo",
     Lbl_Logo: "Logo",
     Lbl_Favicon: "Favicon",
     Lbl_IsDefault: "Marcar como plantilla por defecto",
@@ -88,6 +96,8 @@ const es = Object.fromEntries(
     Ph_Name: "Ej.: Plantilla Cliente Acme",
     Ph_BrandText: "Ej.: T Desing.net",
     Ph_BrandTextColor: "Vacío = color primario",
+    Ph_LinkHoverColor: "Vacío = gris",
+    Ph_ActiveLinkTextColor: "Vacío = blanco",
     Ph_LogoPath: "/Content/images/tDesing/t-desingc.png",
     Ph_FaviconPath: "/Content/images/tDesing/tDesing.png",
 
@@ -97,6 +107,10 @@ const es = Object.fromEntries(
       "Vacío: el resto del nombre hereda el color primario del tema.",
     Help_LinkColor:
       "Color de la letra de los enlaces y los iconos. Vacío = color principal.",
+    Help_LinkHoverColor:
+      "Color de los enlaces cuando el ratón pasa por encima. Vacío = gris por defecto.",
+    Help_ActiveLinkTextColor:
+      "Texto del enlace activo en menús/selecciones, por ejemplo blanco sobre fondo primario.",
     Help_LogoFormats: "PNG, JPG, GIF, SVG, WEBP o ICO; máx. 2 MB.",
     Help_FaviconSize: "Máx. 512 KB.",
     Help_OnlyOneDefault:
@@ -171,6 +185,10 @@ const en = Object.assign({}, es, {
   Val_AccentColorHexFormat: "Accent color must be a HEX value, e.g. #f29100.",
   Val_BrandTextColorHexFormat:
     "Text color: empty (inherits primary color) or HEX, e.g. #4c4c4c.",
+  Val_LinkHoverColorHexFormat:
+    "Link hover color must be a HEX value, e.g. #6c757d.",
+  Val_ActiveLinkTextColorHexFormat:
+    "Active link text color must be a HEX value, e.g. #ffffff.",
   Val_MainColorRequired: "Main color is required.",
   Val_MainColorHexFormat: "Main color must be a HEX value, e.g. #349d7d.",
   Val_LogoPathRequired: "Logo path is required.",
@@ -204,6 +222,10 @@ const en = Object.assign({}, es, {
   Lbl_MainColor: "Main color *",
   Lbl_LinkColor: "Link color",
   Lbl_LinkColorTitle: "Color of links and icons",
+  Lbl_LinkHoverColor: "Link hover color",
+  Lbl_LinkHoverColorTitle: "Color when hovering links",
+  Lbl_ActiveLinkTextColor: "Active link text color",
+  Lbl_ActiveLinkTextColorTitle: "Text color when the link is active",
   Lbl_Logo: "Logo",
   Lbl_Favicon: "Favicon",
   Lbl_IsDefault: "Mark as default template",
@@ -211,6 +233,8 @@ const en = Object.assign({}, es, {
   Ph_Name: "E.g.: Acme Client Template",
   Ph_BrandText: "E.g.: T Desing.net",
   Ph_BrandTextColor: "Empty = primary color",
+  Ph_LinkHoverColor: "Empty = gray",
+  Ph_ActiveLinkTextColor: "Empty = white",
   Ph_LogoPath: "/Content/images/tDesing/t-desingc.png",
   Ph_FaviconPath: "/Content/images/tDesing/tDesing.png",
 

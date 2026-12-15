@@ -50,6 +50,18 @@ namespace Desing.Models
         [StringLength(20)]
         public string AttLinkColor { get; set; }
 
+        [StringLength(20)]
+        [RegularExpression(@"^$|^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$",
+            ErrorMessageResourceType = typeof(Desing.Resources.Plantilla),
+            ErrorMessageResourceName = "Val_LinkHoverColorHexFormat")]
+        public string AttLinkHoverColor { get; set; } = "#6c757d";
+
+        [StringLength(20)]
+        [RegularExpression(@"^$|^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$",
+            ErrorMessageResourceType = typeof(Desing.Resources.Plantilla),
+            ErrorMessageResourceName = "Val_ActiveLinkTextColorHexFormat")]
+        public string AttActiveLinkTextColor { get; set; } = "#ffffff";
+
         [Required(
             ErrorMessageResourceType = typeof(Desing.Resources.Plantilla),
             ErrorMessageResourceName = "Val_LogoPathRequired")]

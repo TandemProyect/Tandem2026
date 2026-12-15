@@ -270,6 +270,8 @@ namespace Desing.Controllers
                 AttBrandAccentColor = string.IsNullOrWhiteSpace(model.AttBrandAccentColor) ? "#f29100" : model.AttBrandAccentColor.Trim(),
                 AttColor = model.AttColor,
                 AttLinkColor = string.IsNullOrWhiteSpace(model.AttLinkColor) ? null : model.AttLinkColor.Trim(),
+                AttLinkHoverColor = string.IsNullOrWhiteSpace(model.AttLinkHoverColor) ? "#6c757d" : model.AttLinkHoverColor.Trim(),
+                AttActiveLinkTextColor = string.IsNullOrWhiteSpace(model.AttActiveLinkTextColor) ? "#ffffff" : model.AttActiveLinkTextColor.Trim(),
                 AttLogo = model.AttLogo,
                 AttFavicon = model.AttFavicon,
                 AttIsDefault = model.AttIsDefault,
@@ -327,6 +329,8 @@ namespace Desing.Controllers
                 AttBrandAccentColor = string.IsNullOrWhiteSpace(entity.AttBrandAccentColor) ? "#f29100" : entity.AttBrandAccentColor,
                 AttColor = entity.AttColor,
                 AttLinkColor = entity.AttLinkColor ?? "",
+                AttLinkHoverColor = entity.AttLinkHoverColor ?? "#6c757d",
+                AttActiveLinkTextColor = entity.AttActiveLinkTextColor ?? "#ffffff",
                 AttLogo = entity.AttLogo,
                 AttFavicon = string.IsNullOrWhiteSpace(entity.AttFavicon)
                     ? "/Content/images/tDesing/tDesing.png"
@@ -413,6 +417,8 @@ namespace Desing.Controllers
             entity.AttBrandAccentColor = string.IsNullOrWhiteSpace(model.AttBrandAccentColor) ? "#f29100" : model.AttBrandAccentColor.Trim();
             entity.AttColor = model.AttColor;
             entity.AttLinkColor = string.IsNullOrWhiteSpace(model.AttLinkColor) ? null : model.AttLinkColor.Trim();
+            entity.AttLinkHoverColor = string.IsNullOrWhiteSpace(model.AttLinkHoverColor) ? "#6c757d" : model.AttLinkHoverColor.Trim();
+            entity.AttActiveLinkTextColor = string.IsNullOrWhiteSpace(model.AttActiveLinkTextColor) ? "#ffffff" : model.AttActiveLinkTextColor.Trim();
             entity.AttLogo = model.AttLogo;
             entity.AttFavicon = model.AttFavicon;
             entity.AttIsDefault = model.AttIsDefault;

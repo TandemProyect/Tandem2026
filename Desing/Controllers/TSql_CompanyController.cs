@@ -146,7 +146,15 @@ namespace Desing.Controllers
             }
             catch (Exception ex)
             {
-                return Json(ex.Message);
+                // Respuesta DataTables válida: con un string suelto la tabla mostraba «NaN» y páginas fantasma.
+                return Json(new
+                {
+                    draw = requestModel?.Draw ?? 0,
+                    recordsTotal = 0,
+                    recordsFiltered = 0,
+                    data = new object[0],
+                    error = ex.Message
+                }, JsonRequestBehavior.AllowGet);
             }
         }
 
@@ -171,6 +179,8 @@ namespace Desing.Controllers
             PopulatePlantillas(null);
             PopulateUiLanguages(null);
             ViewBag.BranchesPanel = BuildBranchesPanel(null);
+            // Sin sello el parcial recibía null y MVC le pasaba el TSql_Company de la página (error al crear empresa).
+            ViewBag.CompanyStamp = new CompanyStampFields();
             return View(new DAL.TSql_Company());
         }
 
@@ -236,7 +246,7 @@ namespace Desing.Controllers
             PopulatePlantillas(company.LinPlantilla);
             PopulateUiLanguages(company.LinkLanguage);
             ViewBag.BranchesPanel = BuildBranchesPanel(id);
-            ViewBag.CompanyStamp = new AssemblyStampRepository(db).LoadCompany(id);
+            ViewBag.CompanyStamp = new AssemblyStampRepository(db).LoadCompany(id) ?? new CompanyStampFields();
             return View(company);
         }
 

@@ -2500,16 +2500,17 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                     var cornerOther = AtCornerHeight(other, cornerHeightMm);
                     PlaceCorner(
                         outElements, cornerOwner, ownerAtEnd, cornerOther, otherAtEnd,
-                        Math.Min(owner.HeightMm, other.HeightMm));
+                        cornerHeightMm);
                     var cornerA = ReferenceEquals(owner, a) ? cornerOwner : cornerOther;
                     var cornerB = ReferenceEquals(owner, a) ? cornerOther : cornerOwner;
-                    // Por encima del muro más bajo no hay panel que unir: la grapa no sube con la esquina.
-                    var clampTopMm = Math.Min(a.HeightMm, b.HeightMm);
+                    // 15/12/2026: angular y paneles de esquina suben a la altura del más alto, así que la unión del
+                    // angular llega hasta ahí (con el tope del más bajo, arriba quedaban sin grapa y se abría).
+                    // La junta del panel recto con el de esquina, hasta la altura de cada muro.
                     var regulatedAb = UniversalRegulatedRun(
                         CornerTypeAtVertex(a, endsA[ia], b, endsB[ib]), a, b);
-                    PlaceEndClamps(outElements, a, endsA[ia], b.ThicknessMm, intoBx, intoBz, clampTopMm,
+                    PlaceEndClamps(outElements, a, endsA[ia], b.ThicknessMm, intoBx, intoBz, a.HeightMm,
                         ReferenceEquals(regulatedAb, a));
-                    PlaceEndClamps(outElements, b, endsB[ib], a.ThicknessMm, intoAx, intoAz, clampTopMm,
+                    PlaceEndClamps(outElements, b, endsB[ib], a.ThicknessMm, intoAx, intoAz, b.HeightMm,
                         ReferenceEquals(regulatedAb, b));
                     PlaceStiffenerIfStacked(outElements, cornerOwner, ownerAtEnd, cornerOther, otherAtEnd);
                 }
@@ -3451,7 +3452,17 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             var cornerAlong = atEnd ? run.LengthMm + moduleMm : -moduleMm;
             if (!usePillarHardware)
             {
+                var firstSeam = outElements.Count;
                 PlaceUnionAlong(outElements, run, cornerAlong, showPrimary, showOpposite, clampTopMm);
+                if (cornerSeamClamps == null)
+                {
+                    cornerSeamClamps = new HashSet<Atk60ElementPaintItem>();
+                }
+
+                for (var k = firstSeam; k < outElements.Count; k++)
+                {
+                    cornerSeamClamps.Add(outElements[k]);
+                }
             }
             if (includeTieColumn)
             {
@@ -4245,19 +4256,31 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
 
                             var overlap = Math.Min(runs[a].HeightMm, runs[b].HeightMm);
                             var baseY = Math.Min(runs[a].Anchor.Y, runs[b].Anchor.Y);
-                            StripClampsAboveCorner(items, vx, vz, baseY, overlap);
+                            // 15/12/2026: solo las del muro más bajo. El alto, el angular y los paneles de esquina
+                            // suben a 2,70: sus grapas se quedan (si no, arriba no había unión y se abría).
+                            var lowerId = Math.Abs(runs[a].HeightMm - runs[b].HeightMm) < 1d
+                                ? null
+                                : (runs[a].HeightMm < runs[b].HeightMm ? runs[a].Id : runs[b].Id);
+                            StripClampsAboveCorner(items, vx, vz, baseY, overlap, lowerId);
                         }
                     }
                 }
             }
+
+            cornerSeamClamps = null;
         }
+
+        /// <summary>Grapas de la junta del angular con su panel de esquina: suben con la esquina (no se quitan).</summary>
+        [ThreadStatic]
+        private static HashSet<Atk60ElementPaintItem> cornerSeamClamps;
 
         private static void StripClampsAboveCorner(
             List<Atk60ElementPaintItem> items,
             double cornerX,
             double cornerZ,
             double baseY,
-            double overlapMm)
+            double overlapMm,
+            string lowerId = null)
         {
             if (overlapMm < 1d)
             {
@@ -4269,6 +4292,13 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             for (var i = items.Count - 1; i >= 0; i--)
             {
                 var item = items[i];
+                if (item != null
+                    && ((lowerId != null && !SameWall(item.IdWall, lowerId))
+                        || (cornerSeamClamps != null && cornerSeamClamps.Contains(item))))
+                {
+                    continue;
+                }
+
                 if (item == null
                     || !string.Equals(item.ElementCode, FixedCode, StringComparison.OrdinalIgnoreCase)
                     || string.Equals(item.Orientation, "Horizontal", StringComparison.OrdinalIgnoreCase))

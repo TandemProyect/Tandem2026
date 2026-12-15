@@ -24,7 +24,7 @@ namespace Desing.Helpers
         /// <summary>Estilo inline para un badge con fondo <paramref name="attcolor"/> y texto con contraste.</summary>
         public static string BadgeInlineStyle(string attcolor)
         {
-            if (!TryNormalizeAttcolor(attcolor, out var hex))
+            if (!TryNormalizeAttcolor(attcolor, out var hex) || hex == null)
                 return null;
             int r = int.Parse(hex.Substring(1, 2), NumberStyles.HexNumber);
             int g = int.Parse(hex.Substring(3, 2), NumberStyles.HexNumber);

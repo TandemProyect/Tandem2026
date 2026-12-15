@@ -758,7 +758,9 @@ export function openSheetEditor(opts) {
     function paintList() {
         list.querySelectorAll('.d2-sheet__thumb, .d2-sheet__tabempty').forEach(function (n) { n.remove(); });
         busyEl.hidden = activeTab !== 'views' || !busyEl.textContent;
-        const shown = items.filter(function (item) { return (item.group || 'views') === activeTab; });
+        // `group` es la pestaña (details / legends); sin texto, la miniatura va a «Vistas». El grupo 3D de la vista
+        // está en `scene`: cuando compartían nombre, las caras y la perspectiva no salían en ninguna pestaña.
+        const shown = items.filter(function (item) { return (typeof item.group === 'string' && item.group ? item.group : 'views') === activeTab; });
         const loadingText = attachLoading[tabOf(activeTab).kind] || '';
         if (loadingText) {
             const row = el('div', 'd2-sheet__tabempty d2-sheet__tabload');
@@ -1311,10 +1313,10 @@ export function openSheetEditor(opts) {
     function vectorsOf(item) {
         if (item.vectors === undefined) {
             let v = null;
-            if (item.group) {
+            if (item.scene) {
                 try {
                     if (item.built && opts.style) opts.style(item.built.holders, 'normal');
-                    v = viewVectors(THREE, item.group, { dir: item.dir, renderer: getRenderer() });
+                    v = viewVectors(THREE, item.scene, { dir: item.dir, renderer: getRenderer() });
                 } catch (err) {
                     console.warn('[plano de montaje] DWG, vista «' + item.title + '» sin líneas:', err);
                 }
@@ -1396,7 +1398,7 @@ export function openSheetEditor(opts) {
         });
         function prepare() {
             function add(dataUrl, w, h, built, group) {
-                const item = { id: src.id, title: src.title, noScale: !!src.noScale, dataUrl: dataUrl, realWidthMm: w, realHeightMm: h, built: built || null, group: group || null, dir: src.dir, variants: {} };
+                const item = { id: src.id, title: src.title, noScale: !!src.noScale, dataUrl: dataUrl, realWidthMm: w, realHeightMm: h, built: built || null, scene: group || null, dir: src.dir, variants: {} };
                 items.push(item);
                 byId.set(item.id, item);
                 paintList();
@@ -1442,6 +1444,16 @@ export function openSheetEditor(opts) {
             notify(fmt(t.renderFailed || 'No se pudieron pintar {0} vistas: {1}. Cierra y vuelve a pulsar Generar PDF', [failed.length, failed.join(', ')]));
         }
         // Después de las vistas, los detalles y leyendas (las que ya estuvieran en la hoja vuelven a salir).
+        loadAttachments('detail').then(function () { return loadAttachments('legend'); });
+    }).catch(function (err) {
+        // Un fallo inesperado no deja la lista vacía y el cargador puesto: se avisa y sigue lo que haya salido.
+        console.error('[plano de montaje] miniaturas:', err);
+        setLoading(false);
+        if (closed) return;
+        busyEl.textContent = items.length ? '' : (t.empty || 'No hay vistas');
+        busyEl.hidden = !busyEl.textContent;
+        paintList();
+        notify(fmt(t.renderFailed || 'No se pudieron pintar {0} vistas: {1}. Cierra y vuelve a pulsar Generar PDF', [1, (err && err.message) || '?']));
         loadAttachments('detail').then(function () { return loadAttachments('legend'); });
     });
 

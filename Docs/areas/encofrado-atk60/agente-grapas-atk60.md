@@ -95,7 +95,9 @@ El sobrante de la cara (módulo menos la necesidad) es el tablón. Va en la cara
 
 Ese tablón es el de la esquina, por el espesor. El del eje es el de la longitud. Desde el 28 oct 2026 los dos miden igual: a lo largo, el hueco, nunca más de 0,15 m; de ancho, 0,12 m, el del panel. Grapa variable en los dos cantos. Si el largo es múltiplo de 0,15 el taco se queda, tenga el muro ninguna conexión, una o las dos. La regla del 26 oct que lo quitaba en 0 y 1 conexión ya no vale. El detalle del reparto está en `Docs/areas/encofrado-atk60/ATK60-Logica-Modulos-Wall.md`. La T de tipo 2, en `esquina-T-atk60.md`.
 
-Pendiente, sin hacer: las grapas variables que salen al revés.
+Grapas variables que salían al revés en la cara interior de las esquinas: resuelto el 15/12/2026. En la cara de detrás de los remates de **esquina** la grapa lleva la marca `BaseRotZ = 1` (`uprightOnOppositeFace`). Con la marca, el visor la **refleja** (escala Z local −1, que en mundo es la vertical) para que sea el espejo de la exterior. Comprobado simulando la transformación del visor con el STL: a lo largo, hacia la cara y en altura queda igual que la de la cara exterior. Antes aplicaba un medio giro que la dejaba volcada hacia fuera de la cara, sin agarrar el tablón. Los tablones de `LCornerFormwork` ya llevaban la marca; los remates de esquina de `Atk60WallsRepository` (`cornerRemate`) la llevan desde el 15/12. Además, el cuerpo con brazos (`10000221`) de esa cara se corre 59 mm hacia el tablón. Su saliente (X local 59…96 del STL) quedaba fuera del perfil de 60 mm del panel; ahora queda entre el canto del tablón y 37 mm dentro del perfil. La parte con cuña (`10000221B`) no se mueve. El remate recto, en mitad del muro, sigue sin la marca.
+
+Dos remates seguidos en la misma cara (los dos tablones de la cara interior de una esquina, p. ej. −80…0 y 0…120) son un solo tablón: una grapa variable de punta a punta, cuerpo en un canto y deslizante en el otro. `PanelClamp.MergeContiguousRemateClamps` (llamado tras `FormTie.Tidy`) quita las dos piezas del canto común. Ahí coincidían la deslizante de uno y el cuerpo del otro, y se veía la grapa doble y girada.
 
 ## Esquina que no es de 90°, con escuadra G
 
@@ -152,6 +154,48 @@ Como en el Desing antiguo (`TSql_DefaultDesign.ExitingPanel2400`, `Modulo900.cs`
 - Configuración del usuario: checkbox «Paneles de 2,40» en Configuración del visor, guardado en `TSql_DefaultDesign.ExitingPanel2400` (`Desing_2/SaveConfigPanel2400`). Al cambiarlo se aplica a todos los muros del diseño (mismo camino que la lista muro a muro, con deshacer) y se vuelve a encofrar si ya hay paneles; también es el valor de los muros nuevos. Después, cada muro se cambia en su formulario.
 - Motor: `Modulo270HeightPanelCatalog.WithoutPanel2400` en `Atk60ModuleAssembly` (recto, curvo, suplementos de tape) y en los tapes exactos; `ExactWidthEndTape.HeightBands` parte la banda de 2,40 de los paneles de cierre.
 - Pendiente: esquina L/T (escuadra interior y angular de 2,40) y pilares siguen con piezas de 2,40.
+
+## Rigidizadores horizontales en los remates (US 15/12/2026)
+
+`RemateStiffener.Place`, llamado en `Atk60WallsRepository.SolveFromIdsJson` tras `FormTie.Tidy`, sobre los remates que quedan al final (las esquinas rehacen tablones). Solo muros rectos.
+
+- **Qué pone:** todo remate de cara (`REMATE_WOOD`, no los del tape) lleva el conjunto de la esquina regulable en su cara:
+  - `1850162` tumbado a lo largo de la cara, centrado en el remate (`HorizontalFace`);
+  - fijador `1850164` y placa `10443020` a ±200 mm.
+- **Alturas:** las del manual, 2,70 → 900 / 1800, 2,40 → 800 / 1600 y 1,20 → 600, por cada banda de panel.
+- **Esquinas:** si el centro del remate está a menos de 1 m del extremo unido a otro muro (`_Idconnection_1/2`), solo en la cara **exterior**, la que no mira al otro muro.
+- **No se pone:** en el relleno de escalón de la esquina (mira de canto), ni si ya hay un rigidizador tumbado en ese punto.
+
+## Tirantes en un remate y duplicados (15/12/2026)
+
+`FormTie.Tidy`, llamado en `Atk60WallsRepository.SolveFromIdsJson` antes de añadir los muros curvos. Por muro y altura:
+
+- **Un solo tirante por punto.** Delante de un remate salía el del inicio del panel dos veces (placa a 120 y a la espalda del marco). Se deja uno, y por cara la placa más exterior.
+- **Nunca dos tirantes a menos de 150 mm** (15/12/2026, `MinTieSpacingMm`). Si los paneles están unidos o el remate es estrecho (30 o 50 mm), sobra uno. Se eligen por la regla siguiente y se descarta cualquiera a menos de 150 mm de otro ya elegido. Un remate de 100 o 120 mm deja los tirantes a 188–208 mm y conserva los dos.
+- **En un remate.** Si los remates de las dos caras están desfasados (esquina L), cada cara ponía los suyos y salían 3 o 4 tirantes seguidos. Criterios:
+  - **Nunca por el cuerpo de un panel.** El tirante entra por el **agujero de un panel** (43,7 mm del canto) y en la otra cara sale por otro agujero o por la **madera del remate**. Madera en las dos caras no vale: no hay agujero que lo sujete (Juan, 15/12).
+  - **Preferencia:** primero los que caen en agujero en las dos caras; después los de agujero y madera.
+  - **Placas:** si a un tirante le falta la placa de la cara donde sale por la madera, se pone la simétrica.
+  - **Sin ninguno válido:** se dejan los dos de fuera.
+  - **Ejemplo (diseño en U, 15/12):** remate exterior 0…120 e interior −80…120. Quedan −44 (agujero del panel exterior, sale por la madera interior) y 164 (agujero en las dos caras).
+- **No se tocan:** una junta normal (un tirante) ni un panel de 0,30 (tirantes a 212 mm).
+
+## Esquina con muros de distinta altura (15/12/2026)
+
+Las piezas de esquina (angular y paneles de esquina) suben a la altura del muro más alto. Las grapas fijas que las unen suben también: 450 / 1350 / 2250 en 2,70.
+
+Antes, dos topes las cortaban en la altura del muro más bajo:
+- el `clampTopMm` de `PlaceCorner`;
+- `StripClampsAboveShorterWall`, que quitaba todas las grapas en 2,2 m alrededor del vértice.
+
+Arriba no quedaba unión y la esquina se abría.
+
+Ahora:
+- `PlaceCorner` recibe la altura de la esquina.
+- La junta del panel recto con el de esquina (`PlaceEndClamps`) llega hasta la altura de cada muro.
+- `StripClampsAboveCorner` solo quita grapas del muro más bajo, y nunca las de la junta del angular (`cornerSeamClamps`).
+
+Con muros de la misma altura la salida es idéntica byte a byte.
 
 ## Placa del tirante en la cara del panel (14/12/2026)
 

@@ -8,6 +8,8 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Linq.Dynamic.Core;
+using System.Diagnostics;
+using System.IO;
 using System.Web;
 using System.Web.Mvc;
 using Microsoft.AspNet.Identity;
@@ -16,6 +18,8 @@ namespace Desing.Controllers
 {
     public class HomeController : BaseController
     {
+        private static readonly object DashboardErrorLogSync = new object();
+
         public ActionResult Index()
         {
             Session["SessionListMaterial"] = new string[] { };
@@ -24,13 +28,14 @@ namespace Desing.Controllers
         }
 
         [HttpPost]
-        public JsonResult ListDashboardJobs([ModelBinder(typeof(DataTablesBinder))] IDataTablesRequest requestModel)
+        public JsonResult ListDashboardJobs()
         {
+            IDataTablesRequest requestModel = null;
+            var draw = ResolveDraw(requestModel);
             try
             {
-                var userId = User.Identity.GetUserId();
                 var rows = db.TSql_Jobside.AsNoTracking()
-                    .Where(j => !j.Is_Delete && j.LinkMadeBy == userId)
+                    .Where(j => !j.Is_Delete)
                     .OrderByDescending(j => j.AddDateMade)
                     .ThenByDescending(j => j.IdObject)
                     .Take(5)
@@ -59,24 +64,25 @@ namespace Desing.Controllers
                     };
                 }).ToList();
 
-                return Json(DataTablesMvcJson.Create(requestModel.Draw, data, filteredCount, filteredCount));
+                return Json(DataTablesMvcJson.Create(draw, data, filteredCount, filteredCount));
             }
             catch (Exception ex)
             {
-                return Json(ex.Message);
+                return DashboardDataTableError(draw, ex, "ListDashboardJobs");
             }
         }
 
         [HttpPost]
-        public JsonResult ListDashboardOffers([ModelBinder(typeof(DataTablesBinder))] IDataTablesRequest requestModel)
+        public JsonResult ListDashboardOffers()
         {
+            IDataTablesRequest requestModel = null;
+            var draw = ResolveDraw(requestModel);
             try
             {
-                var userId = User.Identity.GetUserId();
                 var rows = (from o in db.TSql_Offers.AsNoTracking()
                             join s in db.TSql_OfferState.AsNoTracking() on o.LinkOfferState equals s.IdObject into sg
                             from s in sg.DefaultIfEmpty()
-                            where !o.Is_Delete && o.LinkMadeBy == userId
+                            where !o.Is_Delete
                             orderby o.AddDateMade descending, o.IdObject descending
                             select new
                             {
@@ -105,11 +111,11 @@ namespace Desing.Controllers
                     };
                 }).ToList();
 
-                return Json(DataTablesMvcJson.Create(requestModel.Draw, data, filteredCount, filteredCount));
+                return Json(DataTablesMvcJson.Create(draw, data, filteredCount, filteredCount));
             }
             catch (Exception ex)
             {
-                return Json(ex.Message);
+                return DashboardDataTableError(draw, ex, "ListDashboardOffers");
             }
         }
 
@@ -120,16 +126,19 @@ namespace Desing.Controllers
         /// El árbol (mes y año, y debajo los diseños) va en la propiedad tree.
         /// </summary>
         [HttpPost]
-        public JsonResult ListDashboardDesigns([ModelBinder(typeof(DataTablesBinder))] IDataTablesRequest requestModel)
+        public JsonResult ListDashboardDesigns()
         {
+            IDataTablesRequest requestModel = null;
+            var draw = ResolveDraw(requestModel);
             try
             {
                 var offers = db.TSql_Offers.AsNoTracking().Where(o => !o.Is_Delete);
                 var totalCount = offers.Count();
 
-                if (requestModel.Search != null && !string.IsNullOrEmpty(requestModel.Search.Value))
+                var searchValue = ResolveSearchValue(requestModel);
+                if (!string.IsNullOrEmpty(searchValue))
                 {
-                    var value = requestModel.Search.Value.Trim();
+                    var value = searchValue;
                     offers = offers.Where(o =>
                         (o.AddOfferNumber ?? "").Contains(value) ||
                         (o.AddDescription ?? "").Contains(value) ||
@@ -181,7 +190,7 @@ namespace Desing.Controllers
                         };
 
                 var orderBy = "";
-                if (requestModel.Columns != null)
+                if (requestModel != null && requestModel.Columns != null)
                 {
                     foreach (var column in requestModel.Columns.GetSortedColumns())
                     {
@@ -218,7 +227,7 @@ namespace Desing.Controllers
                 var page = q.OrderBy(string.IsNullOrEmpty(orderBy)
                     ? "LastMove desc, OfferId desc"
                     : orderBy)
-                    .ApplyDataTablesPaging(requestModel.Start, requestModel.Length);
+                    .ApplyDataTablesPaging(ResolveStart(requestModel), ResolveLength(requestModel, 10));
                 var rows = page.ToList();
 
                 var offerIds = rows.Where(p => p.DesignCount > 0).Select(p => p.OfferId).ToList();
@@ -282,11 +291,11 @@ namespace Desing.Controllers
                     };
                 }).ToList();
 
-                return Json(DataTablesMvcJson.Create(requestModel.Draw, data, filteredCount, totalCount));
+                return Json(DataTablesMvcJson.Create(draw, data, filteredCount, totalCount));
             }
             catch (Exception ex)
             {
-                return Json(ex.Message);
+                return DashboardDataTableError(draw, ex, "ListDashboardDesigns");
             }
         }
 
@@ -295,17 +304,20 @@ namespace Desing.Controllers
         /// y devuelve la tarjeta con la imagen y el nombre de la oferta.
         /// </summary>
         [HttpPost]
-        public JsonResult ListDashboardAllDesigns([ModelBinder(typeof(DataTablesBinder))] IDataTablesRequest requestModel)
+        public JsonResult ListDashboardAllDesigns()
         {
+            IDataTablesRequest requestModel = null;
+            var draw = ResolveDraw(requestModel);
             try
             {
                 var liveOffers = db.TSql_Offers.AsNoTracking().Where(o => !o.Is_Delete);
                 var designs = db.TSql_Design_V2.AsNoTracking().Where(d => !d.AttIsDeleted);
                 var totalCount = designs.Count(d => liveOffers.Any(o => o.IdObject == d.LinkOffers));
 
-                if (requestModel.Search != null && !string.IsNullOrEmpty(requestModel.Search.Value))
+                var searchValue = ResolveSearchValue(requestModel);
+                if (!string.IsNullOrEmpty(searchValue))
                 {
-                    var value = requestModel.Search.Value.Trim();
+                    var value = searchValue;
                     designs = designs.Where(d =>
                         (d.AttLabel ?? "").Contains(value) ||
                         (d.AttDescription ?? "").Contains(value) ||
@@ -370,7 +382,7 @@ namespace Desing.Controllers
 
                 var filteredCount = q.Count();
                 var orderBy = "";
-                if (requestModel.Columns != null)
+                if (requestModel != null && requestModel.Columns != null)
                 {
                     foreach (var column in requestModel.Columns.GetSortedColumns())
                     {
@@ -413,7 +425,7 @@ namespace Desing.Controllers
                 var rows = q.OrderBy(string.IsNullOrEmpty(orderBy)
                     ? "Created desc, DesignId desc"
                     : orderBy)
-                    .ApplyDataTablesPaging(requestModel.Start, requestModel.Length)
+                    .ApplyDataTablesPaging(ResolveStart(requestModel), ResolveLength(requestModel, 10))
                     .ToList();
 
                 var wantPhotos = string.Equals(Request["view"], "photos", StringComparison.OrdinalIgnoreCase);
@@ -475,11 +487,11 @@ namespace Desing.Controllers
                     };
                 }).ToList();
 
-                return Json(DataTablesMvcJson.Create(requestModel.Draw, data, filteredCount, totalCount));
+                return Json(DataTablesMvcJson.Create(draw, data, filteredCount, totalCount));
             }
             catch (Exception ex)
             {
-                return Json(ex.Message);
+                return DashboardDataTableError(draw, ex, "ListDashboardAllDesigns");
             }
         }
 
@@ -750,16 +762,19 @@ namespace Desing.Controllers
         /// El árbol (mes y año, y debajo los diseños) va en la propiedad tree.
         /// </summary>
         [HttpPost]
-        public JsonResult ListDashboardClientDesigns([ModelBinder(typeof(DataTablesBinder))] IDataTablesRequest requestModel)
+        public JsonResult ListDashboardClientDesigns()
         {
+            IDataTablesRequest requestModel = null;
+            var draw = ResolveDraw(requestModel);
             try
             {
                 var clients = db.TSql_Client_V2.AsNoTracking().Where(c => !c.Is_Delete);
                 var totalCount = clients.Count();
 
-                if (requestModel.Search != null && !string.IsNullOrEmpty(requestModel.Search.Value))
+                var searchValue = ResolveSearchValue(requestModel);
+                if (!string.IsNullOrEmpty(searchValue))
                 {
-                    var value = requestModel.Search.Value.Trim();
+                    var value = searchValue;
                     clients = clients.Where(c =>
                         (c.TextLabel ?? "").Contains(value) ||
                         db.TSql_Offers.Any(o =>
@@ -793,7 +808,7 @@ namespace Desing.Controllers
                 });
 
                 var orderBy = "";
-                if (requestModel.Columns != null)
+                if (requestModel != null && requestModel.Columns != null)
                 {
                     foreach (var column in requestModel.Columns.GetSortedColumns())
                     {
@@ -821,7 +836,7 @@ namespace Desing.Controllers
                 var page = q.OrderBy(string.IsNullOrEmpty(orderBy)
                     ? "LastMove desc, ClientId desc"
                     : orderBy)
-                    .ApplyDataTablesPaging(requestModel.Start, requestModel.Length);
+                    .ApplyDataTablesPaging(ResolveStart(requestModel), ResolveLength(requestModel, 10));
                 var rows = page.ToList();
 
                 var clientIds = rows.Where(p => p.DesignCount > 0).Select(p => p.ClientId).ToList();
@@ -879,11 +894,11 @@ namespace Desing.Controllers
                     };
                 }).ToList();
 
-                return Json(DataTablesMvcJson.Create(requestModel.Draw, data, filteredCount, totalCount));
+                return Json(DataTablesMvcJson.Create(draw, data, filteredCount, totalCount));
             }
             catch (Exception ex)
             {
-                return Json(ex.Message);
+                return DashboardDataTableError(draw, ex, "ListDashboardClientDesigns");
             }
         }
 
@@ -1186,13 +1201,14 @@ namespace Desing.Controllers
         }
 
         [HttpPost]
-        public JsonResult ListDashboardClients([ModelBinder(typeof(DataTablesBinder))] IDataTablesRequest requestModel)
+        public JsonResult ListDashboardClients()
         {
+            IDataTablesRequest requestModel = null;
+            var draw = ResolveDraw(requestModel);
             try
             {
-                var userId = User.Identity.GetUserId();
                 var rows = db.TSql_Client_V2.AsNoTracking()
-                    .Where(c => !c.Is_Delete && c.LinkMadeBy == userId)
+                    .Where(c => !c.Is_Delete)
                     .OrderByDescending(c => c.AddDateMade)
                     .ThenByDescending(c => c.IdObject)
                     .Take(5)
@@ -1221,11 +1237,126 @@ namespace Desing.Controllers
                     };
                 }).ToList();
 
-                return Json(DataTablesMvcJson.Create(requestModel.Draw, data, filteredCount, filteredCount));
+                return Json(DataTablesMvcJson.Create(draw, data, filteredCount, filteredCount));
             }
             catch (Exception ex)
             {
-                return Json(ex.Message);
+                return DashboardDataTableError(draw, ex, "ListDashboardClients");
+            }
+        }
+
+        private int ResolveDraw(IDataTablesRequest requestModel)
+        {
+            if (requestModel != null)
+            {
+                return requestModel.Draw;
+            }
+
+            int draw;
+            return int.TryParse(Request != null ? Request["draw"] : null, out draw) ? draw : 0;
+        }
+
+        private int ResolveStart(IDataTablesRequest requestModel)
+        {
+            if (requestModel != null)
+            {
+                return requestModel.Start < 0 ? 0 : requestModel.Start;
+            }
+
+            int start;
+            if (!int.TryParse(Request != null ? Request["start"] : null, out start))
+            {
+                return 0;
+            }
+            return start < 0 ? 0 : start;
+        }
+
+        private int ResolveLength(IDataTablesRequest requestModel, int fallbackLength)
+        {
+            if (requestModel != null)
+            {
+                return requestModel.Length;
+            }
+
+            int length;
+            return int.TryParse(Request != null ? Request["length"] : null, out length) ? length : fallbackLength;
+        }
+
+        private string ResolveSearchValue(IDataTablesRequest requestModel)
+        {
+            if (requestModel != null && requestModel.Search != null && !string.IsNullOrEmpty(requestModel.Search.Value))
+            {
+                return requestModel.Search.Value.Trim();
+            }
+
+            var value = Request != null ? Request["search[value]"] : null;
+            return string.IsNullOrWhiteSpace(value) ? "" : value.Trim();
+        }
+
+        private JsonResult DashboardDataTableError(int draw, Exception ex, string actionName)
+        {
+            Trace.TraceError("HomeController.{0}: {1}", actionName, ex);
+            TryWriteDashboardErrorLog(actionName, ex);
+            if (Response != null)
+            {
+                Response.StatusCode = 500;
+                Response.TrySkipIisCustomErrors = true;
+            }
+
+            return Json(new
+            {
+                draw = draw,
+                recordsTotal = 0,
+                recordsFiltered = 0,
+                data = new object[0],
+                error = ex != null ? ex.Message : "Error"
+            });
+        }
+
+        private void TryWriteDashboardErrorLog(string actionName, Exception ex)
+        {
+            try
+            {
+                var server = System.Web.HttpContext.Current != null ? System.Web.HttpContext.Current.Server : null;
+                if (server == null)
+                {
+                    return;
+                }
+
+                var path = server.MapPath("~/App_Data/dashboard-errors.log");
+                if (string.IsNullOrWhiteSpace(path))
+                {
+                    return;
+                }
+
+                var req = Request;
+                var baseEx = ex != null ? ex.GetBaseException() : null;
+                var sb = new StringBuilder();
+                sb.AppendLine("============================================================");
+                sb.AppendLine(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff"));
+                sb.AppendLine("Action: HomeController." + (actionName ?? ""));
+                sb.AppendLine("Url: " + (req != null ? (req.RawUrl ?? "") : ""));
+                sb.AppendLine("User: " + (User != null && User.Identity != null ? (User.Identity.Name ?? "") : ""));
+                sb.AppendLine("Draw: " + ResolveDraw(null).ToString(CultureInfo.InvariantCulture));
+                sb.AppendLine("Start: " + ResolveStart(null).ToString(CultureInfo.InvariantCulture));
+                sb.AppendLine("Length: " + ResolveLength(null, 10).ToString(CultureInfo.InvariantCulture));
+                sb.AppendLine("Search: " + ResolveSearchValue(null));
+                sb.AppendLine("Message: " + (ex != null ? ex.Message : ""));
+                if (baseEx != null && !string.Equals(baseEx.Message, ex != null ? ex.Message : "", StringComparison.Ordinal))
+                {
+                    sb.AppendLine("BaseMessage: " + baseEx.Message);
+                }
+                sb.AppendLine("Stack:");
+                sb.AppendLine(ex != null ? ex.ToString() : "");
+
+                lock (DashboardErrorLogSync)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    System.IO.File.AppendAllText(path, sb.ToString(), Encoding.UTF8);
+                }
+            }
+            catch
+            {
             }
         }
 

@@ -623,6 +623,8 @@ namespace Desing.Controllers
                     }
                     if (file1 != null && file1.ContentLength > 0)
                     {
+                        Directory.CreateDirectory(rutaTemp);
+                        Directory.CreateDirectory(rutaNew);
                         file1.SaveAs(Path.Combine(rutaTemp, "_" + nombreOriginal));
                         ImageHelper.RedimensionarImagen(rutaTemp, "_" + nombreOriginal, 100, 100, 0);
                         model.AttPhotoMenu = "../../Files/RRHH/User/AttPhotoMenu/Temp/__" + nombreOriginal;
@@ -723,7 +725,15 @@ namespace Desing.Controllers
             }
             catch (Exception ex)
             {
-                return Json(ex.Message);
+                // Volver al formulario (la sesión conserva el usuario) mostrando la causa real.
+                var inner = ex;
+                while (inner.InnerException != null) inner = inner.InnerException;
+                var msg = inner.Message;
+                if (ex is System.Data.Entity.Validation.DbEntityValidationException dbv)
+                    msg = string.Join("; ", dbv.EntityValidationErrors.SelectMany(v => v.ValidationErrors).Select(v => v.PropertyName + ": " + v.ErrorMessage));
+                TempData["EmployeeSaveError"] = msg;
+                TempData["passVscad"] = model?.AttPassAspNetUsert;
+                return RedirectToAction("Create_Employee");
             }
         }
 

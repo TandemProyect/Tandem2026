@@ -130,6 +130,12 @@
   <data name="Help_LinkColor" xml:space="preserve">
     <value>Color de la letra de los enlaces y los iconos. Vacío = color principal.</value>
   </data>
+  <data name="Help_LinkHoverColor" xml:space="preserve">
+    <value>Color de los enlaces cuando el ratón pasa por encima. Vacío = gris por defecto.</value>
+  </data>
+  <data name="Help_ActiveLinkTextColor" xml:space="preserve">
+    <value>Texto del enlace activo en menús/selecciones, por ejemplo blanco sobre fondo primario.</value>
+  </data>
   <data name="Help_FaviconSize" xml:space="preserve">
     <value>Máx. 512 KB.</value>
   </data>
@@ -181,6 +187,18 @@
   <data name="Lbl_LinkColorTitle" xml:space="preserve">
     <value>Color de los enlaces y los iconos</value>
   </data>
+  <data name="Lbl_LinkHoverColor" xml:space="preserve">
+    <value>Color hover de Link</value>
+  </data>
+  <data name="Lbl_LinkHoverColorTitle" xml:space="preserve">
+    <value>Color al pasar el ratón por los enlaces</value>
+  </data>
+  <data name="Lbl_ActiveLinkTextColor" xml:space="preserve">
+    <value>Color texto enlace activo</value>
+  </data>
+  <data name="Lbl_ActiveLinkTextColorTitle" xml:space="preserve">
+    <value>Color del texto cuando el enlace está activo</value>
+  </data>
   <data name="Lbl_Logo" xml:space="preserve">
     <value>Logo</value>
   </data>
@@ -216,6 +234,12 @@
   </data>
   <data name="Ph_BrandTextColor" xml:space="preserve">
     <value>Vacío = color primario</value>
+  </data>
+  <data name="Ph_LinkHoverColor" xml:space="preserve">
+    <value>Vacío = gris</value>
+  </data>
+  <data name="Ph_ActiveLinkTextColor" xml:space="preserve">
+    <value>Vacío = blanco</value>
   </data>
   <data name="Ph_FaviconPath" xml:space="preserve">
     <value>/Content/images/tDesing/tDesing.png</value>
@@ -273,6 +297,12 @@
   </data>
   <data name="Val_BrandTextRequired" xml:space="preserve">
     <value>El texto de marca es obligatorio.</value>
+  </data>
+  <data name="Val_LinkHoverColorHexFormat" xml:space="preserve">
+    <value>El color del hover del enlace debe estar en formato HEX, ej.: #6c757d.</value>
+  </data>
+  <data name="Val_ActiveLinkTextColorHexFormat" xml:space="preserve">
+    <value>El color del texto del enlace activo debe ser HEX, ej.: #ffffff.</value>
   </data>
   <data name="Val_DuplicateNameCreate" xml:space="preserve">
     <value>Ya existe una plantilla con ese nombre.</value>

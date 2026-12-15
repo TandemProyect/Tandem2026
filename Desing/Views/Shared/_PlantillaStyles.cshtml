@@ -10,12 +10,21 @@
     var _plantillaColor = (ViewBag.PlantillaColor as string) ?? "#349d7d";
     var _brandAccent = (ViewBag.PlantillaBrandAccentColor as string) ?? "#f29100";
     var _plantillaLinkRaw = ViewBag.PlantillaLinkColor as string;
+    var _plantillaLinkHoverRaw = ViewBag.PlantillaLinkHoverColor as string;
+    var _activeLinkTextRaw = ViewBag.PlantillaActiveLinkTextColor as string;
     var _linkColor = string.IsNullOrWhiteSpace(_plantillaLinkRaw) ? _plantillaColor : _plantillaLinkRaw.Trim();
-    var _activeMenuColor = string.IsNullOrWhiteSpace(_plantillaLinkRaw) ? "#fff" : _linkColor;
+    var _linkHoverColor = string.IsNullOrWhiteSpace(_plantillaLinkHoverRaw) ? "#6c757d" : _plantillaLinkHoverRaw.Trim();
+    var _activeLinkTextColor = string.IsNullOrWhiteSpace(_activeLinkTextRaw) ? "#ffffff" : _activeLinkTextRaw.Trim();
+    var _activeMenuColor = string.IsNullOrWhiteSpace(_activeLinkTextRaw)
+        ? (string.IsNullOrWhiteSpace(_plantillaLinkRaw) ? _plantillaColor : _linkColor)
+        : _activeLinkTextColor;
     var _brandTextRaw = ViewBag.PlantillaBrandTextColor as string;
     var _brandText = string.IsNullOrWhiteSpace(_brandTextRaw) ? null : _brandTextRaw.Trim();
-    var _contentLinkColor = _brandText ?? _plantillaColor;
-    var _menuIdleColor = _brandText ?? _plantillaColor;
+    // «Color de Link» manda en enlaces y menú lateral; si es claro (pensado para el ítem activo
+    // sobre el color de marca) no se vería sobre fondo blanco y se usa el texto de marca o el principal.
+    var _linkForLightBg = !string.IsNullOrWhiteSpace(_plantillaLinkRaw) && !IsLightColor(_linkColor) ? _linkColor : null;
+    var _contentLinkColor = _linkForLightBg ?? _brandText ?? _plantillaColor;
+    var _menuIdleColor = _linkForLightBg ?? _brandText ?? _plantillaColor;
     // Color de enlace para superficies claras (menús desplegables, barra superior, botones sin fondo):
     // si el color de enlace de la plantilla es claro (p. ej. blanco, pensado para el menú activo sobre
     // el color de marca) no se vería sobre blanco; se usa entonces el primer color oscuro disponible.
@@ -27,6 +36,8 @@
     }
     var _menuUiVars =
         "#layout-menu { --bs-menu-color: " + _menuIdleColor + "; --bs-menu-hover-color: " + _menuIdleColor + "; --bs-menu-item-icon-color: " + _menuIdleColor + "; --bs-menu-active-color: " + _activeMenuColor + "; }" +
+        "#layout-menu .menu-item:not(.active) > .menu-link:hover, #layout-menu .menu-item.open:not(.active) > .menu-link { background-color: color-mix(in srgb, " + _linkHoverColor + " 22%, transparent) !important; color: var(--bs-menu-color) !important; }" +
+        "#layout-menu .menu-item:not(.active) > .menu-link:hover .menu-icon, #layout-menu .menu-item:not(.active) > .menu-link:hover .menu-icon-arrow, #layout-menu .menu-item:not(.active) > .menu-link:hover i, #layout-menu .menu-item:not(.active) > .menu-link:hover svg, #layout-menu .menu-item.open:not(.active) > .menu-link .menu-icon, #layout-menu .menu-item.open:not(.active) > .menu-link .menu-icon-arrow, #layout-menu .menu-item.open:not(.active) > .menu-link i, #layout-menu .menu-item.open:not(.active) > .menu-link svg { color: var(--bs-menu-item-icon-color) !important; }" +
         "#layout-menu .menu-item.active > .menu-link:not(.js-menu-group-toggle) { color: var(--bs-menu-active-color) !important; }" +
         "#layout-menu .menu-item.active .menu-icon, #layout-menu .menu-item.active .menu-icon-arrow { color: var(--bs-menu-active-color) !important; }";
     var _linkUiVars = string.IsNullOrWhiteSpace(_plantillaLinkRaw)
@@ -45,6 +56,7 @@
           ":is(.bg-primary, .bg-secondary, .bg-success, .bg-danger, .bg-info, .bg-dark) :is(.btn, .nav-link, .page-link, .list-group-item-action):not(:is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-dark, .btn-light, .btn-white)):not(.dropdown-menu *), " +
           ":is(.bg-primary, .bg-secondary, .bg-success, .bg-danger, .bg-info, .bg-dark) :is(.btn, .nav-link, .page-link, .list-group-item-action):not(:is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-dark, .btn-light, .btn-white)):not(.dropdown-menu *) :is(i, svg, .icon-base) { color: var(--tandem-link) !important; }";
     var _brandTextRootVar = _brandText == null ? string.Empty : "--tandem-brand-text: " + _brandText + ";";
+    var _activeLinkTextRootVar = "--tandem-active-link-text: " + _activeLinkTextColor + ";";
     var _brandTextUi = _brandText == null ? string.Empty :
         "#desing2-stl-hover-side-panel .form-label, " +
         "#desing2-stl-hover-side-panel label, " +
@@ -106,13 +118,15 @@
     [data-bs-theme="dark"] {
         --tandem-primary: @_plantillaColor;
         --tandem-link: @_linkColor;
+        --tandem-link-hover: @_linkHoverColor;
         --tandem-surface-link: @_surfaceLinkColor;
         --tandem-content-link: @_contentLinkColor;
         --bs-primary: @_plantillaColor !important;
         --bs-primary-rgb: var(--tandem-primary-rgb, 52, 157, 125);
         --bs-link-color: @_linkColor !important;
-        --bs-link-hover-color: @_linkColor !important;
+        --bs-link-hover-color: @_linkHoverColor !important;
         @Html.Raw(_brandTextRootVar)
+        @Html.Raw(_activeLinkTextRootVar)
     }
 
     /* ---- Boton primary ------------------------------------------------- */
@@ -153,7 +167,7 @@
     .link-primary { color: var(--tandem-primary) !important; }
     a { color: var(--tandem-content-link); text-decoration: underline; text-decoration-color: var(--tandem-primary); text-underline-offset: 0.15em; }
     a:not([href]) { text-decoration: none; }
-    a:hover { color: var(--tandem-content-link); filter: brightness(0.9); }
+    a:hover { color: var(--tandem-link-hover); filter: brightness(0.9); }
     /* Los iconos dentro de un enlace heredan el color de link (currentColor). */
     a i, a svg, a .icon-base { color: inherit; }
     /* Componentes de interfaz: se mantienen sin subrayado. */
@@ -169,7 +183,13 @@
     /* ---- Sidebar Materio: elemento activo ----------------------------- */
     .menu-vertical .menu-item.active > .menu-link:not(.js-menu-group-toggle) {
         background: var(--tandem-primary) !important;
-        color: var(--bs-menu-active-color) !important;
+        color: var(--tandem-active-link-text) !important;
+    }
+    .menu-vertical .menu-item.active > .menu-link:not(.js-menu-group-toggle) .menu-icon,
+    .menu-vertical .menu-item.active > .menu-link:not(.js-menu-group-toggle) .menu-icon-arrow,
+    .menu-vertical .menu-item.active > .menu-link:not(.js-menu-group-toggle) i,
+    .menu-vertical .menu-item.active > .menu-link:not(.js-menu-group-toggle) svg {
+        color: var(--tandem-active-link-text) !important;
     }
     /* ---- Sidebar: grupos expandibles (sin menu-toggle de Materio) -----
        El click lo maneja Scripts/Intranet/sidebar-menu.js anyadiendo la

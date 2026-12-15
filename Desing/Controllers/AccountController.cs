@@ -256,6 +256,27 @@ namespace Desing.Controllers
         {
             if (ModelState.IsValid)
             {
+                // Alta a medias (usuario creado, empleado no): se retoma en vez de quedar bloqueado con «already taken».
+                if (Request.IsAuthenticated)
+                {
+                    var orphan = await UserManager.FindByEmailAsync(model.Email) ?? await UserManager.FindByNameAsync(model.Email);
+                    if (orphan != null && !db.TSql_Employee.Any(e => e.LinAspNetUsert == orphan.Id))
+                    {
+                        await UserManager.RemovePasswordAsync(orphan.Id);
+                        var pwd = await UserManager.AddPasswordAsync(orphan.Id, model.Password);
+                        if (pwd.Succeeded)
+                        {
+                            Session["ItComeFrom"] = "";
+                            Session["userSystem"] = orphan.Id;
+                            Session["userVscad"] = orphan.UserName;
+                            TempData["passVscad"] = model.Password;
+                            return RedirectToAction("Create_Employee", "Employee");
+                        }
+                        AddErrors(pwd);
+                        return View(model);
+                    }
+                }
+
                 var user = new ApplicationUser { UserName = model.Email, Email = model.Email };
                 var result = await UserManager.CreateAsync(user, model.Password);
                 if (result.Succeeded)

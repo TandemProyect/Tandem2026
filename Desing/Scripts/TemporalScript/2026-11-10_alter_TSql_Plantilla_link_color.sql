@@ -1,11 +1,10 @@
 /* =============================================================================
-   dbo.TSql_Plantilla — AttLinkColor (color de la letra de los links y los iconos)
+   dbo.TSql_Plantilla — AttLinkColor / AttActiveLinkTextColor
 
    Tabla legada (auditoría AttX y SysObjectID, no el patrón TSql_ nuevo): solo se
-   añade la columna de negocio; no se agregan las 9 columnas estándar.
+   añaden columnas de negocio; no se agregan las 9 columnas estándar.
 
-   Tras ejecutar: el EDMX (DAL/Model.edmx) debe incluir AttLinkColor para que EF
-   lo mapee (Update Model from Database o mapping manual en CSDL SSDL MSL).
+   Tras ejecutar: EL EDMX debe incluir ambos campos para que EF los mapee.
    ============================================================================= */
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
@@ -19,10 +18,18 @@ END
 GO
 
 IF OBJECT_ID(N'dbo.TSql_Plantilla', N'U') IS NOT NULL
+   AND COL_LENGTH(N'dbo.TSql_Plantilla', N'AttActiveLinkTextColor') IS NULL
 BEGIN
-    SELECT COL_LENGTH(N'dbo.TSql_Plantilla', N'AttLinkColor') AS Len_AttLinkColor;
+    ALTER TABLE dbo.TSql_Plantilla ADD AttActiveLinkTextColor NVARCHAR(20) NULL;
 END
 GO
 
-PRINT N'OK — dbo.TSql_Plantilla: AttLinkColor (color de links e iconos).';
+IF OBJECT_ID(N'dbo.TSql_Plantilla', N'U') IS NOT NULL
+BEGIN
+    SELECT COL_LENGTH(N'dbo.TSql_Plantilla', N'AttLinkColor') AS Len_AttLinkColor,
+           COL_LENGTH(N'dbo.TSql_Plantilla', N'AttActiveLinkTextColor') AS Len_AttActiveLinkTextColor;
+END
+GO
+
+PRINT N'OK — dbo.TSql_Plantilla: AttLinkColor y AttActiveLinkTextColor.';
 GO

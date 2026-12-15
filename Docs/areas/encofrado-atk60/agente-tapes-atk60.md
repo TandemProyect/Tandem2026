@@ -11,7 +11,7 @@ Los nombres para hablar de un tape (tipo 1 a 7), cuándo se usa cada uno y el PD
 - Apartado 27: TapeS7 y TapeS8. Cerrado el 21 oct, 12:43. El usuario lo dio por bueno. Pendiente un testeo total de altura.
 - Apartado 28: espesor mayor de 0,60 que no es múltiplo de 0,050. Cerrado el 21 oct, 13:43. El usuario lo dio por bueno.
 
-No reabrir la posición ni la rotación de la placa del TapeS3. El giro del TapeS1 en el inicio no se toca. En el final las dos placas van a 180° por `RotZ`, no cruzando `RotY`.
+No reabrir la posición ni la rotación del gancho y la placa del TapeS3 (14/12/2026, como el TapeS14 sin rigidizador). El giro del TapeS1 en el inicio no se toca. En el final las dos placas van a 180° por `RotZ`, no cruzando `RotY`.
 
 ## Qué hace
 
@@ -48,7 +48,11 @@ El C# se ve al volver a encofrar. El JavaScript del rigidizador pide Ctrl+F5. No
 
 - Fenólico naranja `wood-orange` de 22 mm en el canto, ancho = espesor + 2 × 120 (cubre los dos paneles), `offsetAcross = −120`.
 - En cada taladro del panel (`HookHeightsMm`: 550 / 1350 / 2150 en 2,70): un rigidizador horizontal que cruza el canto, pegado por fuera del fenólico (centro a 22 + 30 mm del canto). `1850162` (0,75 m) si espesor + 240 ≤ 750; si no, `1850163` (1,20 m), con su descentrado (−1,5, −50, 15). El visor gira en planta los dos códigos en junta horizontal.
-- Placa `10443020` y gancho `1920811` como en el manual NEVI (esquina con panel regulable), corregido el 14/12: el gancho sale **por detrás del panel**. Vástago paralelo al muro, pegado a la espalda del marco (120 + 15 mm de la cara del hormigón). Pasa entre los perfiles del rigidizador y aprieta con la placa en su cara de fuera (a 22 + 60 mm del canto). El origen del gancho va 10 mm por fuera del canto. El pico (en el STL: X local +40…+80, Y local −66) entra en el panel y dobla hacia el hormigón para agarrar el perfil del canto. Si con el giro del extremo el pico quedara hacia fuera, el gancho lleva `BaseRotZ = 1` y el visor lo refleja en la Y local.
+- Placa `10443020` y gancho `1920811`, como en la esquina con panel regulable (manual NEVI). Corregido el 14/12, tercera versión:
+  - **Vástago:** paralelo al muro, alojado en la **hendidura del ala de atrás** del perfil del canto (GLB: 86…127 mm de la cara del hormigón, eje a 109 mm: `TapeS14HookAxisDepthMm`), a ras de la espalda del marco, como en el boceto de Juan. Cruza el rigidizador entre sus dos perfiles.
+  - **Placa:** en el mismo eje, en la cara de fuera del rigidizador (22 + 60 mm del canto).
+  - **Cabeza:** mira **al hormigón**: la hendidura está en el lado del perfil que da al hormigón (boceto de Juan, 14/12, girado 180° respecto a la versión anterior). La pata queda ~15 mm dentro del canto (origen del gancho 40 mm fuera, `TapeS14HookOutOfEndMm`).
+  - **Reflejo:** si con el giro del extremo la cabeza quedara hacia fuera, el gancho lleva `BaseRotZ = 1` y el visor lo refleja en la Y local. Como el eje del vástago está en Y local −2,5 del STL, el reflejado se corrige 5 mm para que siga centrado con la placa.
 - El panel del extremo conserva su tirante del canto (`KeepsPanelEndTie`), en cualquier espesor. No quita el remate de la longitud.
 - Regresión (14/12): 113 casos sin TapeS14 (espesores 0,25–0,90, tapes S1–S13, con y sin solape) idénticos byte a byte antes y después.
 
@@ -62,9 +66,8 @@ Como `FilerSEMeS01`. El origen del remate es el canto del panel: la madera va a 
 
 - Relleno naranja `0xD35400`: 22 mm a lo largo, ancho = espesor + 240 mm, a toda la altura.
 - Dos tablones marrón `0xA78344`: 75 mm a lo largo y 120 mm de ancho, uno por fuera de cada cara de hormigón.
-- Placa `10443020` en las dos caras, a las alturas del generador antiguo. Quien llama a `AddSidePlate` sin los argumentos nuevos conserva esta pose. No cambiarla.
-- Rotación de pilar: `RotX = π/2`, `RotZ = π/2`, `RotY = atan2(normal de la cara) + π`, y otro `π` solo en la placa del extremo final.
-- Posición aceptada: en el medio del ancho del tablón (60 mm desde la cara de hormigón) y, hacia fuera del canto, 37,5 mm más media anchura (60 mm). En total, 97,5 mm por fuera del canto, en el eje del muro.
+- Placa `10443020` (14/12/2026): aprieta contra la cara exterior del tablón (22 + 75 = 97 mm del canto), a mitad de su ancho (60 mm de la cara del hormigón), en las dos caras con la misma pose. La barra que la atraviesa es el **gancho rigidizador `1861122`** (barra roscada de 210 mm con cabeza en T, STL en metros: cabeza en X 0…12, eje de la barra en Y 37,4 y Z 22), no el gancho de cierre `1920811`. Va como unión genérica: la cabeza 20 mm dentro del perfil del canto y la barra hacia fuera, en el mismo eje que la placa. Se le pasa la normal (−out.z, out.x) para que el visor lleve su X local hacia fuera del extremo (`AddStiffenerHook`). Alta en `Tsql_Master_Articles` en todas las bases el 14/12 (`2026-12-14_insert_Tsql_Master_Articles_1861122.sql`). Sin rigidizador. Alturas: `Under300HeightsMm`, o 1/6 y 5/6 si los paneles de cara no llenan la banda.
+- Orden en el canto: primero el fenólico naranja (22 mm, contra el panel) y después los dos tablones (75 mm), apoyados en la cara del fenólico (`offsetOut = 22`), no en la del panel.
 - El fijador `1850164` no se dibuja en este cierre.
 
 ## TapeS4 y TapeS5

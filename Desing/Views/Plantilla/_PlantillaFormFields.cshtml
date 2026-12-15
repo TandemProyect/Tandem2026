@@ -7,6 +7,8 @@
     var accent = string.IsNullOrWhiteSpace(Model.AttBrandAccentColor) ? "#f29100" : Model.AttBrandAccentColor.Trim();
     var textCol = string.IsNullOrWhiteSpace(Model.AttBrandTextColor) ? "" : Model.AttBrandTextColor.Trim();
     var linkCol = string.IsNullOrWhiteSpace(Model.AttLinkColor) ? "" : Model.AttLinkColor.Trim();
+    var linkHoverCol = string.IsNullOrWhiteSpace(Model.AttLinkHoverColor) ? "#6c757d" : Model.AttLinkHoverColor.Trim();
+    var activeLinkTextCol = string.IsNullOrWhiteSpace(Model.AttActiveLinkTextColor) ? "#ffffff" : Model.AttActiveLinkTextColor.Trim();
 }
 
 <div class="col-lg-7">
@@ -60,6 +62,26 @@
             </div>
             <small class="text-muted">@Plantilla.Help_LinkColor</small>
             @Html.ValidationMessageFor(m => m.AttLinkColor, "", new { @class = "text-danger" })
+        </div>
+
+        <div class="col-md-4">
+            <label class="form-label">@Plantilla.Lbl_ActiveLinkTextColor</label>
+            <div class="d-flex align-items-center gap-2">
+                <input type="color" id="AttActiveLinkTextColorPicker" value="@activeLinkTextCol" class="form-control form-control-color p-1" style="width:3.25rem;height:2.5rem" title="@Plantilla.Lbl_ActiveLinkTextColorTitle" />
+                @Html.TextBoxFor(m => m.AttActiveLinkTextColor, new { @class = "form-control", id = "AttActiveLinkTextColor", maxlength = "7", placeholder = Plantilla.Ph_ActiveLinkTextColor })
+            </div>
+            <small class="text-muted">@Plantilla.Help_ActiveLinkTextColor</small>
+            @Html.ValidationMessageFor(m => m.AttActiveLinkTextColor, "", new { @class = "text-danger" })
+        </div>
+
+        <div class="col-md-4">
+            <label class="form-label">@Plantilla.Lbl_LinkHoverColor</label>
+            <div class="d-flex align-items-center gap-2">
+                <input type="color" id="AttLinkHoverColorPicker" value="@linkHoverCol" class="form-control form-control-color p-1" style="width:3.25rem;height:2.5rem" title="@Plantilla.Lbl_LinkHoverColorTitle" />
+                @Html.TextBoxFor(m => m.AttLinkHoverColor, new { @class = "form-control", id = "AttLinkHoverColor", maxlength = "7", placeholder = Plantilla.Ph_LinkHoverColor })
+            </div>
+            <small class="text-muted">@Plantilla.Help_LinkHoverColor</small>
+            @Html.ValidationMessageFor(m => m.AttLinkHoverColor, "", new { @class = "text-danger" })
         </div>
 
         <div class="col-12">

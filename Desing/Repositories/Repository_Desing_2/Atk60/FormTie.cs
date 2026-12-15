@@ -1,4 +1,4 @@
-﻿using Desing.Repositories.RepositoryAtk60.ModulosATK60;
+using Desing.Repositories.RepositoryAtk60.ModulosATK60;
 using Desing.Repositories.RepositoryCommun;
 using System;
 using System.Collections.Generic;
@@ -377,6 +377,381 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 wallLengthMm,
                 BarCode(wallThicknessMm),
                 "zinc");
+        }
+
+        /// <summary>
+        /// Limpieza de tirantes de los muros rectos (15/12/2026). Por muro y altura:
+        /// 1) un solo tirante por punto (salían duplicados en el mismo sitio, con la placa a 120 y a la
+        ///    espalda del marco): se queda la placa más exterior de cada cara;
+        /// 2) en un remate entre dos paneles con las caras desfasadas (esquina L) cada cara ponía los suyos y
+        ///    salían 3 o 4 seguidos a menos de 150 mm: bastan dos, los de fuera.
+        /// Una junta normal lleva uno solo y un panel de 0,30 los tiene a 212 mm: no se tocan.
+        /// </summary>
+        internal static void Tidy(List<Atk60ElementPaintItem> elements, ISet<string> skipWalls = null)
+        {
+            if (elements == null || elements.Count == 0)
+            {
+                return;
+            }
+
+            const double sameMm = 2d;
+            const double clusterMm = 150d;
+            var bars = new List<Atk60ElementPaintItem>();
+            foreach (var e in elements)
+            {
+                if (e != null && IsTieBar(e.ElementCode) && (skipWalls == null || !skipWalls.Contains(e.IdWall ?? string.Empty)))
+                {
+                    bars.Add(e);
+                }
+            }
+
+            var remove = new HashSet<Atk60ElementPaintItem>();
+            var ensureBothPlates = new List<Atk60ElementPaintItem>();
+            foreach (var group in GroupBars(bars))
+            {
+                group.Sort((a, b) => a.LocalAlongMm.CompareTo(b.LocalAlongMm));
+                var points = new List<List<Atk60ElementPaintItem>>();
+                foreach (var bar in group)
+                {
+                    var last = points.Count > 0 ? points[points.Count - 1] : null;
+                    if (last != null && Math.Abs(last[0].LocalAlongMm - bar.LocalAlongMm) <= sameMm)
+                    {
+                        last.Add(bar);
+                    }
+                    else
+                    {
+                        points.Add(new List<Atk60ElementPaintItem> { bar });
+                    }
+                }
+
+                var start = 0;
+                while (start < points.Count)
+                {
+                    var end = start;
+                    while (end + 1 < points.Count
+                        && points[end + 1][0].LocalAlongMm - points[end][0].LocalAlongMm < clusterMm)
+                    {
+                        end++;
+                    }
+
+                    var valid = end > start ? ValidInCluster(elements, points, start, end) : null;
+                    for (var i = start; i <= end; i++)
+                    {
+                        var drop = valid != null && !valid.Contains(i);
+                        for (var k = 0; k < points[i].Count; k++)
+                        {
+                            if (drop || k > 0)
+                            {
+                                remove.Add(points[i][k]);
+                            }
+                        }
+
+                        var first = points[i][0];
+                        if (drop)
+                        {
+                            MarkCompanions(elements, first, remove, true);
+                        }
+                        else if (points[i].Count > 1)
+                        {
+                            MarkCompanions(elements, first, remove, false);
+                        }
+
+                        if (!drop && end > start)
+                        {
+                            ensureBothPlates.Add(first);
+                        }
+                    }
+
+                    start = end + 1;
+                }
+            }
+
+            if (remove.Count > 0)
+            {
+                elements.RemoveAll(remove.Contains);
+            }
+
+            foreach (var bar in ensureBothPlates)
+            {
+                MirrorMissingPlate(elements, bar);
+            }
+        }
+
+        /// <summary>
+        /// Remate con las caras desfasadas (esquina): de los tirantes seguidos valen los que en cada cara caen en
+        /// un agujero de panel (43,7 mm de su canto) o en la madera del remate, nunca en el cuerpo de un panel.
+        /// Así el tirante entra por el remate más pequeño y el agujero del panel de la otra cara (15/12/2026).
+        /// </summary>
+        private static HashSet<int> ValidInCluster(
+            List<Atk60ElementPaintItem> elements,
+            List<List<Atk60ElementPaintItem>> points,
+            int start,
+            int end)
+        {
+            var wall = points[start][0].IdWall;
+            var lo = points[start][0].LocalAlongMm - 1000d;
+            var hi = points[end][0].LocalAlongMm + 1000d;
+            var panels = new List<Atk60ElementPaintItem>();
+            var woods = new List<Atk60ElementPaintItem>();
+            foreach (var e in elements)
+            {
+                if (e == null || !string.Equals(e.IdWall, wall, StringComparison.Ordinal)
+                    || e.LocalAlongMm > hi || e.LocalAlongMm + e.PieceWidthMm < lo)
+                {
+                    continue;
+                }
+
+                if (string.Equals(e.ElementType, "Panel", StringComparison.OrdinalIgnoreCase)
+                    && (e.ElementCode ?? string.Empty).StartsWith("PANEL_", StringComparison.Ordinal))
+                {
+                    panels.Add(e);
+                }
+                else if (string.Equals(e.ElementCode, "REMATE_WOOD", StringComparison.OrdinalIgnoreCase) && !e.IsEndTape)
+                {
+                    woods.Add(e);
+                }
+            }
+
+            var scores = new Dictionary<int, int>();
+            for (var i = start; i <= end; i++)
+            {
+                var p = points[i][0].LocalAlongMm;
+                var a = FaceFit(p, false, panels, woods);
+                var b = FaceFit(p, true, panels, woods);
+                // Entra por el agujero de un panel y sale por agujero o por la madera del remate de la otra cara.
+                // Madera en las dos caras no vale: no hay agujero que lo sujete (Juan, 15/12/2026).
+                if (a == 0 || b == 0 || (a != 3 && b != 3))
+                {
+                    continue;
+                }
+
+                scores[i] = (a == 3 ? 1 : 0) + (b == 3 ? 1 : 0);
+            }
+
+            var order = new List<int>(scores.Keys);
+            if (order.Count == 0)
+            {
+                for (var i = start; i <= end; i++)
+                {
+                    order.Add(i);
+                    scores[i] = 0;
+                }
+            }
+
+            order.Sort((x, y) => scores[y] != scores[x] ? scores[y].CompareTo(scores[x]) : x.CompareTo(y));
+            // Nunca dos tirantes a menos de 150 mm: con los paneles unidos (o un remate estrecho) sobra uno.
+            var valid = new HashSet<int>();
+            foreach (var k in order)
+            {
+                var p = points[k][0].LocalAlongMm;
+                var clash = false;
+                foreach (var v in valid)
+                {
+                    if (Math.Abs(points[v][0].LocalAlongMm - p) < MinTieSpacingMm)
+                    {
+                        clash = true;
+                        break;
+                    }
+                }
+
+                if (!clash)
+                {
+                    valid.Add(k);
+                }
+            }
+
+            return valid;
+        }
+
+        /// <summary>Separación mínima entre dos tirantes seguidos (15/12/2026).</summary>
+        private const double MinTieSpacingMm = 150d;
+
+        /// <summary>0 = cuerpo de un panel (no vale), 1 = nada, 2 = madera del remate, 3 = agujero de panel.</summary>
+        private static int FaceFit(double p, bool mirrored, List<Atk60ElementPaintItem> panels, List<Atk60ElementPaintItem> woods)
+        {
+            foreach (var w in woods)
+            {
+                if (w.IsMirrored == mirrored && p > w.LocalAlongMm - 5d && p < w.LocalAlongMm + w.PieceWidthMm + 5d)
+                {
+                    return 2;
+                }
+            }
+
+            foreach (var pan in panels)
+            {
+                if (pan.IsMirrored != mirrored)
+                {
+                    continue;
+                }
+
+                var s = pan.LocalAlongMm;
+                var e = s + pan.PieceWidthMm;
+                if (p <= s + 1d || p >= e - 1d)
+                {
+                    continue;
+                }
+
+                return Math.Abs(p - (s + HoleInsetMm)) < 3d || Math.Abs(p - (e - HoleInsetMm)) < 3d ? 3 : 0;
+            }
+
+            return 1;
+        }
+
+        /// <summary>Si el tirante solo tiene placa en una cara (pasa por la madera de la otra), se pone la simétrica.</summary>
+        private static void MirrorMissingPlate(List<Atk60ElementPaintItem> elements, Atk60ElementPaintItem bar)
+        {
+            Atk60ElementPaintItem primary = null;
+            Atk60ElementPaintItem opposite = null;
+            foreach (var e in elements)
+            {
+                if (e == null || e.ElementCode != "10443020" || !string.Equals(e.IdWall, bar.IdWall, StringComparison.Ordinal)
+                    || !string.Equals(e.ElementType, "Union", StringComparison.OrdinalIgnoreCase)
+                    || Math.Abs(e.LocalAlongMm - bar.LocalAlongMm) > 2d || Math.Abs(e.LocalUpMm - bar.LocalUpMm) > 2d)
+                {
+                    continue;
+                }
+
+                if (e.IsMirrored)
+                {
+                    opposite = e;
+                }
+                else
+                {
+                    primary = e;
+                }
+            }
+
+            var source = primary ?? opposite;
+            if (source == null || (primary != null && opposite != null))
+            {
+                return;
+            }
+
+            var d = ((source.X - bar.X) * source.NormalX) + ((source.Z - bar.Z) * source.NormalZ);
+            elements.Add(new Atk60ElementPaintItem
+            {
+                IdWall = source.IdWall,
+                ElementType = source.ElementType,
+                ElementCode = source.ElementCode,
+                Orientation = source.Orientation,
+                ImportPath = source.ImportPath,
+                Color = source.Color,
+                X = source.X - (2d * d * source.NormalX),
+                Y = source.Y,
+                Z = source.Z - (2d * d * source.NormalZ),
+                RotX = source.RotX,
+                RotY = source.RotY + Math.PI,
+                RotZ = source.RotZ,
+                NormalX = -source.NormalX,
+                NormalZ = -source.NormalZ,
+                FaceSign = -source.FaceSign,
+                IsMirrored = !source.IsMirrored,
+                WallHeightMm = source.WallHeightMm,
+                WallThicknessMm = source.WallThicknessMm,
+                WallLengthMm = source.WallLengthMm,
+                PieceWidthMm = source.PieceWidthMm,
+                PieceHeightMm = source.PieceHeightMm,
+                LocalAlongMm = source.LocalAlongMm,
+                LocalUpMm = source.LocalUpMm,
+                BaseRotZ = source.BaseRotZ,
+                UseStrictPose = source.UseStrictPose,
+            });
+        }
+
+        private static bool IsTieBar(string code)
+        {
+            if (string.IsNullOrEmpty(code) || code.Length != 6 || !code.StartsWith("230", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            for (var i = 3; i < code.Length; i++)
+            {
+                if (code[i] < '0' || code[i] > '9')
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static IEnumerable<List<Atk60ElementPaintItem>> GroupBars(List<Atk60ElementPaintItem> bars)
+        {
+            var groups = new Dictionary<string, List<Atk60ElementPaintItem>>();
+            foreach (var bar in bars)
+            {
+                var key = (bar.IdWall ?? string.Empty) + "|" + Math.Round(bar.LocalUpMm);
+                List<Atk60ElementPaintItem> list;
+                if (!groups.TryGetValue(key, out list))
+                {
+                    list = new List<Atk60ElementPaintItem>();
+                    groups[key] = list;
+                }
+
+                list.Add(bar);
+            }
+
+            return groups.Values;
+        }
+
+        /// <summary>
+        /// Placas y tuercas del tirante <paramref name="bar"/>. Con <paramref name="all"/> se quitan todas;
+        /// si no, solo las repetidas: por cara se queda la más alejada del eje (la de la espalda del marco).
+        /// </summary>
+        private static void MarkCompanions(
+            List<Atk60ElementPaintItem> elements,
+            Atk60ElementPaintItem bar,
+            HashSet<Atk60ElementPaintItem> remove,
+            bool all)
+        {
+            var best = new Dictionary<string, Atk60ElementPaintItem>();
+            var bestDist = new Dictionary<string, double>();
+            foreach (var e in elements)
+            {
+                if (e == null || ReferenceEquals(e, bar) || !string.Equals(e.IdWall, bar.IdWall, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var code = e.ElementCode ?? string.Empty;
+                if (code != "10443020" && code != "1920894" && code != "7238001")
+                {
+                    continue;
+                }
+
+                if (!string.Equals(e.ElementType, "Union", StringComparison.OrdinalIgnoreCase)
+                    || Math.Abs(e.LocalAlongMm - bar.LocalAlongMm) > 2d
+                    || Math.Abs(e.LocalUpMm - bar.LocalUpMm) > 15d)
+                {
+                    continue;
+                }
+
+                if (all)
+                {
+                    remove.Add(e);
+                    continue;
+                }
+
+                var key = code + "|" + Math.Round(e.NormalX, 2) + "|" + Math.Round(e.NormalZ, 2);
+                var dist = Math.Sqrt(((e.X - bar.X) * (e.X - bar.X)) + ((e.Z - bar.Z) * (e.Z - bar.Z)));
+                Atk60ElementPaintItem kept;
+                if (!best.TryGetValue(key, out kept))
+                {
+                    best[key] = e;
+                    bestDist[key] = dist;
+                }
+                else if (dist > bestDist[key])
+                {
+                    remove.Add(kept);
+                    best[key] = e;
+                    bestDist[key] = dist;
+                }
+                else
+                {
+                    remove.Add(e);
+                }
+            }
         }
 
         private static string BarCode(double wallThicknessMm)

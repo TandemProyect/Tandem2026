@@ -506,6 +506,7 @@
     <Compile Include="Repositories\Repository_Desing_2\Atk60\EndFiller.cs" />
     <Compile Include="Repositories\Repository_Desing_2\Atk60\ExactWidthEndTape.cs" />
     <Compile Include="Repositories\Repository_Desing_2\Atk60\FormTie.cs" />
+    <Compile Include="Repositories\Repository_Desing_2\Atk60\RemateStiffener.cs" />
     <Compile Include="Repositories\Repository_Desing_2\Atk60\PanelClamp.cs" />
     <Compile Include="Repositories\Repository_Desing_2\Atk60\CurvedWallFormwork.cs" />
     <Compile Include="Repositories\Repository_Desing_2\Atk60\LCornerFormwork.cs" />
@@ -1218,6 +1219,9 @@
     <Content Include="Content\DesignTools\MenuIcon\TapeS12.png" />
     <Content Include="Content\DesignTools\MenuIcon\TapeS13.png" />
     <Content Include="Content\DesignTools\MenuIcon\TapeS14.png" />
+    <Content Include="Content\DesignTools\Stl\ATK60\1861122.stl">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
     <Content Include="Content\DesignTools\MenuIcon\TapeS2.png" />
     <Content Include="Content\DesignTools\MenuIcon\TapeS3.png" />
     <Content Include="Content\DesignTools\MenuIcon\TapeS4.png" />
@@ -3660,6 +3664,7 @@
     <Content Include="Views\DesignTools\Index.cshtml" />
     <Content Include="Views\Home\Index.cshtml" />
     <Content Include="Views\DesignTools\Cut.cshtml" />
+    <Content Include="Views\TSql_Branch\Create.cshtml" />
     <Content Include="Views\TSql_Branch\Details.cshtml" />
     <Content Include="Views\TSql_Branch\Edit.cshtml" />
     <Content Include="Views\TSql_Branch\_BranchFormFields.cshtml" />
@@ -3852,7 +3857,7 @@
         <DestinationRelativePath>App_Data\Tools\ODA\%(RecursiveDir)%(Filename)%(Extension)</DestinationRelativePath>
       </FilesForPackagingFromProject>
     </ItemGroup>
-    <Message Importance="high" Text="Desing2: ODA File Converter incluido en la publicacion (@(_Desing2OdaFiles->Count()) archivos)" />
+    <Message Importance="high" Text="Desing2: ODA File Converter incluido en la publicacion (@(_Desing2OdaFiles-&gt;Count()) archivos)" />
   </Target>
   <!-- "Ultima publicacion" (Helpers\ReleaseVersionHelper.cs): en cada publicacion (Atenko.net, TDESING_2027, carpeta) se genera App_Data\publish-info.json con la hora UTC; como el contenido cambia siempre, Web Deploy lo sube. No se escribe en el arbol fuente. -->
   <Target Name="Desing2WritePublishInfo">

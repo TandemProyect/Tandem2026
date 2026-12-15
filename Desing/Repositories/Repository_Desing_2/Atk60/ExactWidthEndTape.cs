@@ -37,10 +37,64 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
         private const string StiffenerLongPath = "../../Content/DesignTools/Stl/ATK60/1850163.stl";
         private const string StiffenerLongCode = "1850163";
         private const double TapeS14ShortBarMm = 750d;
-        /// <summary>Vástago del gancho detrás del marco del panel (radio de la rosca ≈ 12 mm + holgura).</summary>
-        private const double TapeS14HookBehindPanelMm = 15d;
-        /// <summary>Origen del gancho por fuera del canto: el pico (≈ 60 mm del origen) entra en el perfil.</summary>
-        private const double TapeS14HookOutOfEndMm = 10d;
+        /// <summary>
+        /// Eje del vástago del gancho del TapeS14 desde la cara del hormigón: en la hendidura del ala de
+        /// atrás del perfil del canto (GLB: 86…127 mm, centro ≈ 109), a ras de la espalda del marco, como
+        /// en el boceto de Juan (14/12). La placa va en el mismo eje.
+        /// </summary>
+        private const double TapeS14HookAxisDepthMm = 109d;
+        /// <summary>
+        /// Origen del gancho por fuera del canto. La pata de la cabeza (X local ≈ 55) queda ~15 mm dentro
+        /// del canto y la barra (Y local −60) en la hendidura del ala de atrás (≈ 112 mm de la cara).
+        /// </summary>
+        private const double TapeS14HookOutOfEndMm = 40d;
+        /// <summary>Fondo del tablón lateral del TapeS3: la placa aprieta en su cara exterior.</summary>
+        private const double TapeS3PlankDepthMm = 75d;
+        private const string StiffenerHookPath = "../../Content/DesignTools/Stl/ATK60/1861122.stl";
+        private const string StiffenerHookCode = "1861122";
+        /// <summary>La cabeza en T del 1861122 entra en el perfil del canto del panel.</summary>
+        private const double StiffenerHookHeadInsideMm = 20d;
+        /// <summary>Eje de la barra del 1861122 en su STL (mm): Y local y Z local. La cabeza empieza en X = 0.</summary>
+        private const double StiffenerHookAxisYmm = 37.4d;
+        private const double StiffenerHookAxisZmm = 22d;
+
+        /// <summary>
+        /// Gancho rigidizador 1861122 (unión genérica del visor). La barra (X local) sale a lo largo del
+        /// muro, hacia fuera del extremo. El visor lleva X local a (n.z, −n.x), Y local a −n y Z local
+        /// arriba, así que se le pasa la normal (−out.z, out.x). headAlongMm: donde está la cabeza.
+        /// </summary>
+        private static void AddStiffenerHook(
+            List<Atk60ElementPaintItem> outElements,
+            Atk60WallPaintAnchor anchor,
+            string idWall,
+            double headAlongMm,
+            double acrossMm,
+            double upMm,
+            double ux,
+            double uz,
+            double nx,
+            double nz,
+            double outX,
+            double outZ,
+            double faceSign,
+            int widthMm,
+            double wallHeightMm,
+            double wallLengthMm)
+        {
+            var hookNx = -outZ;
+            var hookNz = outX;
+            // Y local +1 cae en −n del gancho = (outZ, −outX).
+            var axisX = anchor.X + (nx * acrossMm) + (ux * headAlongMm);
+            var axisZ = anchor.Z + (nz * acrossMm) + (uz * headAlongMm);
+            Atk60FaceInsertion.OneFace(
+                outElements, anchor, idWall, StiffenerHookPath,
+                axisX - (StiffenerHookAxisYmm * outZ),
+                anchor.Y + upMm - StiffenerHookAxisZmm,
+                axisZ + (StiffenerHookAxisYmm * outX),
+                0d, 0d, hookNx, hookNz, faceSign,
+                false, headAlongMm, upMm, wallHeightMm, widthMm, wallLengthMm,
+                StiffenerHookCode, "zinc");
+        }
         private const string StiffenerFixerPath = "../../Content/DesignTools/Stl/ATK60/1850164.stl";
         private const string StiffenerFixerCode = "1850164";
         private const double StiffenerFixerOffsetMm = 200d;
@@ -103,10 +157,29 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             if (EnableTapeRemateVisualInsertion)
             {
                 outElements.Add(SideWood(anchor, idWall, originX, originZ, rotY, widthMm + 240d, -120d, 22d, 0d, "wood-orange", wallHeightMm, wallLengthMm, alongMm));
-                outElements.Add(SideWood(anchor, idWall, originX, originZ, rotY, 120d, -120d, 75d, 0d, "wood-side", wallHeightMm, wallLengthMm, alongMm));
-                outElements.Add(SideWood(anchor, idWall, originX, originZ, rotY, 120d, widthMm, 75d, 0d, "wood-side", wallHeightMm, wallLengthMm, alongMm));
+                // Primero el fenólico contra el canto; los tablones van en su cara, no en la del panel.
+                outElements.Add(SideWood(anchor, idWall, originX, originZ, rotY, 120d, -120d, TapeS3PlankDepthMm, TapeS1OrangeMm, "wood-side", wallHeightMm, wallLengthMm, alongMm));
+                outElements.Add(SideWood(anchor, idWall, originX, originZ, rotY, 120d, widthMm, TapeS3PlankDepthMm, TapeS1OrangeMm, "wood-side", wallHeightMm, wallLengthMm, alongMm));
             }
 
+            // Gancho rigidizador 1861122 (barra roscada de 210 con cabeza en T): pendiente del STL.
+            // La placa aprieta contra la cara exterior del tablón, a mitad de su ancho (60 mm de la
+            // cara del hormigón), donde pasará la barra. Las dos caras con la misma pose.
+            var outSign = atStart ? -1d : 1d;
+            var outX = ux * outSign;
+            var outZ = uz * outSign;
+            var nx = anchor.NormalX;
+            var nz = anchor.NormalZ;
+            var nLen = Math.Sqrt((nx * nx) + (nz * nz));
+            if (nLen > 1e-6)
+            {
+                nx /= nLen;
+                nz /= nLen;
+            }
+
+            var plateAlongMm = alongMm + (outSign * (TapeS1OrangeMm + TapeS3PlankDepthMm));
+            var faceSign = anchor.FaceSign >= 0d ? 1d : -1d;
+            var midPlankMm = 60d;
             var bands = HeightBands(wallHeightMm);
             for (var i = 0; i < bands.Count; i++)
             {
@@ -114,8 +187,21 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 for (var hi = 0; hi < heights.Length; hi++)
                 {
                     var upMm = bands[i].UpMm + heights[hi];
-                    AddSidePlate(outElements, anchor, idWall, alongMm, upMm, ux, uz, widthMm, wallHeightMm, wallLengthMm, true, atStart);
-                    AddSidePlate(outElements, anchor, idWall, alongMm, upMm, ux, uz, widthMm, wallHeightMm, wallLengthMm, false, atStart);
+                    for (var side = 0; side < 2; side++)
+                    {
+                        var across = side == 0 ? midPlankMm : -(widthMm + midPlankMm);
+                        AddStiffenerHook(
+                            outElements, anchor, idWall, alongMm - (outSign * StiffenerHookHeadInsideMm),
+                            across, upMm, ux, uz, nx, nz, outX, outZ, faceSign, widthMm, wallHeightMm, wallLengthMm);
+                        Atk60FaceInsertion.OneFace(
+                            outElements, anchor, idWall, PlatePath,
+                            anchor.X + (nx * across) + (ux * plateAlongMm),
+                            anchor.Y + upMm,
+                            anchor.Z + (nz * across) + (uz * plateAlongMm),
+                            0d, 0d, outX, outZ, faceSign,
+                            false, plateAlongMm, upMm, wallHeightMm, widthMm, wallLengthMm,
+                            PlateCode, "zinc");
+                    }
                 }
             }
         }
@@ -512,7 +598,7 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             double wallLengthMm,
             bool primaryFace)
         {
-            var behindMm = Atk60FaceInsertion.PanelFaceMm + TapeS14HookBehindPanelMm;
+            var behindMm = TapeS14HookAxisDepthMm;
             var across = primaryFace ? behindMm : -(widthMm + behindMm);
             var baseX = anchor.X + (nx * across);
             var baseZ = anchor.Z + (nz * across);
@@ -523,20 +609,25 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             var plateZ = baseZ + (uz * plateAlongMm);
             // Origen del gancho (en el vástago) un poco por fuera del canto: el pico queda dentro del panel.
             var holeAlongMm = endAlongMm + (Math.Sign(plateAlongMm - endAlongMm) * TapeS14HookOutOfEndMm);
-            double hookX;
-            double hookZ;
-            Atk60AdjustableCornerHardware.HookOriginOnShankMm(
-                baseX + (ux * holeAlongMm), baseZ + (uz * holeAlongMm), outX, outZ, out hookX, out hookZ);
-            // Visor: Ry(yaw)·Rx(270) lleva la Y local −1 (pico) a (outZ, −outX). Debe mirar al hormigón.
+            var holeX = baseX + (ux * holeAlongMm);
+            var holeZ = baseZ + (uz * holeAlongMm);
+            // Visor: Ry(yaw)·Rx(270) lleva la Y local −1 (pico) a (outZ, −outX). La cabeza mira al hormigón:
+            // la hendidura está en el lado del perfil que da al hormigón (boceto de Juan, 14/12).
             var towardX = primaryFace ? -nx : nx;
             var towardZ = primaryFace ? -nz : nz;
             var mirrorPico = (outZ * towardX) + (-outX * towardZ) < 0d;
+            // El eje del vástago está en Y local −2,5 del STL: reflejado pasa a +2,5. Se compensa para
+            // que siga centrado con la placa.
+            var hookYaw = Atk60AdjustableCornerHardware.HookYawRad(outX, outZ);
+            var shankY = mirrorPico ? -Atk60AdjustableCornerHardware.HookShankLocalYMm : Atk60AdjustableCornerHardware.HookShankLocalYMm;
+            var hookX = holeX + (shankY * Math.Sin(hookYaw));
+            var hookZ = holeZ + (shankY * Math.Cos(hookYaw));
             var y = anchor.Y + upMm;
             var faceSign = anchor.FaceSign >= 0d ? 1d : -1d;
             Atk60FaceInsertion.OneFace(
                 outElements, anchor, idWall, HookPath,
                 hookX, y, hookZ,
-                Atk60AdjustableCornerHardware.HookYawRad(outX, outZ),
+                hookYaw,
                 0d, outX, outZ, faceSign,
                 false, holeAlongMm, upMm, wallHeightMm, widthMm, wallLengthMm,
                 HookCode, "hook", mirrorPico);

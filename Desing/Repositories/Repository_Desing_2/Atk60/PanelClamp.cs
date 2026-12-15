@@ -209,6 +209,73 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
         /// Grapa regulable del remate. La madera no pasa de 0,15.
         /// El 600 es el recorrido de la grapa, no un permiso para alargar el tablón.
         /// </summary>
+        /// <summary>
+        /// Dos remates seguidos en la misma cara (p. ej. los dos tablones de la cara interior de una esquina)
+        /// son un solo tablón: una grapa variable de punta a punta. Cada uno ponía la suya y en el canto común
+        /// coincidían la deslizante de uno y el cuerpo del otro, girados: se quitan esas dos (15/12/2026).
+        /// </summary>
+        internal static void MergeContiguousRemateClamps(List<Atk60ElementPaintItem> elements)
+        {
+            if (elements == null || elements.Count == 0)
+            {
+                return;
+            }
+
+            var woods = new List<Atk60ElementPaintItem>();
+            foreach (var e in elements)
+            {
+                if (e != null && !e.IsEndTape && e.PieceWidthMm > 1d
+                    && string.Equals(e.ElementCode, "REMATE_WOOD", StringComparison.OrdinalIgnoreCase))
+                {
+                    woods.Add(e);
+                }
+            }
+
+            var seams = new List<Atk60ElementPaintItem>();
+            for (var i = 0; i < woods.Count; i++)
+            {
+                for (var j = 0; j < woods.Count; j++)
+                {
+                    var a = woods[i];
+                    var b = woods[j];
+                    if (i == j || a.IsMirrored != b.IsMirrored || !string.Equals(a.IdWall, b.IdWall, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    if (Math.Abs((a.LocalAlongMm + a.PieceWidthMm) - b.LocalAlongMm) <= 3d)
+                    {
+                        seams.Add(b);
+                    }
+                }
+            }
+
+            if (seams.Count == 0)
+            {
+                return;
+            }
+
+            elements.RemoveAll(e =>
+            {
+                if (e == null || (e.ElementCode != AdjustableCode && e.ElementCode != AdjustableSlideCode))
+                {
+                    return false;
+                }
+
+                foreach (var b in seams)
+                {
+                    if (e.IsMirrored == b.IsMirrored
+                        && string.Equals(e.IdWall, b.IdWall, StringComparison.Ordinal)
+                        && Math.Abs(e.LocalAlongMm - b.LocalAlongMm) <= 3d)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            });
+        }
+
         internal static void PlaceOnEndFiller(
             List<Atk60ElementPaintItem> outElements,
             Atk60WallPaintAnchor anchor,

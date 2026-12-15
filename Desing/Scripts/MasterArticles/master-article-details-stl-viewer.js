@@ -9425,6 +9425,7 @@ function bootMasterArticleDetailsStlViewer() {
                 if (elementType.toLowerCase() === 'union') {
                     const unionTemplate = await maStlDesing2EnsureAtk60ElementTemplate(item.ImportPath);
                     const unionClone = unionTemplate.clone(true);
+                    let unionAlongShift = null;
                     // Misma orientación que InsertUnion de Desing (10004220):
                     // junta vertical, muro en +X → "270" = rotation.x -90º.
                     // Cara de detrás → "90" = rotation.x +90º.
@@ -9494,14 +9495,17 @@ function bootMasterArticleDetailsStlViewer() {
                         const qReverse = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
                         unionClone.quaternion.premultiply(qReverse);
                         unionClone.scale.y = -1;
-                        // La cara de detrás sale con el golpe abajo. Medio giro sobre el
-                        // mismo eje que pone la grapa de pie la deja como el remate recto:
-                        // la parte que se golpea queda arriba. El remate recto no lleva la marca.
+                        // Remate de esquina, cara de detrás (BaseRotZ = 1): la grapa es el espejo de la de la cara
+                        // exterior. Con el medio giro de antes quedaba volcada hacia fuera de la cara y no agarraba
+                        // el tablón (15/12/2026): se refleja el eje Z local, que en mundo es la vertical.
                         const uprightOnFace = maStlDesing2ToFiniteNumber(item.BaseRotZ) > 0.5;
                         if (uprightOnFace && mirrored) {
-                            const tiltAxis = new THREE.Vector3(1, 0, 0).applyQuaternion(qYaw);
-                            const qUpright = new THREE.Quaternion().setFromAxisAngle(tiltAxis, Math.PI);
-                            unionClone.quaternion.premultiply(qUpright);
+                            unionClone.scale.z = -1;
+                            if (elementCode === '10000221') {
+                                // El saliente del cuerpo (X local 59…96) quedaba fuera del perfil de 60 mm del
+                                // panel: 59 mm hacia el tablón para que enganche en el perfil (15/12/2026).
+                                unionAlongShift = new THREE.Vector3(-59, 0, 0).applyQuaternion(unionClone.quaternion);
+                            }
                         }
                         unionClone.traverse(function (obj) {
                             if (obj && obj.isMesh && obj.material) {
@@ -9556,6 +9560,7 @@ function bootMasterArticleDetailsStlViewer() {
                         }
                     }
                     unionClone.position.set(x, y, z);
+                    if (unionAlongShift) unionClone.position.add(unionAlongShift);
                     unionClone.userData = {
                         maStlAtk60SamplePlaced: true,
                         maStlAtk60Element: true,
@@ -27268,11 +27273,9 @@ let maStlWallApplyAllHeightMm = 0;
     }
 
     /* ------------------------------------------------------------------------------------------------------------
-     * pt117u (15/11/2026) · Cotas del muro seleccionado. Por defecto (botón Cotas, «acota» de la IA, Id de Artículo)
-     * solo se acota el muro seleccionado (selección normal del visor: clic en el muro en Líneas o en el sólido en 3D,
-     * o «selecciona el muro 7» de la IA). Todo el diseño: casilla «Todo el diseño» del menú de Cotas (`all-walls`,
-     * se guarda) o «acota todo» de la IA (`maStlWallDimAllOverride`, hasta apagar Cotas). Sin muro seleccionado se ven
-     * solo los ID de los muros, para elegir uno. Las cotas siguen a la selección (maStlOnWallSelectionChanged).
+     * pt117u (15/11/2026) · Cotas del muro seleccionado. Sustituido el 15/12/2026: ahora se acotan todos los muros
+     * con su casilla de acotar marcada y la selección no limita (maStlWallDimScope). Se quitó la casilla «Todo el
+     * diseño» del menú de Cotas. «Acota el muro N» de la IA sigue acotando solo ese muro (maStlWallDimAiFocus).
      * ------------------------------------------------------------------------------------------------------------ */
     let maStlWallDimAllOverride = false;
     let maStlWallSelectionSeq = 0;
@@ -27305,10 +27308,9 @@ let maStlWallApplyAllHeightMm = 0;
     /** Alcance de las Cotas: 'ai' (enfoque de la IA), 'all', 'selected' (axes) o 'none' (nada seleccionado). */
     function maStlWallDimScope() {
         if (maStlWallDimAiFocus) return { mode: 'ai', axes: null };
-        const map = window.desing2DimKinds;
-        if (maStlWallDimAllOverride || (map && typeof map === 'object' && map['all-walls'] === true)) return { mode: 'all', axes: null };
-        const axes = maStlSelectedWallAxisIds();
-        return { mode: axes.size ? 'selected' : 'none', axes: axes };
+        /* 15/12/2026: se acotan todos los muros con su casilla de acotar marcada (_CHeckDimWall);
+         * la selección ya no limita. Solo «acota el muro N» de la IA (maStlWallDimAiFocus) acota uno. */
+        return { mode: 'all', axes: null };
     }
 
     /** ¿Las cotas del encofrado del muro `wallKey` (IdWall del payload) entran en el alcance? */

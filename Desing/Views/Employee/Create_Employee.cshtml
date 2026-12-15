@@ -18,6 +18,12 @@
     <div class="card-body">
         @using (Html.BeginForm(Model.IsEdit ? "Update_Employee" : "Create_Employee", "Employee", FormMethod.Post, new { @class = "row g-4", role = "form", @id = "frm", enctype = "multipart/form-data" }))
         {
+            if (!string.IsNullOrEmpty(TempData["EmployeeSaveError"] as string))
+            {
+                <div class="col-12">
+                    <div class="alert alert-danger mb-0" role="alert">@TempData["EmployeeSaveError"]</div>
+                </div>
+            }
             @Html.AntiForgeryToken()
             <input type="hidden" name="EmployeeID" value="@Model.EmployeeID" />
             <input type="hidden" name="IsEdit" value="@Model.IsEdit" />
