@@ -22,6 +22,11 @@ namespace Desing.Controllers
         public const string PlantillaTextColorCookieName = "tandem_plantilla_text";
         public const string PlantillaLinkHoverColorCookieName = "tandem_plantilla_link_hover";
         public const string PlantillaActiveLinkTextColorCookieName = "tandem_plantilla_active_link_text";
+        public const string PlantillaDesing2ButtonColorCookieName = "tandem_plantilla_desing2_button";
+        public const string PlantillaDesing2BackgroundColorCookieName = "tandem_plantilla_desing2_bg";
+        public const string PlantillaDesing2IconColorCookieName = "tandem_plantilla_desing2_icon";
+        public const string PlantillaDesing2ButtonTextColorCookieName = "tandem_plantilla_desing2_button_text";
+        public const string PlantillaDesing2LinkColorCookieName = "tandem_plantilla_desing2_link";
         public const string PlantillaLogoCookieName = "tandem_plantilla_logo";
         public const string PlantillaFaviconCookieName = "tandem_plantilla_favicon";
         public const string PlantillaIsDefaultCookieName = "tandem_plantilla_isdefault";
@@ -49,6 +54,11 @@ namespace Desing.Controllers
             public string LinkColor { get; set; }
             public string LinkHoverColor { get; set; }
             public string ActiveLinkTextColor { get; set; }
+            public string Desing2ButtonColor { get; set; }
+            public string Desing2BackgroundColor { get; set; }
+            public string Desing2IconColor { get; set; }
+            public string Desing2ButtonTextColor { get; set; }
+            public string Desing2LinkColor { get; set; }
             public bool IsDefault { get; set; }
         }
 
@@ -96,6 +106,11 @@ namespace Desing.Controllers
             ViewBag.PlantillaBrandTextColor = "";
             ViewBag.PlantillaBrandAccentColor = "#f29100";
             ViewBag.PlantillaActiveLinkTextColor = "#ffffff";
+            ViewBag.PlantillaDesing2ButtonColor = "#186cb7";
+            ViewBag.PlantillaDesing2BackgroundColor = "#ffffff";
+            ViewBag.PlantillaDesing2IconColor = "#ffffff";
+            ViewBag.PlantillaDesing2ButtonTextColor = "#ffffff";
+            ViewBag.PlantillaDesing2LinkColor = "#186cb7";
             ApplyPlantillaCookiesWithoutDb();
             if (pluginCadChrome)
                 ViewBag.SkipRemoteFonts = true;
@@ -265,6 +280,11 @@ namespace Desing.Controllers
                     LinkColor = p.AttLinkColor,
                     LinkHoverColor = p.AttLinkHoverColor,
                     ActiveLinkTextColor = p.AttActiveLinkTextColor,
+                    Desing2ButtonColor = p.AttDesing2ButtonColor,
+                    Desing2BackgroundColor = p.AttDesing2BackgroundColor,
+                    Desing2IconColor = p.AttDesing2IconColor,
+                    Desing2ButtonTextColor = p.AttDesing2ButtonTextColor,
+                    Desing2LinkColor = p.AttDesing2LinkColor,
                     IsDefault = p.AttIsDefault
                 })
                 .FirstOrDefault();
@@ -296,6 +316,11 @@ namespace Desing.Controllers
                     LinkColor = p.AttLinkColor,
                     LinkHoverColor = p.AttLinkHoverColor,
                     ActiveLinkTextColor = p.AttActiveLinkTextColor,
+                    Desing2ButtonColor = p.AttDesing2ButtonColor,
+                    Desing2BackgroundColor = p.AttDesing2BackgroundColor,
+                    Desing2IconColor = p.AttDesing2IconColor,
+                    Desing2ButtonTextColor = p.AttDesing2ButtonTextColor,
+                    Desing2LinkColor = p.AttDesing2LinkColor,
                     IsDefault = p.AttIsDefault
                 })
                 .FirstOrDefault();
@@ -586,6 +611,21 @@ namespace Desing.Controllers
             ViewBag.PlantillaActiveLinkTextColor = string.IsNullOrWhiteSpace(plantilla.ActiveLinkTextColor)
                 ? "#ffffff"
                 : plantilla.ActiveLinkTextColor.Trim();
+            ViewBag.PlantillaDesing2ButtonColor = string.IsNullOrWhiteSpace(plantilla.Desing2ButtonColor)
+                ? "#186cb7"
+                : plantilla.Desing2ButtonColor.Trim();
+            ViewBag.PlantillaDesing2BackgroundColor = string.IsNullOrWhiteSpace(plantilla.Desing2BackgroundColor)
+                ? "#ffffff"
+                : plantilla.Desing2BackgroundColor.Trim();
+            ViewBag.PlantillaDesing2IconColor = string.IsNullOrWhiteSpace(plantilla.Desing2IconColor)
+                ? "#ffffff"
+                : plantilla.Desing2IconColor.Trim();
+            ViewBag.PlantillaDesing2ButtonTextColor = string.IsNullOrWhiteSpace(plantilla.Desing2ButtonTextColor)
+                ? "#ffffff"
+                : plantilla.Desing2ButtonTextColor.Trim();
+            ViewBag.PlantillaDesing2LinkColor = string.IsNullOrWhiteSpace(plantilla.Desing2LinkColor)
+                ? "#186cb7"
+                : plantilla.Desing2LinkColor.Trim();
 
             // Si cookies de marca van atrasadas respecto a la plantilla resuelta (p. ej. tras Edit),
             // las reescribimos para Login/Account y siguientes requests sin BD.
@@ -636,10 +676,24 @@ namespace Desing.Controllers
                 row != null ? row.Color : null,
                 row != null ? row.BrandTextColor : null,
                 row != null ? row.LinkHoverColor : null,
-                row != null ? row.ActiveLinkTextColor : null);
+                row != null ? row.ActiveLinkTextColor : null,
+                row != null ? row.Desing2ButtonColor : null,
+                row != null ? row.Desing2BackgroundColor : null,
+                row != null ? row.Desing2IconColor : null,
+                row != null ? row.Desing2ButtonTextColor : null,
+                row != null ? row.Desing2LinkColor : null);
         }
 
-        private void WritePlantillaColorCookies(string color, string textColor, string linkHoverColor, string activeLinkTextColor)
+        private void WritePlantillaColorCookies(
+            string color,
+            string textColor,
+            string linkHoverColor,
+            string activeLinkTextColor,
+            string desing2ButtonColor,
+            string desing2BackgroundColor,
+            string desing2IconColor,
+            string desing2ButtonTextColor,
+            string desing2LinkColor)
         {
             WritePlainCookie(PlantillaColorCookieName, NormalizeHexCookie(color, MaterioDefaultColor));
             var text = NormalizeHexCookie(textColor, "");
@@ -651,6 +705,21 @@ namespace Desing.Controllers
             var activeText = NormalizeHexCookie(activeLinkTextColor, "#ffffff");
             if (!string.IsNullOrWhiteSpace(activeText))
                 WritePlainCookie(PlantillaActiveLinkTextColorCookieName, activeText);
+            var buttonColor = NormalizeHexCookie(desing2ButtonColor, "#186cb7");
+            if (!string.IsNullOrWhiteSpace(buttonColor))
+                WritePlainCookie(PlantillaDesing2ButtonColorCookieName, buttonColor);
+            var bgColor = NormalizeHexCookie(desing2BackgroundColor, "#ffffff");
+            if (!string.IsNullOrWhiteSpace(bgColor))
+                WritePlainCookie(PlantillaDesing2BackgroundColorCookieName, bgColor);
+            var iconColor = NormalizeHexCookie(desing2IconColor, "#ffffff");
+            if (!string.IsNullOrWhiteSpace(iconColor))
+                WritePlainCookie(PlantillaDesing2IconColorCookieName, iconColor);
+            var buttonTextColor = NormalizeHexCookie(desing2ButtonTextColor, "#ffffff");
+            if (!string.IsNullOrWhiteSpace(buttonTextColor))
+                WritePlainCookie(PlantillaDesing2ButtonTextColorCookieName, buttonTextColor);
+            var linkColor = NormalizeHexCookie(desing2LinkColor, "#186cb7");
+            if (!string.IsNullOrWhiteSpace(linkColor))
+                WritePlainCookie(PlantillaDesing2LinkColorCookieName, linkColor);
         }
 
         private void ApplyPlantillaCookiesWithoutDb()
@@ -659,6 +728,11 @@ namespace Desing.Controllers
             var text = ReadCookieValue(PlantillaTextColorCookieName);
             var linkHover = ReadCookieValue(PlantillaLinkHoverColorCookieName);
             var activeLinkText = ReadCookieValue(PlantillaActiveLinkTextColorCookieName);
+            var desing2ButtonColor = ReadCookieValue(PlantillaDesing2ButtonColorCookieName);
+            var desing2BackgroundColor = ReadCookieValue(PlantillaDesing2BackgroundColorCookieName);
+            var desing2IconColor = ReadCookieValue(PlantillaDesing2IconColorCookieName);
+            var desing2ButtonTextColor = ReadCookieValue(PlantillaDesing2ButtonTextColorCookieName);
+            var desing2LinkColor = ReadCookieValue(PlantillaDesing2LinkColorCookieName);
             if (LooksLikeHex(color))
                 ViewBag.PlantillaColor = color;
             if (LooksLikeHex(text))
@@ -667,6 +741,16 @@ namespace Desing.Controllers
                 ViewBag.PlantillaLinkHoverColor = linkHover;
             if (LooksLikeHex(activeLinkText))
                 ViewBag.PlantillaActiveLinkTextColor = activeLinkText;
+            if (LooksLikeHex(desing2ButtonColor))
+                ViewBag.PlantillaDesing2ButtonColor = desing2ButtonColor;
+            if (LooksLikeHex(desing2BackgroundColor))
+                ViewBag.PlantillaDesing2BackgroundColor = desing2BackgroundColor;
+            if (LooksLikeHex(desing2IconColor))
+                ViewBag.PlantillaDesing2IconColor = desing2IconColor;
+            if (LooksLikeHex(desing2ButtonTextColor))
+                ViewBag.PlantillaDesing2ButtonTextColor = desing2ButtonTextColor;
+            if (LooksLikeHex(desing2LinkColor))
+                ViewBag.PlantillaDesing2LinkColor = desing2LinkColor;
 
             var isDefault = ReadCookieValue(PlantillaIsDefaultCookieName);
             if (!string.Equals(isDefault, "0", StringComparison.Ordinal))

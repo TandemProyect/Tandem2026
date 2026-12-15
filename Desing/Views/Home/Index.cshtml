@@ -17,6 +17,7 @@
     {
 
         culture = ci,
+        loadingHome = Common.PluginCad_LoadingHome,
 
         rowsSuffix = Common.Dt_Rows_N,
 
@@ -131,6 +132,84 @@
                 flex-direction: column;
 
                 min-height: 0;
+
+            }
+
+            .home-dash-loader-host {
+
+                position: relative;
+
+            }
+
+            .home-dash-loader {
+
+                position: absolute;
+
+                inset: 0;
+
+                display: flex;
+
+                align-items: center;
+
+                justify-content: center;
+
+                padding: 0.75rem;
+
+                background: color-mix(in srgb, #fff 78%, transparent);
+
+                z-index: 20;
+
+                opacity: 0;
+
+                visibility: hidden;
+
+                pointer-events: none;
+
+                transition: opacity .16s ease;
+
+            }
+
+            .home-dash-loader.is-visible {
+
+                opacity: 1;
+
+                visibility: visible;
+
+            }
+
+            .home-dash-loader__inner {
+
+                display: inline-flex;
+
+                align-items: center;
+
+                gap: 0.45rem;
+
+                padding: 0.4rem 0.6rem;
+
+                border-radius: 0.45rem;
+
+                border: 1px solid rgba(108, 117, 125, 0.28);
+
+                background: #fff;
+
+                color: #6d6a7c;
+
+                font-size: 0.75rem;
+
+                line-height: 1.15;
+
+                box-shadow: 0 2px 8px rgba(67, 89, 113, 0.15);
+
+            }
+
+            .home-dash-loader .spinner-border {
+
+                width: 0.9rem;
+
+                height: 0.9rem;
+
+                border-width: 0.14em;
 
             }
 
@@ -1898,9 +1977,9 @@
             .home-dash-shell .dataTables_wrapper .dataTables_paginate .paginate_button.current,
             .home-dash-shell .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
 
-                color: #2e263d !important;
+                color: var(--tandem-surface-link, #2e263d) !important;
 
-                -webkit-text-fill-color: #2e263d !important;
+                -webkit-text-fill-color: var(--tandem-surface-link, #2e263d) !important;
 
                 background: transparent !important;
 
@@ -1952,7 +2031,7 @@
 
                 border: 1px solid #c5ced8 !important;
 
-                color: #6d6a7c !important;
+                color: var(--tandem-surface-link, #6d6a7c) !important;
 
                 filter: none;
 
@@ -1972,7 +2051,7 @@
 
                 border: 1px solid #c5ced8 !important;
 
-                color: #4b465c !important;
+                color: var(--tandem-surface-link, #4b465c) !important;
 
             }
 
@@ -1983,7 +2062,7 @@
             .home-dash-shell .dt-button-collection h6,
             .home-dash-shell .dt-button-collection .dt-button-collection-title {
 
-                color: #6d6a7c !important;
+                color: var(--tandem-surface-link, #6d6a7c) !important;
 
                 background: transparent !important;
 
@@ -2001,7 +2080,7 @@
 
                 background-color: transparent !important;
 
-                color: #4b465c !important;
+                color: var(--tandem-surface-link, #4b465c) !important;
 
                 border: 0 !important;
 
@@ -2018,7 +2097,7 @@
 
                 background-color: #f4f5f7 !important;
 
-                color: #4b465c !important;
+                color: var(--tandem-surface-link, #4b465c) !important;
 
             }
 
@@ -2829,9 +2908,136 @@
 
         }
 
+        var dashLoaderTimers = {};
+
+        function dashLoaderKey(tableSelector) {
+
+            return (tableSelector || '').replace('#', '');
+
+        }
+
+        function dashResolveLoaderHost($table) {
+
+            if (!$table || !$table.length) return null;
+
+            var $tabPane = $table.closest('.tab-pane');
+
+            if ($tabPane.length) return $tabPane;
+
+            var $cardBody = $table.closest('.card-body');
+
+            if ($cardBody.length) return $cardBody;
+
+            return $table.parent();
+
+        }
+
+        function dashEnsureLoader(tableSelector) {
+
+            var $table = $(tableSelector);
+
+            if (!$table.length) return null;
+
+            var key = dashLoaderKey(tableSelector);
+
+            var $host = dashResolveLoaderHost($table);
+
+            if (!$host || !$host.length) return null;
+
+            $host.addClass('home-dash-loader-host');
+
+            var selector = '.home-dash-loader[data-dash-loader-for="' + key + '"]';
+
+            var $loader = $host.children(selector);
+
+            if ($loader.length) return $loader;
+
+            var loadingText = (dashDt && dashDt.loadingHome) ? dashDt.loadingHome : 'Cargando…';
+
+            $loader = $('<div class="home-dash-loader" aria-live="polite" aria-busy="true"></div>')
+                .attr('data-dash-loader-for', key)
+                .append(
+                    $('<div class="home-dash-loader__inner"></div>')
+                        .append('<span class="spinner-border text-primary" role="status" aria-hidden="true"></span>')
+                        .append($('<span></span>').text(loadingText))
+                );
+
+            $host.append($loader);
+
+            return $loader;
+
+        }
+
+        function dashSetLoaderVisible(tableSelector, visible) {
+
+            var $loader = dashEnsureLoader(tableSelector);
+
+            if (!$loader || !$loader.length) return;
+
+            var key = dashLoaderKey(tableSelector);
+
+            if (dashLoaderTimers[key]) {
+
+                window.clearTimeout(dashLoaderTimers[key]);
+
+                dashLoaderTimers[key] = null;
+
+            }
+
+            if (visible) {
+
+                $loader.addClass('is-visible');
+
+                return;
+
+            }
+
+            dashLoaderTimers[key] = window.setTimeout(function () {
+
+                $loader.removeClass('is-visible');
+
+                dashLoaderTimers[key] = null;
+
+            }, 90);
+
+        }
+
+        function dashBindTableLoader(tableSelector) {
+
+            var $table = $(tableSelector);
+
+            if (!$table.length || $table.data('dash-loader-bound') === 1) return;
+
+            $table.data('dash-loader-bound', 1);
+
+            dashSetLoaderVisible(tableSelector, true);
+
+            $table.on('preXhr.dt.dashLoader', function () {
+
+                dashSetLoaderVisible(tableSelector, true);
+
+            });
+
+            $table.on('processing.dt.dashLoader', function (e, settings, processing) {
+
+                dashSetLoaderVisible(tableSelector, !!processing);
+
+            });
+
+            $table.on('xhr.dt.dashLoader draw.dt.dashLoader error.dt.dashLoader init.dt.dashLoader', function () {
+
+                dashSetLoaderVisible(tableSelector, false);
+
+            });
+
+        }
+
 
 
         $(document).ready(function () {
+
+            ['#DashJobs', '#DashOffers', '#DashClients', '#DashDesigns', '#DashClientDesigns', '#DashAllDesigns', '#DashDesignPhotos']
+                .forEach(dashBindTableLoader);
 
             $('#DashJobs').DataTable(tandemDashRecentOptions('@Url.Action("ListDashboardJobs", "Home")', [
 

@@ -41,20 +41,85 @@
             }
         });
 
-        function syncHexPair(pickerSel, inputSel) {
+        function syncHexPair(pickerSel, inputSel, onChanged) {
             var $p = $(pickerSel), $i = $(inputSel);
-            $p.on('input change', function () { $i.val(this.value); applyBrandPreview(); });
+            $p.on('input change', function () {
+                $i.val(this.value);
+                if (typeof onChanged === 'function') { onChanged(); }
+            });
             $i.on('input change', function () {
                 var v = this.value;
                 if (/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/.test(v)) { $p.val(v); }
-                applyBrandPreview();
+                if (typeof onChanged === 'function') { onChanged(); }
             });
         }
-        syncHexPair('#AttBrandAccentPicker', '#AttBrandAccentColor');
-        syncHexPair('#AttBrandTextColorPicker', '#AttBrandTextColor');
-        syncHexPair('#AttLinkColorPicker', '#AttLinkColor');
-        syncHexPair('#AttLinkHoverColorPicker', '#AttLinkHoverColor');
-        syncHexPair('#AttActiveLinkTextColorPicker', '#AttActiveLinkTextColor');
+        syncHexPair('#AttBrandAccentPicker', '#AttBrandAccentColor', applyBrandPreview);
+        syncHexPair('#AttBrandTextColorPicker', '#AttBrandTextColor', applyBrandPreview);
+        syncHexPair('#AttLinkColorPicker', '#AttLinkColor', applyBrandPreview);
+        syncHexPair('#AttLinkHoverColorPicker', '#AttLinkHoverColor', applyBrandPreview);
+        syncHexPair('#AttActiveLinkTextColorPicker', '#AttActiveLinkTextColor', applyBrandPreview);
+
+        function readHexOrDefault(inputSel, fallback) {
+            var value = ($(inputSel).val() || '').trim();
+            return /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/.test(value) ? value : fallback;
+        }
+
+        function setImportantStyle(selector, propertyName, value) {
+            $(selector).each(function () {
+                if (this && this.style && this.style.setProperty) {
+                    this.style.setProperty(propertyName, value, 'important');
+                }
+            });
+        }
+
+        function applyDesing2Preview() {
+            var buttonColor = readHexOrDefault('#AttDesing2ButtonColor', '#186cb7');
+            var backgroundColor = readHexOrDefault('#AttDesing2BackgroundColor', '#ffffff');
+            var iconColor = readHexOrDefault('#AttDesing2IconColor', '#ffffff');
+            var buttonTextColor = readHexOrDefault('#AttDesing2ButtonTextColor', '#ffffff');
+            var linkColor = readHexOrDefault('#AttDesing2LinkColor', '#186cb7');
+
+            $('#desing2PreviewToolbar, #desing2PreviewTopToolbar, #desing2PreviewSideHeader, #desing2PreviewLeftToolActive').css({
+                background: buttonColor,
+                color: iconColor,
+                borderColor: buttonColor
+            });
+            $('#desing2PreviewButton, #desing2PreviewBottomPrimaryBtn, #desing2PreviewSideAcceptBtn, #desing2PreviewSideTabActive, #desing2PreviewStatusTag, #desing2PreviewTopChipA').css({
+                background: buttonColor,
+                color: buttonTextColor,
+                borderColor: buttonColor
+            });
+            setImportantStyle('#desing2PreviewButton, #desing2PreviewBottomPrimaryBtn, #desing2PreviewSideAcceptBtn, #desing2PreviewSideTabActive, #desing2PreviewStatusTag, #desing2PreviewTopChipA', 'color', buttonTextColor);
+            setImportantStyle('#desing2PreviewButton .icon-base, #desing2PreviewBottomPrimaryBtn .icon-base, #desing2PreviewSideAcceptBtn .icon-base', 'color', buttonTextColor);
+            $('#desing2PreviewTopIconBtnA, #desing2PreviewTopIconBtnB, #desing2PreviewTopIconBtnC').css({
+                color: iconColor,
+                borderColor: iconColor
+            });
+            $('#desing2PreviewTopChipB').css({
+                background: 'transparent',
+                color: buttonTextColor,
+                borderColor: iconColor
+            });
+
+            $('#desing2PreviewCanvas, #desing2PreviewBottom, #desing2PreviewBottomViewport, #desing2PreviewStage').css('background', backgroundColor);
+
+            $('#desing2PreviewLink, #desing2PreviewGhostBtn, #desing2PreviewBottomLink, #desing2PreviewBottomGhostBtn, #desing2PreviewSideTabInactive, #desing2PreviewCube, #desing2PreviewCameraMode, #desing2PreviewStageHint, #desing2PreviewStageChip, #desing2PreviewHudF8, #desing2PreviewHudOffset, #desing2PreviewLeftToolA, #desing2PreviewLeftToolB, #desing2PreviewLeftToolC, #desing2PreviewStatusLink, #desing2PreviewStatusLink2, #desing2PreviewStatusLink3').css({
+                color: linkColor,
+                borderColor: linkColor
+            });
+            $('#desing2PreviewSideTabInactive').css('background', 'transparent');
+
+            $('#desing2PreviewBottomGuide').css({
+                color: linkColor,
+                borderColor: linkColor
+            });
+        }
+
+        syncHexPair('#AttDesing2ButtonColorPicker', '#AttDesing2ButtonColor', applyDesing2Preview);
+        syncHexPair('#AttDesing2BackgroundColorPicker', '#AttDesing2BackgroundColor', applyDesing2Preview);
+        syncHexPair('#AttDesing2IconColorPicker', '#AttDesing2IconColor', applyDesing2Preview);
+        syncHexPair('#AttDesing2ButtonTextColorPicker', '#AttDesing2ButtonTextColor', applyDesing2Preview);
+        syncHexPair('#AttDesing2LinkColorPicker', '#AttDesing2LinkColor', applyDesing2Preview);
 
         function applyBrandPreview() {
             var full = ($('#AttBrandText').val() || 'T Desing.net').trim();
@@ -71,6 +136,7 @@
         }
         $('#AttBrandText').on('input change', applyBrandPreview);
         applyBrandPreview();
+        applyDesing2Preview();
 
         $logo.on('input change', function () {
             var v = this.value;

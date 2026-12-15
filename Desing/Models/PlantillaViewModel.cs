@@ -62,6 +62,36 @@ namespace Desing.Models
             ErrorMessageResourceName = "Val_ActiveLinkTextColorHexFormat")]
         public string AttActiveLinkTextColor { get; set; } = "#ffffff";
 
+        [StringLength(20)]
+        [RegularExpression(@"^$|^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$",
+            ErrorMessageResourceType = typeof(Desing.Resources.Plantilla),
+            ErrorMessageResourceName = "Val_Desing2ButtonColorHexFormat")]
+        public string AttDesing2ButtonColor { get; set; } = "#186cb7";
+
+        [StringLength(20)]
+        [RegularExpression(@"^$|^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$",
+            ErrorMessageResourceType = typeof(Desing.Resources.Plantilla),
+            ErrorMessageResourceName = "Val_Desing2BackgroundColorHexFormat")]
+        public string AttDesing2BackgroundColor { get; set; } = "#ffffff";
+
+        [StringLength(20)]
+        [RegularExpression(@"^$|^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$",
+            ErrorMessageResourceType = typeof(Desing.Resources.Plantilla),
+            ErrorMessageResourceName = "Val_Desing2IconColorHexFormat")]
+        public string AttDesing2IconColor { get; set; } = "#ffffff";
+
+        [StringLength(20)]
+        [RegularExpression(@"^$|^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$",
+            ErrorMessageResourceType = typeof(Desing.Resources.Plantilla),
+            ErrorMessageResourceName = "Val_Desing2ButtonTextColorHexFormat")]
+        public string AttDesing2ButtonTextColor { get; set; } = "#ffffff";
+
+        [StringLength(20)]
+        [RegularExpression(@"^$|^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$",
+            ErrorMessageResourceType = typeof(Desing.Resources.Plantilla),
+            ErrorMessageResourceName = "Val_Desing2LinkColorHexFormat")]
+        public string AttDesing2LinkColor { get; set; } = "#186cb7";
+
         [Required(
             ErrorMessageResourceType = typeof(Desing.Resources.Plantilla),
             ErrorMessageResourceName = "Val_LogoPathRequired")]

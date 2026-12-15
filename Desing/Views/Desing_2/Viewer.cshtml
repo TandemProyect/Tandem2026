@@ -4,6 +4,11 @@
     ViewBag.Title = "Diseño — visor STL";
     Layout = "~/Views/Shared/_LayoutMaterio.cshtml";
     ViewBag.SkipIntranetDataTables = true;
+    var desing2ButtonColor = (ViewBag.PlantillaDesing2ButtonColor as string) ?? "#186cb7";
+    var desing2BackgroundColor = (ViewBag.PlantillaDesing2BackgroundColor as string) ?? "#ffffff";
+    var desing2IconColor = (ViewBag.PlantillaDesing2IconColor as string) ?? "#ffffff";
+    var desing2ButtonTextColor = (ViewBag.PlantillaDesing2ButtonTextColor as string) ?? "#ffffff";
+    var desing2LinkColor = (ViewBag.PlantillaDesing2LinkColor as string) ?? "#186cb7";
 }
 @*
     Desing_2 / Viewer — Three.js STL. Barra única: logo plantilla + contexto obra/oferta/diseño (izq.);
@@ -13,32 +18,39 @@
 {
     @Html.Partial("~/Views/MasterArticles/_MasterArticleStlPreviewStyles.cshtml")
     <style>
+        .desing2-stl-view-scope {
+            --desing2-viewer-button-color: @desing2ButtonColor;
+            --desing2-viewer-background-color: @desing2BackgroundColor;
+            --desing2-viewer-icon-color: @desing2IconColor;
+            --desing2-viewer-button-text-color: @desing2ButtonTextColor;
+            --desing2-viewer-link-color: @desing2LinkColor;
+        }
         /* Barra única: logo + contexto (izquierda); iconos + Volver (derecha) — color plantilla */
         .desing2-stl-view-scope #master-article-stl-viewer-toolbar.desing2-stl-actions-toolbar {
-            background-color: #186cb7 !important;
+            background-color: var(--desing2-viewer-button-color) !important;
             border-bottom-color: rgba(255, 255, 255, 0.22) !important;
             min-height: calc(44px + 0.75rem);
         }
         .desing2-stl-view-scope #master-article-stl-viewer-toolbar .btn-outline-secondary,
         .desing2-stl-view-scope #master-article-stl-viewer-toolbar .btn-outline-secondary i,
         .desing2-stl-view-scope #master-article-stl-viewer-toolbar .btn-outline-secondary svg {
-            color: #fff !important;
+            color: var(--desing2-viewer-icon-color) !important;
             border-color: rgba(255, 255, 255, 0.55) !important;
         }
         .desing2-stl-view-scope #master-article-stl-viewer-toolbar .btn-outline-secondary:hover,
         .desing2-stl-view-scope #master-article-stl-viewer-toolbar .btn-outline-secondary:focus {
             background: rgba(255, 255, 255, 0.18) !important;
-            color: #fff !important;
-            border-color: #fff !important;
+            color: var(--desing2-viewer-icon-color) !important;
+            border-color: var(--desing2-viewer-icon-color) !important;
         }
         .desing2-stl-view-scope #master-article-stl-viewer-toolbar .btn-outline-secondary.active,
         .desing2-stl-view-scope #master-article-stl-viewer-toolbar .btn-check:checked + .btn-outline-secondary {
             background: rgba(0, 0, 0, 0.2) !important;
-            color: #fff !important;
-            border-color: #fff !important;
+            color: var(--desing2-viewer-icon-color) !important;
+            border-color: var(--desing2-viewer-icon-color) !important;
         }
         .desing2-stl-view-scope #master-article-stl-viewer-toolbar .desing2-stl-toolbar-context {
-            color: #fff !important;
+            color: var(--desing2-viewer-icon-color) !important;
         }
         /* Botones del visor fuera de la barra azul: texto/iconos fijos en el azul de marca.
            Excepto los de fondo de color (Aceptar de los modales del visor: muro curvo, DWG, boceto, mapa...):
@@ -47,36 +59,42 @@
         .desing2-stl-view-scope .btn:not(:is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-dark)) i,
         .desing2-stl-view-scope .btn:not(:is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-dark)) svg,
         .desing2-stl-view-scope .btn:not(:is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-dark)) .icon-base {
-            color: #186cb7 !important;
+            color: var(--desing2-viewer-link-color) !important;
         }
         .desing2-stl-view-scope :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-dark),
-        .desing2-stl-view-scope :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-dark) :is(i, svg, .icon-base) {
-            color: #fff !important;
+        .desing2-stl-view-scope #desing2-stl-hover-side-panel .desing2-stl-hover-side-panel__tabs-bar .nav-tabs .nav-link.active {
+            color: var(--desing2-viewer-button-text-color) !important;
+        }
+        .desing2-stl-view-scope :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-dark) :is(i, svg, .icon-base),
+        .desing2-stl-view-scope #desing2-stl-hover-side-panel .desing2-stl-hover-side-panel__tabs-bar .nav-tabs .nav-link.active :is(i, svg, .icon-base) {
+            color: var(--desing2-viewer-icon-color) !important;
         }
         .desing2-stl-view-scope .btn-outline-secondary {
-            border-color: rgba(24, 108, 183, 0.45) !important;
+            border-color: color-mix(in srgb, var(--desing2-viewer-link-color) 45%, transparent) !important;
         }
-        /* Panel lateral de Configuración: el botón Aceptar va sobre fondo azul → texto blanco fijo. */
+        /* Panel lateral de Configuración: botón Aceptar sobre fondo azul con texto configurable. */
         .desing2-stl-view-scope #desing2-stl-hover-side-panel .desing2-stl-config-accept-btn,
+        .desing2-stl-view-scope #desing2-stl-hover-side-panel .desing2-stl-config-accept-btn .desing2-stl-config-accept-label {
+            color: var(--desing2-viewer-button-text-color) !important;
+        }
         .desing2-stl-view-scope #desing2-stl-hover-side-panel .desing2-stl-config-accept-btn i,
         .desing2-stl-view-scope #desing2-stl-hover-side-panel .desing2-stl-config-accept-btn svg,
-        .desing2-stl-view-scope #desing2-stl-hover-side-panel .desing2-stl-config-accept-btn .icon-base,
-        .desing2-stl-view-scope #desing2-stl-hover-side-panel .desing2-stl-config-accept-btn .desing2-stl-config-accept-label {
-            color: #fff !important;
+        .desing2-stl-view-scope #desing2-stl-hover-side-panel .desing2-stl-config-accept-btn .icon-base {
+            color: var(--desing2-viewer-icon-color) !important;
         }
-        /* Pestañas del panel lateral: texto azul fijo; la activa siempre fondo azul con texto blanco. */
+        /* Pestañas del panel lateral: inactiva en color link; activa en fondo azul con texto configurable. */
         .desing2-stl-view-scope #desing2-stl-hover-side-panel .desing2-stl-hover-side-panel__tabs-bar .nav-tabs .nav-link {
-            color: #186cb7 !important;
+            color: var(--desing2-viewer-link-color) !important;
         }
         .desing2-stl-view-scope #desing2-stl-hover-side-panel .desing2-stl-hover-side-panel__tabs-bar .nav-tabs .nav-link.active {
-            background-color: #186cb7 !important;
-            border-color: #186cb7 !important;
-            color: #fff !important;
+            background-color: var(--desing2-viewer-button-color) !important;
+            border-color: var(--desing2-viewer-button-color) !important;
+            color: var(--desing2-viewer-button-text-color) !important;
         }
         .desing2-stl-view-scope #desing2-stl-hover-side-panel .desing2-stl-hover-side-panel__tabs-bar .nav-tabs .nav-link.active i,
         .desing2-stl-view-scope #desing2-stl-hover-side-panel .desing2-stl-hover-side-panel__tabs-bar .nav-tabs .nav-link.active svg,
         .desing2-stl-view-scope #desing2-stl-hover-side-panel .desing2-stl-hover-side-panel__tabs-bar .nav-tabs .nav-link.active .icon-base {
-            color: #fff !important;
+            color: var(--desing2-viewer-icon-color) !important;
         }
         /* Fondos blancos fijos para los menús de herramientas del visor (también en modo oscuro). */
         #desing2-article-stl,
@@ -90,7 +108,7 @@
         .desing2-stl-view-scope .desing2-article-stl__head,
         .desing2-stl-view-scope .plugin-blocks__tools,
         .desing2-stl-view-scope .plugin-blocks__tool:not(.is-on) {
-            background-color: #ffffff !important;
+            background-color: var(--desing2-viewer-background-color) !important;
         }
         .desing2-stl-toolbar-leading {
             flex-basis: 12rem;
@@ -296,7 +314,7 @@
             align-items: center;
             gap: 0.25rem;
             padding: 1.5rem 1rem;
-            border: 2px dashed rgba(24, 108, 183, 0.45);
+            border: 2px dashed color-mix(in srgb, var(--desing2-viewer-link-color) 45%, transparent);
             border-radius: 0.5rem;
             text-align: center;
             cursor: pointer;
@@ -305,8 +323,8 @@
         .desing2-dwg-import__drop:hover,
         .desing2-dwg-import__drop:focus-visible,
         .desing2-dwg-import__drop.is-dragover {
-            border-color: #186cb7;
-            background-color: rgba(24, 108, 183, 0.08);
+            border-color: var(--desing2-viewer-link-color);
+            background-color: color-mix(in srgb, var(--desing2-viewer-link-color) 8%, transparent);
             outline: none;
         }
         .desing2-dwg-import__drop.has-file {
@@ -315,7 +333,7 @@
         }
         .desing2-dwg-import__drop-icon {
             font-size: 2rem;
-            color: #186cb7;
+            color: var(--desing2-viewer-link-color);
         }
         .desing2-dwg-import__preview {
             display: block;
@@ -323,7 +341,7 @@
             height: 240px;
             border: 1px solid rgba(0, 0, 0, 0.12);
             border-radius: 0.375rem;
-            background-color: #fff;
+            background-color: var(--desing2-viewer-background-color);
         }
         .desing2-dwg-import__layers {
             max-height: 180px;

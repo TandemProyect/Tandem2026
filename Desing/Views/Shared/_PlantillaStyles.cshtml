@@ -25,6 +25,7 @@
     var _linkForLightBg = !string.IsNullOrWhiteSpace(_plantillaLinkRaw) && !IsLightColor(_linkColor) ? _linkColor : null;
     var _contentLinkColor = _linkForLightBg ?? _brandText ?? _plantillaColor;
     var _menuIdleColor = _linkForLightBg ?? _brandText ?? _plantillaColor;
+    var _listActionTextColor = string.IsNullOrWhiteSpace(_plantillaLinkRaw) ? "#ffffff" : _menuIdleColor;
     // Color de enlace para superficies claras (menús desplegables, barra superior, botones sin fondo):
     // si el color de enlace de la plantilla es claro (p. ej. blanco, pensado para el menú activo sobre
     // el color de marca) no se vería sobre blanco; se usa entonces el primer color oscuro disponible.
@@ -121,6 +122,7 @@
         --tandem-link-hover: @_linkHoverColor;
         --tandem-surface-link: @_surfaceLinkColor;
         --tandem-content-link: @_contentLinkColor;
+        --tandem-list-action-text: @_listActionTextColor;
         --bs-primary: @_plantillaColor !important;
         --bs-primary-rgb: var(--tandem-primary-rgb, 52, 157, 125);
         --bs-link-color: @_linkColor !important;
@@ -342,7 +344,7 @@
     .dataTables_wrapper .dt-buttons .btn-secondary {
         background-color: var(--tandem-primary) !important;
         border-color: var(--tandem-primary) !important;
-        color: #fff !important;
+        color: @_listActionTextColor !important;
     }
     .dt-buttons .btn:hover,
     .dt-buttons .dt-button:hover,
@@ -355,7 +357,7 @@
     .dt-buttons .dt-button.active {
         background-color: var(--tandem-primary) !important;
         border-color: var(--tandem-primary) !important;
-        color: #fff !important;
+        color: @_listActionTextColor !important;
         filter: brightness(0.92);
     }
     /* Menu desplegable de los botones (Collection) */
@@ -378,7 +380,7 @@
     .dt-button-collection .dropdown-item,
     .dt-button-collection button.dt-button {
         background-color: transparent !important;
-        color: #fff !important;
+        color: @_listActionTextColor !important;
         border: 0 !important;
     }
     .dt-button-collection .dt-button:hover,
@@ -387,7 +389,7 @@
     .dt-button-collection .dropdown-item.active,
     .dt-button-collection .dropdown-item:active {
         background-color: rgba(255, 255, 255, 0.15) !important;
-        color: #fff !important;
+        color: @_listActionTextColor !important;
     }
     /* Separadores entre secciones */
     .dt-button-collection .dropdown-divider {
@@ -450,12 +452,19 @@
        (en Materio su hover es un tinte claro: texto de marca, no blanco), link y la toolbar del visor
        siguen con el color de marca. El visor Desing_2 tiene su propia regla (.desing2-stl-view-scope
        .btn en Views/Desing_2/Viewer.cshtml), que tambien excluye los botones de fondo de color. */
-    html :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-dark),
-    html :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-dark):is(:hover, :focus, :focus-visible, :active, .active, .show, :disabled, .disabled),
     html .dt-buttons :is(.btn, .dt-button),
     html .dt-buttons :is(.btn, .dt-button):is(:hover, :focus, :active, .active),
     html .dt-button-collection :is(.dt-button, .dropdown-item),
     html .dt-button-collection :is(.dt-button, .dropdown-item):is(:hover, :active, .active) {
+        --bs-btn-color: @_listActionTextColor;
+        --bs-btn-hover-color: @_listActionTextColor;
+        --bs-btn-active-color: @_listActionTextColor;
+        --bs-btn-disabled-color: @_listActionTextColor;
+        color: @_listActionTextColor !important;
+    }
+
+    html :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-dark),
+    html :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-dark):is(:hover, :focus, :focus-visible, :active, .active, .show, :disabled, .disabled) {
         --bs-btn-color: #fff;
         --bs-btn-hover-color: #fff;
         --bs-btn-active-color: #fff;
@@ -469,8 +478,21 @@
     html :is(.dropdown-item.active, .dropdown-item:active, .list-group-item.active, .page-item.active .page-link, .page-link.active) :is(i, svg, .icon-base) {
         color: #fff !important;
     }
+    html .dt-buttons :is(.btn, .dt-button) :is(i, svg, .icon-base),
+    html .dt-button-collection :is(.dt-button, .dropdown-item) :is(i, svg, .icon-base) {
+        color: @_listActionTextColor !important;
+    }
     html .dt-button-collection :is(.dropdown-header, h6, .dt-button-collection-title) {
-        color: rgba(255, 255, 255, 0.85) !important;
+        color: @_listActionTextColor !important;
+    }
+
+    /* Botones de alta en listados (muchos index usan btn-primary text-white): igualamos al color de links del menú. */
+    html .btn.btn-primary.text-white,
+    html .btn.btn-primary.text-white:is(:hover, :focus, :focus-visible, :active, .active) {
+        color: @_listActionTextColor !important;
+    }
+    html .btn.btn-primary.text-white :is(i, svg, .icon-base) {
+        color: @_listActionTextColor !important;
     }
 </style>
 @functions {

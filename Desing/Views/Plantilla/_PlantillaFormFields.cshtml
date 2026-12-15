@@ -9,123 +9,352 @@
     var linkCol = string.IsNullOrWhiteSpace(Model.AttLinkColor) ? "" : Model.AttLinkColor.Trim();
     var linkHoverCol = string.IsNullOrWhiteSpace(Model.AttLinkHoverColor) ? "#6c757d" : Model.AttLinkHoverColor.Trim();
     var activeLinkTextCol = string.IsNullOrWhiteSpace(Model.AttActiveLinkTextColor) ? "#ffffff" : Model.AttActiveLinkTextColor.Trim();
+    var desing2ButtonCol = string.IsNullOrWhiteSpace(Model.AttDesing2ButtonColor) ? "#186cb7" : Model.AttDesing2ButtonColor.Trim();
+    var desing2BackgroundCol = string.IsNullOrWhiteSpace(Model.AttDesing2BackgroundColor) ? "#ffffff" : Model.AttDesing2BackgroundColor.Trim();
+    var desing2IconCol = string.IsNullOrWhiteSpace(Model.AttDesing2IconColor) ? "#ffffff" : Model.AttDesing2IconColor.Trim();
+    var desing2ButtonTextCol = string.IsNullOrWhiteSpace(Model.AttDesing2ButtonTextColor) ? "#ffffff" : Model.AttDesing2ButtonTextColor.Trim();
+    var desing2LinkCol = string.IsNullOrWhiteSpace(Model.AttDesing2LinkColor) ? "#186cb7" : Model.AttDesing2LinkColor.Trim();
 }
 
-<div class="col-lg-7">
-    <div class="row g-3">
-        <div class="col-12">
-            <label class="form-label">@Plantilla.Lbl_NameRequired</label>
-            @Html.EditorFor(m => m.AttName, new { htmlAttributes = new { @class = "form-control", placeholder = Plantilla.Ph_Name } })
-            @Html.ValidationMessageFor(m => m.AttName, "", new { @class = "text-danger" })
-        </div>
+<div class="col-12">
+    <ul class="nav nav-tabs tandem-folder-tabs border-0" id="plantillaTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button type="button" class="nav-link active" id="plantillaTabGeneral"
+                    data-bs-toggle="tab" data-bs-target="#plantillaPaneGeneral" role="tab"
+                    aria-controls="plantillaPaneGeneral" aria-selected="true">
+                @Plantilla.Tab_General
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button type="button" class="nav-link" id="plantillaTabDesing2"
+                    data-bs-toggle="tab" data-bs-target="#plantillaPaneDesing2" role="tab"
+                    aria-controls="plantillaPaneDesing2" aria-selected="false">
+                @Plantilla.Tab_Desing2Viewer
+            </button>
+        </li>
+    </ul>
 
-        <div class="col-12">
-            <label class="form-label">@Plantilla.Lbl_BrandTextRequired</label>
-            @Html.EditorFor(m => m.AttBrandText, new { htmlAttributes = new { @class = "form-control", id = "AttBrandText", maxlength = "120", placeholder = Plantilla.Ph_BrandText } })
-            <small class="text-muted">@Plantilla.Help_BrandText</small>
-            @Html.ValidationMessageFor(m => m.AttBrandText, "", new { @class = "text-danger" })
-        </div>
+    <div class="tab-content border border-top-0 rounded-bottom p-3">
+        <div class="tab-pane fade show active" id="plantillaPaneGeneral" role="tabpanel" aria-labelledby="plantillaTabGeneral">
+            <div class="row g-4">
+                <div class="col-lg-7">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label">@Plantilla.Lbl_NameRequired</label>
+                            @Html.EditorFor(m => m.AttName, new { htmlAttributes = new { @class = "form-control", placeholder = Plantilla.Ph_Name } })
+                            @Html.ValidationMessageFor(m => m.AttName, "", new { @class = "text-danger" })
+                        </div>
 
-        <div class="col-md-4">
-            <label class="form-label">@Plantilla.Lbl_BrandAccentColor</label>
-            <div class="d-flex align-items-center gap-2">
-                <input type="color" id="AttBrandAccentPicker" value="@accent" class="form-control form-control-color p-1" style="width:3.25rem;height:2.5rem" title="@Plantilla.Lbl_BrandAccentColorTitle" />
-                @Html.TextBoxFor(m => m.AttBrandAccentColor, new { @class = "form-control", id = "AttBrandAccentColor", maxlength = "7" })
-            </div>
-            @Html.ValidationMessageFor(m => m.AttBrandAccentColor, "", new { @class = "text-danger" })
-        </div>
+                        <div class="col-12">
+                            <label class="form-label">@Plantilla.Lbl_BrandTextRequired</label>
+                            @Html.EditorFor(m => m.AttBrandText, new { htmlAttributes = new { @class = "form-control", id = "AttBrandText", maxlength = "120", placeholder = Plantilla.Ph_BrandText } })
+                            <small class="text-muted">@Plantilla.Help_BrandText</small>
+                            @Html.ValidationMessageFor(m => m.AttBrandText, "", new { @class = "text-danger" })
+                        </div>
 
-        <div class="col-md-4">
-            <label class="form-label">@Plantilla.Lbl_BrandTextColor</label>
-            <div class="d-flex align-items-center gap-2">
-                <input type="color" id="AttBrandTextColorPicker" value="@(string.IsNullOrEmpty(textCol) ? "#ffffff" : textCol)" class="form-control form-control-color p-1" style="width:3.25rem;height:2.5rem" title="@Plantilla.Lbl_BrandTextColorTitle" />
-                @Html.TextBoxFor(m => m.AttBrandTextColor, new { @class = "form-control", id = "AttBrandTextColor", maxlength = "7", placeholder = Plantilla.Ph_BrandTextColor })
-            </div>
-            <small class="text-muted">@Plantilla.Help_BrandTextColor</small>
-            @Html.ValidationMessageFor(m => m.AttBrandTextColor, "", new { @class = "text-danger" })
-        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">@Plantilla.Lbl_BrandAccentColor</label>
+                            <div class="d-flex align-items-center gap-2">
+                                <input type="color" id="AttBrandAccentPicker" value="@accent" class="form-control form-control-color p-1" style="width:3.25rem;height:2.5rem" title="@Plantilla.Lbl_BrandAccentColorTitle" />
+                                @Html.TextBoxFor(m => m.AttBrandAccentColor, new { @class = "form-control", id = "AttBrandAccentColor", maxlength = "7" })
+                            </div>
+                            @Html.ValidationMessageFor(m => m.AttBrandAccentColor, "", new { @class = "text-danger" })
+                        </div>
 
-        <div class="col-md-4">
-            <label class="form-label">@Plantilla.Lbl_MainColor</label>
-            <div class="d-flex align-items-center gap-2">
-                <input type="color" id="AttColorPicker" value="@Model.AttColor" class="form-control form-control-color p-1" style="width:3.25rem;height:2.5rem" />
-                @Html.TextBoxFor(m => m.AttColor, new { @class = "form-control", id = "AttColorText", maxlength = "7" })
-            </div>
-            @Html.ValidationMessageFor(m => m.AttColor, "", new { @class = "text-danger" })
-        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">@Plantilla.Lbl_BrandTextColor</label>
+                            <div class="d-flex align-items-center gap-2">
+                                <input type="color" id="AttBrandTextColorPicker" value="@(string.IsNullOrEmpty(textCol) ? "#ffffff" : textCol)" class="form-control form-control-color p-1" style="width:3.25rem;height:2.5rem" title="@Plantilla.Lbl_BrandTextColorTitle" />
+                                @Html.TextBoxFor(m => m.AttBrandTextColor, new { @class = "form-control", id = "AttBrandTextColor", maxlength = "7", placeholder = Plantilla.Ph_BrandTextColor })
+                            </div>
+                            <small class="text-muted">@Plantilla.Help_BrandTextColor</small>
+                            @Html.ValidationMessageFor(m => m.AttBrandTextColor, "", new { @class = "text-danger" })
+                        </div>
 
-        <div class="col-md-4">
-            <label class="form-label">@Plantilla.Lbl_LinkColor</label>
-            <div class="d-flex align-items-center gap-2">
-                <input type="color" id="AttLinkColorPicker" value="@(string.IsNullOrEmpty(linkCol) ? Model.AttColor : linkCol)" class="form-control form-control-color p-1" style="width:3.25rem;height:2.5rem" title="@Plantilla.Lbl_LinkColorTitle" />
-                @Html.TextBoxFor(m => m.AttLinkColor, new { @class = "form-control", id = "AttLinkColor", maxlength = "7" })
-            </div>
-            <small class="text-muted">@Plantilla.Help_LinkColor</small>
-            @Html.ValidationMessageFor(m => m.AttLinkColor, "", new { @class = "text-danger" })
-        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">@Plantilla.Lbl_MainColor</label>
+                            <div class="d-flex align-items-center gap-2">
+                                <input type="color" id="AttColorPicker" value="@Model.AttColor" class="form-control form-control-color p-1" style="width:3.25rem;height:2.5rem" />
+                                @Html.TextBoxFor(m => m.AttColor, new { @class = "form-control", id = "AttColorText", maxlength = "7" })
+                            </div>
+                            @Html.ValidationMessageFor(m => m.AttColor, "", new { @class = "text-danger" })
+                        </div>
 
-        <div class="col-md-4">
-            <label class="form-label">@Plantilla.Lbl_ActiveLinkTextColor</label>
-            <div class="d-flex align-items-center gap-2">
-                <input type="color" id="AttActiveLinkTextColorPicker" value="@activeLinkTextCol" class="form-control form-control-color p-1" style="width:3.25rem;height:2.5rem" title="@Plantilla.Lbl_ActiveLinkTextColorTitle" />
-                @Html.TextBoxFor(m => m.AttActiveLinkTextColor, new { @class = "form-control", id = "AttActiveLinkTextColor", maxlength = "7", placeholder = Plantilla.Ph_ActiveLinkTextColor })
-            </div>
-            <small class="text-muted">@Plantilla.Help_ActiveLinkTextColor</small>
-            @Html.ValidationMessageFor(m => m.AttActiveLinkTextColor, "", new { @class = "text-danger" })
-        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">@Plantilla.Lbl_LinkColor</label>
+                            <div class="d-flex align-items-center gap-2">
+                                <input type="color" id="AttLinkColorPicker" value="@(string.IsNullOrEmpty(linkCol) ? Model.AttColor : linkCol)" class="form-control form-control-color p-1" style="width:3.25rem;height:2.5rem" title="@Plantilla.Lbl_LinkColorTitle" />
+                                @Html.TextBoxFor(m => m.AttLinkColor, new { @class = "form-control", id = "AttLinkColor", maxlength = "7" })
+                            </div>
+                            <small class="text-muted">@Plantilla.Help_LinkColor</small>
+                            @Html.ValidationMessageFor(m => m.AttLinkColor, "", new { @class = "text-danger" })
+                        </div>
 
-        <div class="col-md-4">
-            <label class="form-label">@Plantilla.Lbl_LinkHoverColor</label>
-            <div class="d-flex align-items-center gap-2">
-                <input type="color" id="AttLinkHoverColorPicker" value="@linkHoverCol" class="form-control form-control-color p-1" style="width:3.25rem;height:2.5rem" title="@Plantilla.Lbl_LinkHoverColorTitle" />
-                @Html.TextBoxFor(m => m.AttLinkHoverColor, new { @class = "form-control", id = "AttLinkHoverColor", maxlength = "7", placeholder = Plantilla.Ph_LinkHoverColor })
-            </div>
-            <small class="text-muted">@Plantilla.Help_LinkHoverColor</small>
-            @Html.ValidationMessageFor(m => m.AttLinkHoverColor, "", new { @class = "text-danger" })
-        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">@Plantilla.Lbl_ActiveLinkTextColor</label>
+                            <div class="d-flex align-items-center gap-2">
+                                <input type="color" id="AttActiveLinkTextColorPicker" value="@activeLinkTextCol" class="form-control form-control-color p-1" style="width:3.25rem;height:2.5rem" title="@Plantilla.Lbl_ActiveLinkTextColorTitle" />
+                                @Html.TextBoxFor(m => m.AttActiveLinkTextColor, new { @class = "form-control", id = "AttActiveLinkTextColor", maxlength = "7", placeholder = Plantilla.Ph_ActiveLinkTextColor })
+                            </div>
+                            <small class="text-muted">@Plantilla.Help_ActiveLinkTextColor</small>
+                            @Html.ValidationMessageFor(m => m.AttActiveLinkTextColor, "", new { @class = "text-danger" })
+                        </div>
 
-        <div class="col-12">
-            <label class="form-label">@Plantilla.Lbl_Logo</label>
-            <input type="file" id="logoFile" name="logoFile" class="form-control" accept=".png,.jpg,.jpeg,.gif,.svg,.webp,.ico" />
-            <small class="text-muted">@Plantilla.Help_LogoFormats</small>
-            @Html.TextBoxFor(m => m.AttLogo, new { @class = "form-control mt-2", @readonly = "readonly", style = "background:#f8f7fa", placeholder = Plantilla.Ph_LogoPath })
-            @Html.ValidationMessageFor(m => m.AttLogo, "", new { @class = "text-danger" })
-        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">@Plantilla.Lbl_LinkHoverColor</label>
+                            <div class="d-flex align-items-center gap-2">
+                                <input type="color" id="AttLinkHoverColorPicker" value="@linkHoverCol" class="form-control form-control-color p-1" style="width:3.25rem;height:2.5rem" title="@Plantilla.Lbl_LinkHoverColorTitle" />
+                                @Html.TextBoxFor(m => m.AttLinkHoverColor, new { @class = "form-control", id = "AttLinkHoverColor", maxlength = "7", placeholder = Plantilla.Ph_LinkHoverColor })
+                            </div>
+                            <small class="text-muted">@Plantilla.Help_LinkHoverColor</small>
+                            @Html.ValidationMessageFor(m => m.AttLinkHoverColor, "", new { @class = "text-danger" })
+                        </div>
 
-        <div class="col-12">
-            <label class="form-label">@Plantilla.Lbl_Favicon</label>
-            <div class="d-flex flex-wrap align-items-center gap-3">
-                <img id="PlantillaFaviconPreview"
-                     src="@(Url.Content("~" + (Model.AttFavicon ?? "/Content/images/tDesing/tDesing.png")))"
-                     alt="favicon" style="width:36px;height:36px;border:1px solid var(--bs-border-color);border-radius:6px;background:#fff;padding:2px" />
-                <div class="flex-grow-1" style="min-width:200px">
-                    <input type="file" id="faviconFile" name="faviconFile" class="form-control" accept=".ico,.png,.svg,.jpg,.jpeg,.gif" />
-                    <small class="text-muted">@Plantilla.Help_FaviconSize</small>
+                        <div class="col-12">
+                            <label class="form-label">@Plantilla.Lbl_Logo</label>
+                            <input type="file" id="logoFile" name="logoFile" class="form-control" accept=".png,.jpg,.jpeg,.gif,.svg,.webp,.ico" />
+                            <small class="text-muted">@Plantilla.Help_LogoFormats</small>
+                            @Html.TextBoxFor(m => m.AttLogo, new { @class = "form-control mt-2", @readonly = "readonly", style = "background:#f8f7fa", placeholder = Plantilla.Ph_LogoPath })
+                            @Html.ValidationMessageFor(m => m.AttLogo, "", new { @class = "text-danger" })
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label">@Plantilla.Lbl_Favicon</label>
+                            <div class="d-flex flex-wrap align-items-center gap-3">
+                                <img id="PlantillaFaviconPreview"
+                                     src="@(Url.Content("~" + (Model.AttFavicon ?? "/Content/images/tDesing/tDesing.png")))"
+                                     alt="favicon" style="width:36px;height:36px;border:1px solid var(--bs-border-color);border-radius:6px;background:#fff;padding:2px" />
+                                <div class="flex-grow-1" style="min-width:200px">
+                                    <input type="file" id="faviconFile" name="faviconFile" class="form-control" accept=".ico,.png,.svg,.jpg,.jpeg,.gif" />
+                                    <small class="text-muted">@Plantilla.Help_FaviconSize</small>
+                                </div>
+                            </div>
+                            @Html.TextBoxFor(m => m.AttFavicon, new { @class = "form-control mt-2", @readonly = "readonly", style = "background:#f8f7fa", placeholder = Plantilla.Ph_FaviconPath })
+                            @Html.ValidationMessageFor(m => m.AttFavicon, "", new { @class = "text-danger" })
+                        </div>
+
+                        <div class="col-12">
+                            <div class="form-check form-switch">
+                                @Html.CheckBoxFor(m => m.AttIsDefault, new { @class = "form-check-input" })
+                                <label class="form-check-label" for="AttIsDefault">@Plantilla.Lbl_IsDefault</label>
+                            </div>
+                            <small class="text-muted">@Plantilla.Help_OnlyOneDefault</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-5">
+                    <div class="card border shadow-none h-100">
+                        <div class="card-header fw-semibold">@Plantilla.Preview_Title</div>
+                        <div id="PlantillaPreview" class="card-body text-center d-flex flex-column align-items-center justify-content-center" style="min-height:220px;background:@Model.AttColor;border-radius:0 0 .375rem .375rem;color:#fff;">
+                            <img id="PlantillaPreviewLogo" src="@(Url.Content("~" + (Model.AttLogo ?? "/Content/images/tDesing/t-desingc.png")))" alt="logo" style="height:48px;background:#fff;padding:6px;border-radius:8px" />
+                            <div id="BrandPreviewRow" class="brand-font brand-svg-preview mt-3" style="color:#fff;">
+                                <span id="pvFirst" class="brand-t" style="color:@accent">@b0</span><span id="pvRest" class="brand-rest" style="@(string.IsNullOrEmpty(textCol) ? "" : "color:" + textCol + ";")">@b1</span>
+                            </div>
+                            <div class="small mt-2 opacity-75">@Plantilla.Preview_ColorLabel <code id="PlantillaPreviewColorTxt" class="text-white">@Model.AttColor</code></div>
+                        </div>
+                    </div>
                 </div>
             </div>
-            @Html.TextBoxFor(m => m.AttFavicon, new { @class = "form-control mt-2", @readonly = "readonly", style = "background:#f8f7fa", placeholder = Plantilla.Ph_FaviconPath })
-            @Html.ValidationMessageFor(m => m.AttFavicon, "", new { @class = "text-danger" })
         </div>
 
-        <div class="col-12">
-            <div class="form-check form-switch">
-                @Html.CheckBoxFor(m => m.AttIsDefault, new { @class = "form-check-input" })
-                <label class="form-check-label" for="AttIsDefault">@Plantilla.Lbl_IsDefault</label>
-            </div>
-            <small class="text-muted">@Plantilla.Help_OnlyOneDefault</small>
-        </div>
-    </div>
-</div>
+        <div class="tab-pane fade" id="plantillaPaneDesing2" role="tabpanel" aria-labelledby="plantillaTabDesing2">
+            <div class="row g-3">
+                <div class="col-12">
+                    <small class="text-muted">@Plantilla.Help_Desing2Tab</small>
+                </div>
 
-<div class="col-lg-5">
-    <div class="card border shadow-none h-100">
-        <div class="card-header fw-semibold">@Plantilla.Preview_Title</div>
-        <div id="PlantillaPreview" class="card-body text-center d-flex flex-column align-items-center justify-content-center" style="min-height:220px;background:@Model.AttColor;border-radius:0 0 .375rem .375rem;color:#fff;">
-            <img id="PlantillaPreviewLogo" src="@(Url.Content("~" + (Model.AttLogo ?? "/Content/images/tDesing/t-desingc.png")))" alt="logo" style="height:48px;background:#fff;padding:6px;border-radius:8px" />
-            <div id="BrandPreviewRow" class="brand-font brand-svg-preview mt-3" style="color:#fff;">
-                <span id="pvFirst" class="brand-t" style="color:@accent">@b0</span><span id="pvRest" class="brand-rest" style="@(string.IsNullOrEmpty(textCol) ? "" : "color:" + textCol + ";")">@b1</span>
+                <div class="col-md-6">
+                    <label class="form-label">@Plantilla.Lbl_Desing2ButtonColor</label>
+                    <div class="d-flex align-items-center gap-2">
+                        <input type="color" id="AttDesing2ButtonColorPicker" value="@desing2ButtonCol" class="form-control form-control-color p-1" style="width:3.25rem;height:2.5rem" title="@Plantilla.Lbl_Desing2ButtonColorTitle" />
+                        @Html.TextBoxFor(m => m.AttDesing2ButtonColor, new { @class = "form-control", id = "AttDesing2ButtonColor", maxlength = "7", placeholder = Plantilla.Ph_Desing2ButtonColor })
+                    </div>
+                    <small class="text-muted">@Plantilla.Help_Desing2ButtonColor</small>
+                    @Html.ValidationMessageFor(m => m.AttDesing2ButtonColor, "", new { @class = "text-danger" })
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">@Plantilla.Lbl_Desing2BackgroundColor</label>
+                    <div class="d-flex align-items-center gap-2">
+                        <input type="color" id="AttDesing2BackgroundColorPicker" value="@desing2BackgroundCol" class="form-control form-control-color p-1" style="width:3.25rem;height:2.5rem" title="@Plantilla.Lbl_Desing2BackgroundColorTitle" />
+                        @Html.TextBoxFor(m => m.AttDesing2BackgroundColor, new { @class = "form-control", id = "AttDesing2BackgroundColor", maxlength = "7", placeholder = Plantilla.Ph_Desing2BackgroundColor })
+                    </div>
+                    <small class="text-muted">@Plantilla.Help_Desing2BackgroundColor</small>
+                    @Html.ValidationMessageFor(m => m.AttDesing2BackgroundColor, "", new { @class = "text-danger" })
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">@Plantilla.Lbl_Desing2IconColor</label>
+                    <div class="d-flex align-items-center gap-2">
+                        <input type="color" id="AttDesing2IconColorPicker" value="@desing2IconCol" class="form-control form-control-color p-1" style="width:3.25rem;height:2.5rem" title="@Plantilla.Lbl_Desing2IconColorTitle" />
+                        @Html.TextBoxFor(m => m.AttDesing2IconColor, new { @class = "form-control", id = "AttDesing2IconColor", maxlength = "7", placeholder = Plantilla.Ph_Desing2IconColor })
+                    </div>
+                    <small class="text-muted">@Plantilla.Help_Desing2IconColor</small>
+                    @Html.ValidationMessageFor(m => m.AttDesing2IconColor, "", new { @class = "text-danger" })
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">@Plantilla.Lbl_Desing2LinkColor</label>
+                    <div class="d-flex align-items-center gap-2">
+                        <input type="color" id="AttDesing2LinkColorPicker" value="@desing2LinkCol" class="form-control form-control-color p-1" style="width:3.25rem;height:2.5rem" title="@Plantilla.Lbl_Desing2LinkColorTitle" />
+                        @Html.TextBoxFor(m => m.AttDesing2LinkColor, new { @class = "form-control", id = "AttDesing2LinkColor", maxlength = "7", placeholder = Plantilla.Ph_Desing2LinkColor })
+                    </div>
+                    <small class="text-muted">@Plantilla.Help_Desing2LinkColor</small>
+                    @Html.ValidationMessageFor(m => m.AttDesing2LinkColor, "", new { @class = "text-danger" })
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">@Plantilla.Lbl_Desing2ButtonTextColor</label>
+                    <div class="d-flex align-items-center gap-2">
+                        <input type="color" id="AttDesing2ButtonTextColorPicker" value="@desing2ButtonTextCol" class="form-control form-control-color p-1" style="width:3.25rem;height:2.5rem" title="@Plantilla.Lbl_Desing2ButtonTextColorTitle" />
+                        @Html.TextBoxFor(m => m.AttDesing2ButtonTextColor, new { @class = "form-control", id = "AttDesing2ButtonTextColor", maxlength = "7", placeholder = Plantilla.Ph_Desing2ButtonTextColor })
+                    </div>
+                    <small class="text-muted">@Plantilla.Help_Desing2ButtonTextColor</small>
+                    @Html.ValidationMessageFor(m => m.AttDesing2ButtonTextColor, "", new { @class = "text-danger" })
+                </div>
+
+                <div class="col-12">
+                    <div class="border rounded-3 overflow-hidden">
+                        <div id="desing2PreviewToolbar" style="background:@desing2ButtonCol;color:@desing2IconCol;padding:.65rem 1rem" class="fw-semibold d-flex align-items-center justify-content-between">
+                            <span class="d-inline-flex align-items-center gap-2">
+                                <i class="icon-base ri ri-layout-grid-line" aria-hidden="true"></i>
+                                @Plantilla.Preview_Desing2Toolbar
+                            </span>
+                            <span class="d-inline-flex align-items-center gap-2">
+                                <i class="icon-base ri ri-settings-3-line" aria-hidden="true"></i>
+                                <i class="icon-base ri ri-zoom-in-line" aria-hidden="true"></i>
+                            </span>
+                        </div>
+                        <div id="desing2PreviewCanvas" style="background:@desing2BackgroundCol;padding:1rem">
+                            <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+                                <span id="desing2PreviewLink" class="me-2 text-decoration-underline" style="color:@desing2LinkCol">@Plantilla.Preview_Desing2Link</span>
+                                <button id="desing2PreviewGhostBtn" type="button" class="btn btn-sm btn-outline-secondary" style="color:@desing2LinkCol;border-color:@desing2LinkCol;background:transparent">
+                                    <i class="icon-base ri ri-eye-line me-1" aria-hidden="true"></i>@Plantilla.Preview_Desing2Link
+                                </button>
+                                <button id="desing2PreviewButton" type="button" class="btn btn-sm" style="background:@desing2ButtonCol;color:@desing2ButtonTextCol !important;border-color:@desing2ButtonCol">
+                                    <i class="icon-base ri ri-checkbox-circle-line me-1" aria-hidden="true" style="color:inherit !important;"></i>@Plantilla.Preview_Desing2Button
+                                </button>
+                            </div>
+                            <div class="rounded-2 border p-2 small" style="background:#fff;">
+                                <div class="fw-semibold mb-1">@Plantilla.Tab_Desing2Viewer</div>
+                                <div class="text-muted">@Plantilla.Help_Desing2Tab</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12">
+                    <div class="border rounded-3 overflow-hidden">
+                        <div style="padding:.45rem .75rem" class="bg-light fw-semibold">
+                            @Plantilla.Preview_Title
+                        </div>
+                        <div id="desing2PreviewBottom" style="background:@desing2BackgroundCol;padding:.75rem 1rem">
+                            <div id="desing2PreviewBottomViewport" class="rounded-2 border overflow-hidden position-relative" style="background:@desing2BackgroundCol;min-height:320px;">
+                                <div id="desing2PreviewTopToolbar" class="d-flex justify-content-between align-items-center px-2 py-1 gap-2" style="background:@desing2ButtonCol;color:@desing2IconCol">
+                                    <span class="d-inline-flex align-items-center gap-2">
+                                        <ul class="nav nav-tabs tandem-folder-tabs border-0" role="tablist">
+                                            <li class="nav-item" role="presentation">
+                                                <button type="button" class="nav-link active py-1 px-2" id="desing2PreviewTopChipA" role="tab" aria-selected="true" style="background:@desing2ButtonCol;color:@desing2ButtonTextCol;border-color:@desing2ButtonCol">3D</button>
+                                            </li>
+                                            <li class="nav-item" role="presentation">
+                                                <button type="button" class="nav-link py-1 px-2" id="desing2PreviewTopChipB" role="tab" aria-selected="false" style="background:transparent;color:@desing2ButtonTextCol;border-color:rgba(255,255,255,.45)">2D</button>
+                                            </li>
+                                        </ul>
+                                        <span class="small fw-semibold d-none d-md-inline">@Plantilla.Preview_Desing2Toolbar</span>
+                                    </span>
+                                    <span class="d-inline-flex align-items-center gap-1">
+                                        <button type="button" class="btn btn-sm px-2 py-1" id="desing2PreviewTopIconBtnA" style="background:transparent;color:@desing2IconCol;border:1px solid rgba(255,255,255,.55)">
+                                            <i class="icon-base ri ri-settings-3-line" aria-hidden="true"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-sm px-2 py-1" id="desing2PreviewTopIconBtnB" style="background:transparent;color:@desing2IconCol;border:1px solid rgba(255,255,255,.55)">
+                                            <i class="icon-base ri ri-zoom-in-line" aria-hidden="true"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-sm px-2 py-1" id="desing2PreviewTopIconBtnC" style="background:transparent;color:@desing2IconCol;border:1px solid rgba(255,255,255,.55)">
+                                            <i class="icon-base ri ri-camera-line" aria-hidden="true"></i>
+                                        </button>
+                                    </span>
+                                </div>
+                                <div class="d-flex" style="min-height:279px;">
+                                    <div id="desing2PreviewStage" class="flex-grow-1 position-relative p-2" style="background:@desing2BackgroundCol;">
+                                        <div id="desing2PreviewLeftTools" class="position-absolute start-0 top-0 mt-2 ms-2 d-flex flex-column gap-1" style="z-index:3;">
+                                            <button type="button" class="btn btn-sm px-2 py-1" id="desing2PreviewLeftToolActive" style="background:@desing2ButtonCol;color:@desing2IconCol;border:1px solid @desing2ButtonCol">
+                                                <i class="icon-base ri ri-grid-fill" aria-hidden="true"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-sm px-2 py-1" id="desing2PreviewLeftToolA" style="background:#fff;color:@desing2LinkCol;border:1px solid @desing2LinkCol">
+                                                <i class="icon-base ri ri-ruler-line" aria-hidden="true"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-sm px-2 py-1" id="desing2PreviewLeftToolB" style="background:#fff;color:@desing2LinkCol;border:1px solid @desing2LinkCol">
+                                                <i class="icon-base ri ri-pencil-ruler-2-line" aria-hidden="true"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-sm px-2 py-1" id="desing2PreviewLeftToolC" style="background:#fff;color:@desing2LinkCol;border:1px solid @desing2LinkCol">
+                                                <i class="icon-base ri ri-focus-3-line" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                        <div id="desing2PreviewBottomGuide" class="position-relative rounded-2 border border-2 border-dashed d-flex align-items-center justify-content-center h-100" style="color:@desing2LinkCol;border-color:@desing2LinkCol !important;background:rgba(255,255,255,.42);">
+                                            <span class="small fw-semibold">@Plantilla.Tab_Desing2Viewer</span>
+                                            <span id="desing2PreviewCube" class="position-absolute end-0 top-0 mt-1 me-1 rounded-2 border px-2 py-1 small fw-semibold" style="background:#fff;color:@desing2LinkCol;border-color:@desing2LinkCol;">CUBE</span>
+                                            <span id="desing2PreviewCameraMode" class="position-absolute end-0 top-0 mt-5 me-1 rounded-pill px-2 py-1 small fw-semibold" style="background:#fff;color:@desing2LinkCol;border:1px solid @desing2LinkCol;">ORTHO</span>
+                                            <span id="desing2PreviewStageHint" class="position-absolute end-0 me-1 rounded-pill px-2 py-1 small fw-semibold" style="top:4.7rem;background:#fff;color:@desing2LinkCol;border:1px solid @desing2LinkCol;">SNAP</span>
+                                            <span id="desing2PreviewHudF8" class="position-absolute start-0 bottom-0 ms-1 mb-1 rounded-pill px-2 py-1 small fw-semibold" style="background:#fff;color:@desing2LinkCol;border:1px solid @desing2LinkCol;">F8</span>
+                                            <span id="desing2PreviewHudOffset" class="position-absolute start-0 bottom-0 ms-5 mb-1 rounded-pill px-2 py-1 small fw-semibold" style="background:#fff;color:@desing2LinkCol;border:1px solid @desing2LinkCol;">OFF 0.00 m</span>
+                                            <span id="desing2PreviewStageChip" class="position-absolute end-0 bottom-0 me-1 mb-1 rounded-pill px-2 py-1 small fw-semibold" style="background:#fff;color:@desing2LinkCol;border:1px solid @desing2LinkCol;">L=2.40m</span>
+                                        </div>
+                                    </div>
+                                    <aside id="desing2PreviewSidePanel" class="border-start d-flex flex-column" style="width: 32%; min-width: 250px; background:#fff;">
+                                        <div id="desing2PreviewSideHeader" class="px-2 py-1 small fw-semibold d-flex align-items-center justify-content-between" style="background:@desing2ButtonCol;color:@desing2IconCol;">
+                                            <span>Visor Desing_2</span>
+                                            <i class="icon-base ri ri-layout-right-line" aria-hidden="true"></i>
+                                        </div>
+                                        <div class="p-2 d-flex flex-column gap-2 h-100">
+                                            <ul class="nav nav-tabs tandem-folder-tabs border-0" role="tablist">
+                                                <li class="nav-item" role="presentation">
+                                                    <button type="button" class="nav-link active py-1 px-2" id="desing2PreviewSideTabActive" role="tab" aria-selected="true" style="background:@desing2ButtonCol;color:@desing2ButtonTextCol;border-color:@desing2ButtonCol">Entorno</button>
+                                                </li>
+                                                <li class="nav-item" role="presentation">
+                                                    <button type="button" class="nav-link py-1 px-2" id="desing2PreviewSideTabInactive" role="tab" aria-selected="false" style="background:transparent;color:@desing2LinkCol;border-color:@desing2LinkCol">Config.</button>
+                                                </li>
+                                            </ul>
+                                            <div class="small text-muted">Opciones</div>
+                                            <div class="rounded-2 border p-2 small">
+                                                <div class="d-flex justify-content-between align-items-center">
+                                                    <span id="desing2PreviewStatusLink" style="color:@desing2LinkCol">Ejes y cotas</span>
+                                                    <span class="badge rounded-pill bg-light text-dark">ON</span>
+                                                </div>
+                                            </div>
+                                            <a href="javascript:void(0)" id="desing2PreviewBottomLink" style="color:@desing2LinkCol">@Plantilla.Preview_Desing2Link</a>
+                                            <div class="d-flex flex-wrap gap-1">
+                                                <button type="button" class="btn btn-sm" id="desing2PreviewBottomPrimaryBtn" style="background:@desing2ButtonCol;color:@desing2ButtonTextCol !important;border-color:@desing2ButtonCol">
+                                                    <i class="icon-base ri ri-checkbox-circle-line me-1" aria-hidden="true" style="color:inherit !important;"></i>@Plantilla.Preview_Desing2Button
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary" id="desing2PreviewBottomGhostBtn" style="color:@desing2LinkCol;border-color:@desing2LinkCol;background:transparent">
+                                                    @Plantilla.Preview_Desing2Link
+                                                </button>
+                                            </div>
+                                            <div class="rounded-2 border p-2 small" style="background:#fff;">
+                                                <div class="fw-semibold mb-1">@Plantilla.Tab_Desing2Viewer</div>
+                                                <div class="text-muted">@Plantilla.Help_Desing2Tab</div>
+                                            </div>
+                                            <div class="mt-auto d-flex justify-content-end">
+                                                <button type="button" class="btn btn-sm" id="desing2PreviewSideAcceptBtn" style="background:@desing2ButtonCol;color:@desing2ButtonTextCol !important;border-color:@desing2ButtonCol">
+                                                    <i class="icon-base ri ri-check-line me-1" aria-hidden="true" style="color:inherit !important;"></i>Aceptar
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </aside>
+                                </div>
+                                <div id="desing2PreviewStatusBar" class="d-flex justify-content-between align-items-center px-2 py-1 small border-top" style="background:#fff;">
+                                    <span id="desing2PreviewStatusTag" class="rounded-pill px-2 py-1 fw-semibold" style="background:@desing2ButtonCol;color:@desing2ButtonTextCol;">Modelo activo</span>
+                                    <span class="d-inline-flex align-items-center gap-2">
+                                        <span id="desing2PreviewStatusLink2" style="color:@desing2LinkCol">Escala 1:50</span>
+                                        <span id="desing2PreviewStatusLink3" style="color:@desing2LinkCol">Guías visibles</span>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <div class="small mt-2 opacity-75">@Plantilla.Preview_ColorLabel <code id="PlantillaPreviewColorTxt" class="text-white">@Model.AttColor</code></div>
         </div>
     </div>
 </div>

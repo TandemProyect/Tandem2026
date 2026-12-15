@@ -919,6 +919,11 @@
           <Property Name="AttLinkColor" Type="nvarchar" MaxLength="20" />
           <Property Name="AttLinkHoverColor" Type="nvarchar" MaxLength="20" />
           <Property Name="AttActiveLinkTextColor" Type="nvarchar" MaxLength="20" />
+          <Property Name="AttDesing2ButtonColor" Type="nvarchar" MaxLength="20" />
+          <Property Name="AttDesing2BackgroundColor" Type="nvarchar" MaxLength="20" />
+          <Property Name="AttDesing2IconColor" Type="nvarchar" MaxLength="20" />
+          <Property Name="AttDesing2ButtonTextColor" Type="nvarchar" MaxLength="20" />
+          <Property Name="AttDesing2LinkColor" Type="nvarchar" MaxLength="20" />
         </EntityType>
         <EntityType Name="TSql_PluginDeviceAuth">
           <Key>
@@ -5619,6 +5624,11 @@
           <Property Name="AttLinkColor" Type="String" MaxLength="20" FixedLength="false" Unicode="true" />
           <Property Name="AttLinkHoverColor" Type="String" MaxLength="20" FixedLength="false" Unicode="true" />
           <Property Name="AttActiveLinkTextColor" Type="String" MaxLength="20" FixedLength="false" Unicode="true" />
+          <Property Name="AttDesing2ButtonColor" Type="String" MaxLength="20" FixedLength="false" Unicode="true" />
+          <Property Name="AttDesing2BackgroundColor" Type="String" MaxLength="20" FixedLength="false" Unicode="true" />
+          <Property Name="AttDesing2IconColor" Type="String" MaxLength="20" FixedLength="false" Unicode="true" />
+          <Property Name="AttDesing2ButtonTextColor" Type="String" MaxLength="20" FixedLength="false" Unicode="true" />
+          <Property Name="AttDesing2LinkColor" Type="String" MaxLength="20" FixedLength="false" Unicode="true" />
           <Property Name="AttLogo" Type="String" Nullable="false" MaxLength="500" FixedLength="false" Unicode="true" />
           <Property Name="AttFavicon" Type="String" MaxLength="500" FixedLength="false" Unicode="true" />
           <Property Name="AttIsDefault" Type="Boolean" Nullable="false" />
@@ -7851,6 +7861,11 @@
                 <ScalarProperty Name="AttLinkColor" ColumnName="AttLinkColor" />
                 <ScalarProperty Name="AttLinkHoverColor" ColumnName="AttLinkHoverColor" />
                 <ScalarProperty Name="AttActiveLinkTextColor" ColumnName="AttActiveLinkTextColor" />
+                <ScalarProperty Name="AttDesing2ButtonColor" ColumnName="AttDesing2ButtonColor" />
+                <ScalarProperty Name="AttDesing2BackgroundColor" ColumnName="AttDesing2BackgroundColor" />
+                <ScalarProperty Name="AttDesing2IconColor" ColumnName="AttDesing2IconColor" />
+                <ScalarProperty Name="AttDesing2ButtonTextColor" ColumnName="AttDesing2ButtonTextColor" />
+                <ScalarProperty Name="AttDesing2LinkColor" ColumnName="AttDesing2LinkColor" />
                 <ScalarProperty Name="AttBrandTextColor" ColumnName="AttBrandTextColor" />
                 <ScalarProperty Name="AttBrandText" ColumnName="AttBrandText" />
                 <ScalarProperty Name="AttName" ColumnName="AttName" />

@@ -203,19 +203,21 @@
     bool isDevelopAiController = currentController.Equals("DevelopAi", StringComparison.OrdinalIgnoreCase);
     bool isFormworkPanelColorController = currentController.Equals("FormworkPanelColor", StringComparison.OrdinalIgnoreCase);
     bool isDevelopIssueController = currentController.Equals("DevelopIssue", StringComparison.OrdinalIgnoreCase);
+    bool isPlantillaController = currentController.Equals("Plantilla", StringComparison.OrdinalIgnoreCase);
 
     var developMenu = new SidebarMenuGroupModel
     {
         GroupId = "menu-develop",
         Title = UiCommon("Menu.Develop", "Develop"),
         IconClass = "ri ri-code-s-slash-line",
-        IsOpen = isDevelopAgentController || isDevelopAiController || isFormworkPanelColorController || isDevelopIssueController,
+        IsOpen = isDevelopAgentController || isDevelopAiController || isFormworkPanelColorController || isDevelopIssueController || isPlantillaController,
         Children = new List<SidebarMenuChildItem>
         {
             new SidebarMenuChildItem { Controller = "DevelopAgent", Text = UiCommon("Menu.DevelopAgents", "Agentes") },
             new SidebarMenuChildItem { Controller = "DevelopAi", Text = UiCommon("Menu.DevelopAi", "IA") },
             new SidebarMenuChildItem { Controller = "DevelopIssue", Text = UiCommon("Menu.DevelopIssues", "US y Bugs") },
-            new SidebarMenuChildItem { Controller = "FormworkPanelColor", Text = UiCommon("Menu.FormworkPanelColor", "Colores de panel") }
+            new SidebarMenuChildItem { Controller = "FormworkPanelColor", Text = UiCommon("Menu.FormworkPanelColor", "Colores de panel") },
+            new SidebarMenuChildItem { Controller = "Plantilla", FunctionCode = "Plantilla", Text = UiCommon("Menu.Templates", "Plantillas") }
         }
     };
 
@@ -225,11 +227,10 @@
     var canCompanies = Html.CanUseMenu("TSql_Company");
     var canEmployees = Html.CanUseMenu("Employee");
     var canArticles = Html.CanUseMenu("MasterArticles");
-    var canTemplates = Html.CanUseMenu("Plantilla");
     var canClients = Html.CanUseMenu("ClientV2");
     var canJobSites = Html.CanUseMenu("Jobside");
     var canSecurity = anyChildVisible(seguridadMenu);
-    var showAdministration = canCompanies || canEmployees || canArticles || canTemplates || canClients || canJobSites;
+    var showAdministration = canCompanies || canEmployees || canArticles || canClients || canJobSites;
     var canDevelop = anyChildVisible(developMenu);
     var showConfiguration = anyChildVisible(configuracionMenu) || canSecurity || canDevelop;
 }
@@ -381,25 +382,6 @@
 
         </li>
         }
-
-
-
-        @if (canTemplates)
-        {
-        <li class="menu-item@(activeClass("Plantilla", ""))">
-
-            <a href="@Url.Action("Index", "Plantilla")" class="menu-link">
-
-                <i class="menu-icon icon-base ri ri-palette-line"></i>
-
-                <div>@Html.Ui("Menu.Templates", "Plantillas", "Common")</div>
-
-            </a>
-
-        </li>
-        }
-
-
 
         @if (canClients)
         {

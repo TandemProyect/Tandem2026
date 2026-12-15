@@ -206,7 +206,12 @@ namespace Desing.Controllers
                 IsEdit = false,
                 AttBrandText = "T Desing.net",
                 AttBrandAccentColor = "#f29100",
-                AttBrandTextColor = ""
+                AttBrandTextColor = "",
+                AttDesing2ButtonColor = "#186cb7",
+                AttDesing2BackgroundColor = "#ffffff",
+                AttDesing2IconColor = "#ffffff",
+                AttDesing2ButtonTextColor = "#ffffff",
+                AttDesing2LinkColor = "#186cb7"
             };
             return View(model);
         }
@@ -272,6 +277,11 @@ namespace Desing.Controllers
                 AttLinkColor = string.IsNullOrWhiteSpace(model.AttLinkColor) ? null : model.AttLinkColor.Trim(),
                 AttLinkHoverColor = string.IsNullOrWhiteSpace(model.AttLinkHoverColor) ? "#6c757d" : model.AttLinkHoverColor.Trim(),
                 AttActiveLinkTextColor = string.IsNullOrWhiteSpace(model.AttActiveLinkTextColor) ? "#ffffff" : model.AttActiveLinkTextColor.Trim(),
+                AttDesing2ButtonColor = string.IsNullOrWhiteSpace(model.AttDesing2ButtonColor) ? "#186cb7" : model.AttDesing2ButtonColor.Trim(),
+                AttDesing2BackgroundColor = string.IsNullOrWhiteSpace(model.AttDesing2BackgroundColor) ? "#ffffff" : model.AttDesing2BackgroundColor.Trim(),
+                AttDesing2IconColor = string.IsNullOrWhiteSpace(model.AttDesing2IconColor) ? "#ffffff" : model.AttDesing2IconColor.Trim(),
+                AttDesing2ButtonTextColor = string.IsNullOrWhiteSpace(model.AttDesing2ButtonTextColor) ? "#ffffff" : model.AttDesing2ButtonTextColor.Trim(),
+                AttDesing2LinkColor = string.IsNullOrWhiteSpace(model.AttDesing2LinkColor) ? "#186cb7" : model.AttDesing2LinkColor.Trim(),
                 AttLogo = model.AttLogo,
                 AttFavicon = model.AttFavicon,
                 AttIsDefault = model.AttIsDefault,
@@ -331,6 +341,11 @@ namespace Desing.Controllers
                 AttLinkColor = entity.AttLinkColor ?? "",
                 AttLinkHoverColor = entity.AttLinkHoverColor ?? "#6c757d",
                 AttActiveLinkTextColor = entity.AttActiveLinkTextColor ?? "#ffffff",
+                AttDesing2ButtonColor = entity.AttDesing2ButtonColor ?? "#186cb7",
+                AttDesing2BackgroundColor = entity.AttDesing2BackgroundColor ?? "#ffffff",
+                AttDesing2IconColor = entity.AttDesing2IconColor ?? "#ffffff",
+                AttDesing2ButtonTextColor = entity.AttDesing2ButtonTextColor ?? "#ffffff",
+                AttDesing2LinkColor = entity.AttDesing2LinkColor ?? "#186cb7",
                 AttLogo = entity.AttLogo,
                 AttFavicon = string.IsNullOrWhiteSpace(entity.AttFavicon)
                     ? "/Content/images/tDesing/tDesing.png"
@@ -419,6 +434,11 @@ namespace Desing.Controllers
             entity.AttLinkColor = string.IsNullOrWhiteSpace(model.AttLinkColor) ? null : model.AttLinkColor.Trim();
             entity.AttLinkHoverColor = string.IsNullOrWhiteSpace(model.AttLinkHoverColor) ? "#6c757d" : model.AttLinkHoverColor.Trim();
             entity.AttActiveLinkTextColor = string.IsNullOrWhiteSpace(model.AttActiveLinkTextColor) ? "#ffffff" : model.AttActiveLinkTextColor.Trim();
+            entity.AttDesing2ButtonColor = string.IsNullOrWhiteSpace(model.AttDesing2ButtonColor) ? "#186cb7" : model.AttDesing2ButtonColor.Trim();
+            entity.AttDesing2BackgroundColor = string.IsNullOrWhiteSpace(model.AttDesing2BackgroundColor) ? "#ffffff" : model.AttDesing2BackgroundColor.Trim();
+            entity.AttDesing2IconColor = string.IsNullOrWhiteSpace(model.AttDesing2IconColor) ? "#ffffff" : model.AttDesing2IconColor.Trim();
+            entity.AttDesing2ButtonTextColor = string.IsNullOrWhiteSpace(model.AttDesing2ButtonTextColor) ? "#ffffff" : model.AttDesing2ButtonTextColor.Trim();
+            entity.AttDesing2LinkColor = string.IsNullOrWhiteSpace(model.AttDesing2LinkColor) ? "#186cb7" : model.AttDesing2LinkColor.Trim();
             entity.AttLogo = model.AttLogo;
             entity.AttFavicon = model.AttFavicon;
             entity.AttIsDefault = model.AttIsDefault;
@@ -593,6 +613,62 @@ namespace Desing.Controllers
                 ModelState.AddModelError("AttBrandTextColor", Plantilla.Val_BrandTextColorHexFormat);
             }
 
+            ClearFieldErrors("AttLinkColor");
+            if (!string.IsNullOrWhiteSpace(model.AttLinkColor) &&
+                !HexColorRegex.IsMatch(model.AttLinkColor.Trim()))
+            {
+                ModelState.AddModelError("AttLinkColor", Plantilla.Val_LinkColorHexFormat);
+            }
+
+            ClearFieldErrors("AttLinkHoverColor");
+            if (!string.IsNullOrWhiteSpace(model.AttLinkHoverColor) &&
+                !HexColorRegex.IsMatch(model.AttLinkHoverColor.Trim()))
+            {
+                ModelState.AddModelError("AttLinkHoverColor", Plantilla.Val_LinkHoverColorHexFormat);
+            }
+
+            ClearFieldErrors("AttActiveLinkTextColor");
+            if (!string.IsNullOrWhiteSpace(model.AttActiveLinkTextColor) &&
+                !HexColorRegex.IsMatch(model.AttActiveLinkTextColor.Trim()))
+            {
+                ModelState.AddModelError("AttActiveLinkTextColor", Plantilla.Val_ActiveLinkTextColorHexFormat);
+            }
+
+            ClearFieldErrors("AttDesing2ButtonColor");
+            if (!string.IsNullOrWhiteSpace(model.AttDesing2ButtonColor) &&
+                !HexColorRegex.IsMatch(model.AttDesing2ButtonColor.Trim()))
+            {
+                ModelState.AddModelError("AttDesing2ButtonColor", Plantilla.Val_Desing2ButtonColorHexFormat);
+            }
+
+            ClearFieldErrors("AttDesing2BackgroundColor");
+            if (!string.IsNullOrWhiteSpace(model.AttDesing2BackgroundColor) &&
+                !HexColorRegex.IsMatch(model.AttDesing2BackgroundColor.Trim()))
+            {
+                ModelState.AddModelError("AttDesing2BackgroundColor", Plantilla.Val_Desing2BackgroundColorHexFormat);
+            }
+
+            ClearFieldErrors("AttDesing2IconColor");
+            if (!string.IsNullOrWhiteSpace(model.AttDesing2IconColor) &&
+                !HexColorRegex.IsMatch(model.AttDesing2IconColor.Trim()))
+            {
+                ModelState.AddModelError("AttDesing2IconColor", Plantilla.Val_Desing2IconColorHexFormat);
+            }
+
+            ClearFieldErrors("AttDesing2ButtonTextColor");
+            if (!string.IsNullOrWhiteSpace(model.AttDesing2ButtonTextColor) &&
+                !HexColorRegex.IsMatch(model.AttDesing2ButtonTextColor.Trim()))
+            {
+                ModelState.AddModelError("AttDesing2ButtonTextColor", Plantilla.Val_Desing2ButtonTextColorHexFormat);
+            }
+
+            ClearFieldErrors("AttDesing2LinkColor");
+            if (!string.IsNullOrWhiteSpace(model.AttDesing2LinkColor) &&
+                !HexColorRegex.IsMatch(model.AttDesing2LinkColor.Trim()))
+            {
+                ModelState.AddModelError("AttDesing2LinkColor", Plantilla.Val_Desing2LinkColorHexFormat);
+            }
+
             if (string.IsNullOrWhiteSpace(model.AttLogo))
             {
                 ClearFieldErrors("AttLogo");
@@ -640,7 +716,9 @@ namespace Desing.Controllers
             {
                 var dump = ex.ToString();
                 if (dump.IndexOf("Invalid column name", StringComparison.OrdinalIgnoreCase) >= 0 &&
-                    dump.IndexOf("AttBrand", StringComparison.OrdinalIgnoreCase) >= 0)
+                    (dump.IndexOf("AttBrand", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     dump.IndexOf("AttLink", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     dump.IndexOf("AttDesing2", StringComparison.OrdinalIgnoreCase) >= 0))
                     return true;
             }
             catch { /* ignorar */ }
@@ -649,9 +727,13 @@ namespace Desing.Controllers
             {
                 var m = e.Message ?? "";
                 if (m.IndexOf("Invalid column name", StringComparison.OrdinalIgnoreCase) >= 0 &&
-                    m.IndexOf("AttBrand", StringComparison.OrdinalIgnoreCase) >= 0)
+                    (m.IndexOf("AttBrand", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     m.IndexOf("AttLink", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     m.IndexOf("AttDesing2", StringComparison.OrdinalIgnoreCase) >= 0))
                     return true;
-                if (m.IndexOf("AttBrand", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                if ((m.IndexOf("AttBrand", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     m.IndexOf("AttLink", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     m.IndexOf("AttDesing2", StringComparison.OrdinalIgnoreCase) >= 0) &&
                     m.IndexOf("columna", StringComparison.OrdinalIgnoreCase) >= 0 &&
                     (m.IndexOf("válid", StringComparison.OrdinalIgnoreCase) >= 0 || m.IndexOf("valido", StringComparison.OrdinalIgnoreCase) >= 0))
                     return true;
@@ -661,11 +743,15 @@ namespace Desing.Controllers
                     for (var i = 0; i < sql.Errors.Count; i++)
                     {
                         var em = sql.Errors[i].Message ?? "";
-                        if (em.IndexOf("AttBrand", StringComparison.OrdinalIgnoreCase) >= 0)
+                        if (em.IndexOf("AttBrand", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            em.IndexOf("AttLink", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            em.IndexOf("AttDesing2", StringComparison.OrdinalIgnoreCase) >= 0)
                             return true;
                     }
                 }
-                if (m.IndexOf("AttBrand", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                if ((m.IndexOf("AttBrand", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     m.IndexOf("AttLink", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     m.IndexOf("AttDesing2", StringComparison.OrdinalIgnoreCase) >= 0) &&
                     m.IndexOf("could not be set", StringComparison.OrdinalIgnoreCase) >= 0)
                     return true;
             }
