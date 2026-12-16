@@ -13,6 +13,7 @@ import { listAttachments, uploadAttachment, deleteAttachment, renderPdfPages, re
 const STORE_PREFIX = 'desing2-assembly-sheet:';
 const CAPTION_MM = 7;
 const DRAG_TYPE = 'text/plain';
+const COUNT_ITEM_ID = 'counts-main';
 let styleAdded = false;
 
 function addStyle() {
@@ -126,6 +127,195 @@ function todayText() {
     return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear();
 }
 
+function toFinite(value) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : 0;
+}
+
+function fmtNum(value) {
+    const n = toFinite(value);
+    return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function clampText(ctx, text, maxPx) {
+    const value = String(text == null ? '' : text);
+    if (!value) return '';
+    if (ctx.measureText(value).width <= maxPx) return value;
+    const dots = '…';
+    let out = value;
+    while (out.length > 1 && ctx.measureText(out + dots).width > maxPx) {
+        out = out.slice(0, -1);
+    }
+    return out + dots;
+}
+
+/**
+ * Recuento para arrastrar a la hoja (pestaña Recuentos): tabla de código, nombre, cantidades, peso y m2 con totales.
+ * Devuelve una imagen PNG en mm de papel para que entre en el ancho del sello.
+ */
+function renderCountTableImage(rows, widthMm, texts) {
+    const list = (Array.isArray(rows) ? rows : [])
+        .map(function (row) {
+            const qty = Math.max(0, Math.round(toFinite(row && row.qty)));
+            const unitWeight = toFinite(row && row.unitWeight);
+            const unitM2 = toFinite(row && row.unitMts2);
+            return {
+                code: String((row && row.code) || '').trim(),
+                name: String((row && row.name) || '').trim(),
+                qty: qty,
+                unitWeight: unitWeight,
+                totalWeight: toFinite(row && row.totalWeight) || unitWeight * qty,
+                unitM2: unitM2,
+                totalM2: toFinite(row && row.totalMts2) || unitM2 * qty,
+            };
+        })
+        .filter(function (row) { return row.code || row.name || row.qty > 0; });
+    if (!list.length) return null;
+
+    const pxPerMm = 6;
+    const wMm = Math.max(70, widthMm || 110);
+    const headH = 4.8;
+    const rowH = 3.9;
+    const cardGapY = 1.4;
+    const cardH = 6.4;
+    const padX = 1.2;
+    const padY = 1.2;
+    const bodyH = list.length * rowH;
+    const tableH = headH + bodyH;
+    const hMm = padY + tableH + cardGapY + cardH + padY;
+    const wPx = Math.max(1, Math.round(wMm * pxPerMm));
+    const hPx = Math.max(1, Math.round(hMm * pxPerMm));
+    const canvas = document.createElement('canvas');
+    canvas.width = wPx;
+    canvas.height = hPx;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    const x0 = padX;
+    const y0 = padY;
+    const gridW = wMm - padX * 2;
+    const tableY2 = y0 + tableH;
+    const cols = [0.18, 0.24, 0.1, 0.13, 0.14, 0.09, 0.12];
+    const labels = [
+        texts.countCode || 'Código',
+        texts.countName || 'Nombre',
+        texts.countQty || 'Cantidad',
+        texts.countUnitWeight || 'Peso uds',
+        texts.countTotalWeight || 'Peso total',
+        texts.countUnitM2 || 'M2',
+        texts.countTotalM2 || 'M2 total',
+    ];
+    const rightCols = new Set([2, 3, 4, 5, 6]);
+
+    const xCols = [x0];
+    for (let i = 0; i < cols.length; i++) xCols.push(xCols[i] + (gridW * cols[i]));
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, wPx, hPx);
+    ctx.fillStyle = '#3f6fba';
+    ctx.fillRect(Math.round(x0 * pxPerMm), Math.round(y0 * pxPerMm), Math.round(gridW * pxPerMm), Math.round(headH * pxPerMm));
+
+    for (let i = 0; i < list.length; i++) {
+        const rowTop = y0 + headH + rowH * i;
+        ctx.fillStyle = i % 2 ? '#f3f5fa' : '#ffffff';
+        ctx.fillRect(Math.round(x0 * pxPerMm), Math.round(rowTop * pxPerMm), Math.round(gridW * pxPerMm), Math.round(rowH * pxPerMm));
+    }
+
+    ctx.strokeStyle = '#d7deea';
+    ctx.lineWidth = Math.max(1, Math.round(0.15 * pxPerMm));
+    ctx.strokeRect(Math.round(x0 * pxPerMm), Math.round(y0 * pxPerMm), Math.round(gridW * pxPerMm), Math.round(tableH * pxPerMm));
+    for (let r = 1; r < list.length + 1; r++) {
+        const yy = y0 + headH + rowH * r;
+        ctx.beginPath();
+        ctx.moveTo(Math.round(x0 * pxPerMm), Math.round(yy * pxPerMm) + 0.5);
+        ctx.lineTo(Math.round((x0 + gridW) * pxPerMm), Math.round(yy * pxPerMm) + 0.5);
+        ctx.stroke();
+    }
+    for (let c = 1; c < xCols.length - 1; c++) {
+        ctx.beginPath();
+        ctx.moveTo(Math.round(xCols[c] * pxPerMm) + 0.5, Math.round(y0 * pxPerMm));
+        ctx.lineTo(Math.round(xCols[c] * pxPerMm) + 0.5, Math.round(tableY2 * pxPerMm));
+        ctx.stroke();
+    }
+
+    ctx.textBaseline = 'middle';
+    function drawCell(text, col, cy, right, color, font) {
+        ctx.font = font;
+        ctx.fillStyle = color;
+        const left = xCols[col] + 0.65;
+        const end = xCols[col + 1] - 0.65;
+        const maxPx = Math.max(0, (end - left) * pxPerMm);
+        const txt = clampText(ctx, text, maxPx);
+        if (right) {
+            const m = ctx.measureText(txt);
+            ctx.fillText(txt, Math.round(end * pxPerMm - m.width), Math.round(cy * pxPerMm));
+        } else {
+            ctx.fillText(txt, Math.round(left * pxPerMm), Math.round(cy * pxPerMm));
+        }
+    }
+
+    const headFont = '700 ' + Math.round(1.72 * pxPerMm) + 'px Arial, sans-serif';
+    for (let c = 0; c < labels.length; c++) {
+        drawCell(String(labels[c] || '').toUpperCase(), c, y0 + headH * 0.5, rightCols.has(c), '#ffffff', headFont);
+    }
+
+    const rowFont = '400 ' + Math.round(1.84 * pxPerMm) + 'px Arial, sans-serif';
+    const rowCodeFont = '600 ' + Math.round(1.84 * pxPerMm) + 'px Arial, sans-serif';
+    let sumQty = 0;
+    let sumWeight = 0;
+    let sumM2 = 0;
+    for (let i = 0; i < list.length; i++) {
+        const row = list[i];
+        const cy = y0 + headH + rowH * i + rowH * 0.5;
+        const values = [
+            row.code,
+            row.name,
+            String(row.qty),
+            fmtNum(row.unitWeight),
+            fmtNum(row.totalWeight),
+            fmtNum(row.unitM2),
+            fmtNum(row.totalM2),
+        ];
+        sumQty += row.qty;
+        sumWeight += row.totalWeight;
+        sumM2 += row.totalM2;
+        drawCell(values[0], 0, cy, false, '#646b7c', rowCodeFont);
+        drawCell(values[1], 1, cy, false, '#6d7384', rowFont);
+        drawCell(values[2], 2, cy, true, '#5d6474', rowFont);
+        drawCell(values[3], 3, cy, true, '#5d6474', rowFont);
+        drawCell(values[4], 4, cy, true, '#5d6474', rowFont);
+        drawCell(values[5], 5, cy, true, '#5d6474', rowFont);
+        drawCell(values[6], 6, cy, true, '#5d6474', rowFont);
+    }
+
+    const cardY = tableY2 + cardGapY;
+    const cardGapX = 1.2;
+    const cardW = (gridW - cardGapX * 2) / 3;
+    const cards = [
+        { label: texts.countSumArticles || 'Nº artículos', value: String(sumQty) },
+        { label: texts.countSumWeight || 'Peso total', value: fmtNum(sumWeight) + ' kg' },
+        { label: texts.countSumM2 || 'M2 total', value: fmtNum(sumM2) + ' m²' },
+    ];
+    for (let i = 0; i < cards.length; i++) {
+        const cx = x0 + (cardW + cardGapX) * i;
+        ctx.fillStyle = '#f6f8fc';
+        ctx.fillRect(Math.round(cx * pxPerMm), Math.round(cardY * pxPerMm), Math.round(cardW * pxPerMm), Math.round(cardH * pxPerMm));
+        ctx.strokeStyle = '#d5deef';
+        ctx.lineWidth = Math.max(1, Math.round(0.15 * pxPerMm));
+        ctx.strokeRect(Math.round(cx * pxPerMm), Math.round(cardY * pxPerMm), Math.round(cardW * pxPerMm), Math.round(cardH * pxPerMm));
+        ctx.font = '600 ' + Math.round(1.6 * pxPerMm) + 'px Arial, sans-serif';
+        ctx.fillStyle = '#7a8091';
+        ctx.fillText(clampText(ctx, cards[i].label, Math.max(0, (cardW - 1.2) * pxPerMm)), Math.round((cx + 0.6) * pxPerMm), Math.round((cardY + cardH * 0.35) * pxPerMm));
+        ctx.font = '700 ' + Math.round(2.3 * pxPerMm) + 'px Arial, sans-serif';
+        ctx.fillStyle = '#2c3f72';
+        const value = clampText(ctx, cards[i].value, Math.max(0, (cardW - 1.2) * pxPerMm));
+        const measure = ctx.measureText(value);
+        ctx.fillText(value, Math.round((cx + cardW - 0.6) * pxPerMm - measure.width), Math.round((cardY + cardH * 0.74) * pxPerMm));
+    }
+
+    return { dataUrl: canvas.toDataURL('image/png'), widthMm: wMm, heightMm: hMm };
+}
+
 function imageToDataUrl(url) {
     if (!url) return Promise.resolve('');
     return new Promise(function (resolve) {
@@ -186,7 +376,7 @@ function labeledSelect(label, values, text) {
 /**
  * opts: { THREE, sources: [{ id, title, noScale, dir, build: () => Promise<{ group, holders }> } |
  * { id, title, noScale, image: { dataUrl, width, height } }], style(holders), views, texts, designId, context,
- * logoUrl, pdfLib, pdfFonts, notify }. Imagen con escala: width/height en mm reales; sin escala, en px.
+ * logoUrl, pdfLib, pdfFonts, notify, countRows }. Imagen con escala: width/height en mm reales; sin escala, en px.
  */
 export function openSheetEditor(opts) {
     addStyle();
@@ -542,6 +732,52 @@ export function openSheetEditor(opts) {
     const items = [];
     const byId = new Map();
     const legend = panelLegend(opts.views || []);
+    let countRows = Array.isArray(opts.countRows) ? opts.countRows.slice() : [];
+
+    function findItem(id) {
+        for (let i = 0; i < items.length; i++) {
+            if (items[i].id === id) return items[i];
+        }
+        return null;
+    }
+
+    function setCountSource() {
+        const layout = sheetLayout(paper.select.value);
+        const widthMm = Math.max(70, layout.block.w - 6);
+        const built = renderCountTableImage(countRows, widthMm, t);
+        const old = findItem(COUNT_ITEM_ID);
+        if (!built) {
+            if (old) {
+                const idx = items.indexOf(old);
+                if (idx >= 0) items.splice(idx, 1);
+                byId.delete(COUNT_ITEM_ID);
+                delete store.placed[COUNT_ITEM_ID];
+                if (selectedId === COUNT_ITEM_ID) selectedId = null;
+                save();
+            }
+            return;
+        }
+        const item = {
+            id: COUNT_ITEM_ID,
+            title: t.countTitle || 'Recuento de materiales',
+            noScale: true,
+            dataUrl: built.dataUrl,
+            realWidthMm: built.widthMm,
+            realHeightMm: built.heightMm,
+            paperWidthMm: built.widthMm,
+            paperHeightMm: built.heightMm,
+            built: null,
+            variants: {},
+            group: 'counts',
+        };
+        if (old) {
+            Object.assign(old, item);
+        } else {
+            items.push(item);
+            byId.set(item.id, item);
+        }
+    }
+
     const THREE = opts.THREE;
     const STYLES = ['normal', 'colors', 'lines'];
     let renderer = null;
@@ -695,6 +931,7 @@ export function openSheetEditor(opts) {
     undoBtn.addEventListener('click', undo);
     redoBtn.addEventListener('click', redo);
     syncHistoryButtons();
+    setCountSource();
 
     /** Escala de una vista colocada: la suya; las antiguas sin escala guardada usan la de por defecto. */
     function scaleOf(pos) {
@@ -704,6 +941,9 @@ export function openSheetEditor(opts) {
 
     /** Tamaño en papel: con escala, medida real / escala; sin escala, el ancho que le haya dado el usuario (o el de por defecto). */
     function sizeOn(item, pos, s, layout) {
+        if (item.noScale && Number(item.paperWidthMm) > 0 && Number(item.paperHeightMm) > 0 && !(pos && Number(pos.w) > 0)) {
+            return { width: Number(item.paperWidthMm), height: Number(item.paperHeightMm) };
+        }
         if (item.noScale && pos && Number(pos.w) > 0) {
             const ratio = (Number(item.realHeightMm) || 1) / (Number(item.realWidthMm) || 1);
             return { width: Number(pos.w), height: Number(pos.w) * ratio };
@@ -729,6 +969,9 @@ export function openSheetEditor(opts) {
     }
 
     function sizeText(item) {
+        if (item.noScale && Number(item.paperWidthMm) > 0 && Number(item.paperHeightMm) > 0) {
+            return Math.round(Number(item.paperWidthMm)) + ' × ' + Math.round(Number(item.paperHeightMm)) + ' mm';
+        }
         if (item.noScale) return t.noScale || 'sin escala';
         const size = itemPaperSize(item, Number(scale.select.value), sheetLayout(paper.select.value).draw);
         return Math.round(size.width) + ' × ' + Math.round(size.height) + ' mm';
@@ -1134,7 +1377,7 @@ export function openSheetEditor(opts) {
         else status.textContent = t.dropHint || 'Arrastra las vistas de la derecha a la hoja';
     }
 
-    paper.select.addEventListener('change', function () { save(); view.ready = false; draw(); paintList(); });
+    paper.select.addEventListener('change', function () { save(); setCountSource(); view.ready = false; draw(); paintList(); });
 
     /* Zoom con la rueda (centrado en el cursor) y desplazamiento arrastrando el papel o con el botón central. */
     main.addEventListener('wheel', function (ev) {

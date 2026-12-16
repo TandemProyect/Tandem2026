@@ -16,7 +16,7 @@ globalThis.document = { readyState: 'complete', getElementById: function () { re
 const THREE = await import('three');
 const { assemblyFaceMatrix } = await import('./desing2-assembly-view-frame.js');
 const { assemblyDimChains, formatMeters } = await import('./desing2-assembly-view-dims.js');
-const { buildFaceGroup, applyAssemblyColors } = await import('./desing2-assembly-plan.js');
+const { buildFaceGroup, applyAssemblyColors, materialCountItemsFromViews, fallbackMaterialCountRows } = await import('./desing2-assembly-plan.js');
 
 let failed = 0;
 function check(name, ok, info) {
@@ -228,6 +228,39 @@ const sheetDoc = S.sheetPdfDefinition({
 const imgs = sheetDoc.content.filter(function (c) { return c.image; });
 check('PDF hoja: tamaño A3 real', near(sheetDoc.pageSize.width, 420 * ptMm) && near(sheetDoc.pageSize.height, 297 * ptMm));
 check('PDF hoja: solo entran las vistas de dentro, en su sitio y a escala', imgs.length === 1 && near(imgs[0].absolutePosition.x, at50[0].x * ptMm) && near(imgs[0].width, 108 * ptMm));
+
+/* ---------- recuentos del plano ---------- */
+const countViews = [
+    {
+        Elements: [
+            { ArticleId: 1, Code: 'PANEL_27604207_FRAME', Name: 'Panel 60x270', UnitWeight: 42, UnitMts2: 1.62 },
+            { ArticleId: 2, Code: '10443020', Name: 'Grapa', UnitWeight: 3, UnitMts2: 0.1 },
+            { Code: 'REMATE-150', X: 500, Y: 0, Z: 1000 },
+        ],
+    },
+    {
+        Elements: [
+            { ArticleId: 1, Code: 'PANEL_27604207_FRAME', Name: 'Panel 60x270', UnitWeight: 42, UnitMts2: 1.62 },
+            { ArticleId: 3, Code: '10443020', Name: 'Grapa', UnitWeight: 3, UnitMts2: 0.1 },
+            { Code: 'REMATE-150', X: 500, Y: 0, Z: 1000 },
+        ],
+    },
+];
+const countItems = materialCountItemsFromViews(countViews);
+const itemPanel = countItems.find(function (r) { return /27604207/i.test(r.code); });
+const itemGrapa = countItems.find(function (r) { return String(r.code || '') === '10443020'; });
+const itemRemate = countItems.find(function (r) { return /REMATE/i.test(r.code); });
+check('recuento: no duplica pasantes ni piezas repetidas entre caras', countItems.length === 3 &&
+    itemPanel && itemPanel.qty === 1 &&
+    itemGrapa && itemGrapa.qty === 2 &&
+    itemRemate && itemRemate.qty === 1, JSON.stringify(countItems));
+const countRows = fallbackMaterialCountRows(countViews);
+const rowPanel = countRows.find(function (r) { return /27604207/i.test(r.code); });
+const rowGrapa = countRows.find(function (r) { return String(r.code || '') === '10443020'; });
+const rowRemate = countRows.find(function (r) { return /REMATE/i.test(r.code); });
+check('recuento: totales por fila (qty × peso y qty × m2)', rowPanel && near(rowPanel.totalWeight, 42) && near(rowPanel.totalMts2, 1.62) &&
+    rowGrapa && near(rowGrapa.totalWeight, 6) && near(rowGrapa.totalMts2, 0.2) &&
+    rowRemate && near(rowRemate.totalWeight, 0) && near(rowRemate.totalMts2, 0), JSON.stringify(countRows));
 
 /* ---------- sello (cajetín) ---------- */
 const a1 = S.sheetLayout('A1');

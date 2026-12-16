@@ -11,7 +11,7 @@ import { STLLoader } from '@masterarticles/STLLoader';
 import { assemblyFaceMatrix } from './desing2-assembly-view-frame.js?v=20261125a';
 import { assemblyDimChains, buildAssemblyDims } from './desing2-assembly-view-dims.js?v=20261126a';
 import { pieceKey, designSignature } from './desing2-assembly-sheet.js?v=20261202c';
-import { openSheetEditor } from './desing2-assembly-sheet-editor.js?v=20261215a';
+import { openSheetEditor } from './desing2-assembly-sheet-editor.js?v=20261216b';
 import { listCaptures, addCapture, deleteCapture, nextCaptureName, imageSize, windowCropRect, captureLongFor, cropDataUrl, capturedMmPerPx } from './desing2-assembly-captures.js?v=20261202b';
 
 const FRAME_HEX = 0xefb608;
@@ -77,6 +77,122 @@ function normCode(raw) {
 
 function isGrayCode(code) {
     return /^(?:HTIPO|H0_|H03|10000221|1120100040)/i.test(normCode(code));
+}
+
+function toFinite(value) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : 0;
+}
+
+/**
+ * Recuento para PreviewMaterialCount: una pieza física una sola vez (pasantes/esquinas salen en varias caras).
+ * Devuelve [{ code, sceneCode, qty }], agrupado por código.
+ */
+function materialCountItemsFromViews(views) {
+    const list = Array.isArray(views) ? views : [];
+    const seen = new Set();
+    const grouped = new Map();
+    for (let v = 0; v < list.length; v++) {
+        const els = Array.isArray(list[v] && list[v].Elements) ? list[v].Elements : [];
+        for (let i = 0; i < els.length; i++) {
+            const el = els[i] || {};
+            const key = pieceKey(el, v + '-' + i);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const sceneCode = String(el.Code || '').trim();
+            if (!sceneCode) continue;
+            const groupKey = normCode(sceneCode) || sceneCode.toUpperCase();
+            const row = grouped.get(groupKey) || { code: sceneCode, sceneCode: sceneCode, qty: 0 };
+            row.qty += 1;
+            grouped.set(groupKey, row);
+        }
+    }
+    return Array.from(grouped.values()).sort(function (a, b) { return String(a.code).localeCompare(String(b.code)); });
+}
+
+function normalizeMaterialCountRows(rows) {
+    return (Array.isArray(rows) ? rows : [])
+        .map(function (row) {
+            const qty = Math.max(0, Math.round(toFinite(row && row.qty)));
+            const unitWeight = toFinite(row && row.unitWeight);
+            const unitMts2 = toFinite(row && row.unitMts2);
+            return {
+                code: String((row && row.code) || '').trim(),
+                name: String((row && row.name) || '').trim(),
+                qty: qty,
+                unitWeight: unitWeight,
+                totalWeight: toFinite(row && row.totalWeight) || (unitWeight * qty),
+                unitMts2: unitMts2,
+                totalMts2: toFinite(row && row.totalMts2) || (unitMts2 * qty),
+            };
+        })
+        .filter(function (row) { return row.code || row.name || row.qty > 0; });
+}
+
+/**
+ * Fallback local sin servidor: usa lo que traen las vistas (código/nombre y, si está, peso/m2 del elemento).
+ */
+function fallbackMaterialCountRows(views) {
+    const list = Array.isArray(views) ? views : [];
+    const seen = new Set();
+    const grouped = new Map();
+    for (let v = 0; v < list.length; v++) {
+        const els = Array.isArray(list[v] && list[v].Elements) ? list[v].Elements : [];
+        for (let i = 0; i < els.length; i++) {
+            const el = els[i] || {};
+            const key = pieceKey(el, v + '-' + i);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const code = String(el.Code || '').trim();
+            if (!code) continue;
+            const groupKey = normCode(code) || code.toUpperCase();
+            const name = String(el.Name || '').trim();
+            const unitWeight = toFinite(el.UnitWeight);
+            const unitMts2 = toFinite(el.UnitMts2);
+            let row = grouped.get(groupKey);
+            if (!row) {
+                row = {
+                    code: code,
+                    name: name,
+                    qty: 0,
+                    unitWeight: unitWeight,
+                    totalWeight: 0,
+                    unitMts2: unitMts2,
+                    totalMts2: 0,
+                };
+                grouped.set(groupKey, row);
+            }
+            row.qty += 1;
+            if (!row.name && name) row.name = name;
+            if (!(row.unitWeight > 0) && unitWeight > 0) row.unitWeight = unitWeight;
+            if (!(row.unitMts2 > 0) && unitMts2 > 0) row.unitMts2 = unitMts2;
+            row.totalWeight += row.unitWeight;
+            row.totalMts2 += row.unitMts2;
+        }
+    }
+    return Array.from(grouped.values()).sort(function (a, b) { return String(a.code).localeCompare(String(b.code)); });
+}
+
+function fetchMaterialCountRows(url, views) {
+    const items = materialCountItemsFromViews(views);
+    if (!url || !items.length) return Promise.resolve(fallbackMaterialCountRows(views));
+    return fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            Accept: 'application/json',
+        },
+        body: JSON.stringify({ items: items }),
+    })
+        .then(function (response) { return response.json(); })
+        .then(function (data) {
+            if (!data || data.ok === false) throw new Error((data && data.message) || 'material count failed');
+            return normalizeMaterialCountRows(data.rows);
+        })
+        .catch(function () {
+            return fallbackMaterialCountRows(views);
+        });
 }
 
 /* ---------- piezas de la escena ---------- */
@@ -673,7 +789,7 @@ function applyAssemblyLines(holders, on) {
     }
 }
 
-export { buildFaceGroup, applyAssemblyColors, applyAssemblyLines };
+export { buildFaceGroup, applyAssemblyColors, applyAssemblyLines, materialCountItemsFromViews, fallbackMaterialCountRows };
 
 /** Todas las piezas de las vistas, una vez cada una (pasantes y esquinas salen en varias caras). */
 function collectPieces(list, world, index, holders, jobs, result) {
@@ -1430,68 +1546,71 @@ function mount() {
             });
         });
         viewsReady.then(function (views) {
-            overlay(false);
-            if (failedViews.length) notify(format(listText('data-sheet-views-failed', 'No se pudieron cargar: {0}'), [failedViews.join(', ')]));
-            const front = [0, 0, 1];
-            const sources = [
-                { id: 'persp', title: listText('data-sheet-perspective', 'Perspectiva'), dir: [1, 0.85, 1], noScale: true, build: function () { return buildPerspectiveGroup(views); } },
-            ];
-            captures.forEach(function (c) {
-                const scaled = c.mmPerPx > 0;
-                sources.push({
-                    id: 'c' + c.id,
-                    title: c.name,
-                    noScale: !scaled,
-                    image: {
-                        dataUrl: c.dataUrl,
-                        width: scaled ? c.width * c.mmPerPx : c.width,
-                        height: scaled ? c.height * c.mmPerPx : c.height,
-                    },
+            const countPromise = fetchMaterialCountRows(listText('data-count-preview-url', ''), views);
+            countPromise.then(function (countRows) {
+                overlay(false);
+                if (failedViews.length) notify(format(listText('data-sheet-views-failed', 'No se pudieron cargar: {0}'), [failedViews.join(', ')]));
+                const front = [0, 0, 1];
+                const sources = [
+                    { id: 'persp', title: listText('data-sheet-perspective', 'Perspectiva'), dir: [1, 0.85, 1], noScale: true, build: function () { return buildPerspectiveGroup(views); } },
+                ];
+                captures.forEach(function (c) {
+                    const scaled = c.mmPerPx > 0;
+                    sources.push({
+                        id: 'c' + c.id,
+                        title: c.name,
+                        noScale: !scaled,
+                        image: {
+                            dataUrl: c.dataUrl,
+                            width: scaled ? c.width * c.mmPerPx : c.width,
+                            height: scaled ? c.height * c.mmPerPx : c.height,
+                        },
+                    });
                 });
-            });
-            views.forEach(function (view) {
-                if (!(Array.isArray(view.Elements) && view.Elements.length)) return;
-                sources.push({
-                    id: 'f' + view.FaceId,
-                    title: view.FaceName || ('F-' + view.FaceId),
-                    dir: front,
-                    build: function () { return buildFaceGroup(view); },
+                views.forEach(function (view) {
+                    if (!(Array.isArray(view.Elements) && view.Elements.length)) return;
+                    sources.push({
+                        id: 'f' + view.FaceId,
+                        title: view.FaceName || ('F-' + view.FaceId),
+                        dir: front,
+                        build: function () { return buildFaceGroup(view); },
+                    });
                 });
-            });
-            openSheetEditor({
-                THREE: THREE,
-                sources: sources,
-                views: views,
-                style: function (holders, mode) {
-                    // Por vista: normal (como el visor sin estilo), colores del maestro o líneas.
-                    applyAssemblyLines(holders, mode === 'lines');
-                    applyAssemblyColors(holders, mode === 'colors');
-                },
-                designId: lastDesignId,
-                signature: currentSig,
-                saveUrl: listText('data-sheet-save-url', ''),
-                dwgUrl: listText('data-sheet-dwg-url', ''),
-                stampUrl: listText('data-stamp-url', ''),
-                wallsOnly: !formworkMode(),
-                stampSaveUrl: listText('data-stamp-save-url', ''),
-                attachments: listText('data-att-list-url', '') ? {
-                    listUrl: listText('data-att-list-url', ''),
-                    uploadUrl: listText('data-att-upload-url', ''),
-                    deleteUrl: listText('data-att-delete-url', ''),
-                    legendTextUrl: listText('data-att-legend-text-url', ''),
-                    libs: {
-                        pdf: listText('data-lib-pdfjs', ''),
-                        pdfWorker: listText('data-lib-pdfjs-worker', ''),
-                        mammoth: listText('data-lib-mammoth', ''),
-                        html2canvas: listText('data-lib-html2canvas', ''),
+                openSheetEditor({
+                    THREE: THREE,
+                    sources: sources,
+                    views: views,
+                    countRows: countRows,
+                    style: function (holders, mode) {
+                        // Por vista: normal (como el visor sin estilo), colores del maestro o líneas.
+                        applyAssemblyLines(holders, mode === 'lines');
+                        applyAssemblyColors(holders, mode === 'colors');
                     },
-                } : null,
-                context: listText('data-sheet-context', ''),
-                logoUrl: listText('data-sheet-logo', ''),
-                pdfLib: listText('data-pdf-lib', ''),
-                pdfFonts: listText('data-pdf-fonts', ''),
-                notify: notify,
-                texts: {
+                    designId: lastDesignId,
+                    signature: currentSig,
+                    saveUrl: listText('data-sheet-save-url', ''),
+                    dwgUrl: listText('data-sheet-dwg-url', ''),
+                    stampUrl: listText('data-stamp-url', ''),
+                    wallsOnly: !formworkMode(),
+                    stampSaveUrl: listText('data-stamp-save-url', ''),
+                    attachments: listText('data-att-list-url', '') ? {
+                        listUrl: listText('data-att-list-url', ''),
+                        uploadUrl: listText('data-att-upload-url', ''),
+                        deleteUrl: listText('data-att-delete-url', ''),
+                        legendTextUrl: listText('data-att-legend-text-url', ''),
+                        libs: {
+                            pdf: listText('data-lib-pdfjs', ''),
+                            pdfWorker: listText('data-lib-pdfjs-worker', ''),
+                            mammoth: listText('data-lib-mammoth', ''),
+                            html2canvas: listText('data-lib-html2canvas', ''),
+                        },
+                    } : null,
+                    context: listText('data-sheet-context', ''),
+                    logoUrl: listText('data-sheet-logo', ''),
+                    pdfLib: listText('data-pdf-lib', ''),
+                    pdfFonts: listText('data-pdf-fonts', ''),
+                    notify: notify,
+                    texts: {
                     title: listText('data-sheet-title', 'Generar PDF'),
                     sheetTitle: listText('data-sheet-heading', 'PLANO DE MONTAJE'),
                     format: listText('data-sheet-paper', 'Formato'),
@@ -1558,6 +1677,18 @@ function mount() {
                     sizeHuge: listText('data-sheet-size-huge', 'Muy grande'),
                     alignJustify: listText('data-sheet-align-justify', 'Justificar'),
                     countsSoon: listText('data-att-counts-soon', 'Recuentos: próximamente'),
+                    countTitle: listText('data-count-title', 'Recuento de materiales'),
+                    countCode: listText('data-count-col-code', 'Código'),
+                    countName: listText('data-count-col-name', 'Nombre'),
+                    countQty: listText('data-count-col-qty', 'Cantidad'),
+                    countUnitWeight: listText('data-count-col-unit-weight', 'Peso uds'),
+                    countTotalWeight: listText('data-count-col-total-weight', 'Peso total'),
+                    countUnitM2: listText('data-count-col-m2', 'M2'),
+                    countTotalM2: listText('data-count-col-total-m2', 'M2 total'),
+                    countTotals: listText('data-count-totals', 'Totales'),
+                    countSumArticles: listText('data-count-sum-articles', 'Artículos'),
+                    countSumWeight: listText('data-count-sum-weight', 'Peso total'),
+                    countSumM2: listText('data-count-sum-m2', 'M2 total'),
                     deleteAttachment: listText('data-att-delete', 'Borrar el documento (de todos los diseños)'),
                     deleteAttachmentConfirm: listText('data-att-delete-confirm', '¿Borrar «{0}»? Desaparece de todos los diseños.'),
                     saveHint: listText('data-sheet-save-hint', 'Guardar el plano y sus vistas en PDF (se ven en la oferta)'),
@@ -1589,7 +1720,11 @@ function mount() {
                     filler: listText('data-sheet-filler', 'Remate'),
                     design: listText('data-sheet-design', 'Diseño'),
                     date: listText('data-sheet-date', 'Fecha'),
-                },
+                    },
+                });
+            }).catch(function () {
+                overlay(false);
+                notify(listText('data-error', 'No se pudo cargar la vista'));
             });
         }).catch(function (err) {
             overlay(false);
