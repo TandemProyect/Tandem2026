@@ -22,5 +22,7 @@
     <!-- Desing es una web .NET Framework: se enlazan solo los fuentes sin dependencias web que se prueban. -->
     <Compile Include="..\Desing\Services\SketchPlanSolver.cs" Link="Linked\SketchPlanSolver.cs" />
     <Compile Include="..\Desing\Repositories\RepositoryAtk60\ModulosATK60\Atk60PanelWidths.cs" Link="Linked\Atk60PanelWidths.cs" />
+    <Compile Include="..\Desing\Repositories\RepositoryCommun\FormworkDtos.cs" Link="Linked\FormworkDtos.cs" />
+    <Compile Include="..\Desing\Repositories\Repository_Desing_2\Atk60\PushPullProp.cs" Link="Linked\PushPullProp.cs" />
   </ItemGroup>
 </Project>

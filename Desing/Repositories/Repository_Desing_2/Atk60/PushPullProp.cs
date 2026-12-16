@@ -711,6 +711,12 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             }
 
             var parts = PartsForHeight(heightMm);
+            var seatedX = x;
+            var seatedY = y;
+            var seatedZ = z;
+            SeatOnRibHole(ref seatedX, ref seatedY, ref seatedZ, normalX, normalZ, heightMm);
+            var seatDx = seatedX - x;
+            var seatDz = seatedZ - z;
             for (var i = 0; i < parts.Count; i++)
             {
                 var part = parts[i];
@@ -719,13 +725,9 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                     continue;
                 }
 
-                var sx = x;
-                var sy = y;
-                var sz = z;
-                if (!part.Lower)
-                {
-                    SeatOnRibHole(ref sx, ref sy, ref sz, normalX, normalZ, heightMm);
-                }
+                var sx = x + seatDx;
+                var sy = seatedY;
+                var sz = z + seatDz;
 
                 AddFace(
                     outElements, null, idWall, part.Path, part.Code, part.Color,
@@ -760,9 +762,22 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 var faceX = jointX + (anchor.NormalX * PanelFaceMm);
                 var faceY = anchor.Y;
                 var faceZ = jointZ + (anchor.NormalZ * PanelFaceMm);
+                var seatFaceX = faceX;
+                var seatFaceY = faceY;
+                var seatFaceZ = faceZ;
+                SeatUpperHead(ref seatFaceX, ref seatFaceY, ref seatFaceZ, anchor.NormalX, anchor.NormalZ, wallHeightMm);
                 if (seatHead)
                 {
-                    SeatUpperHead(ref faceX, ref faceY, ref faceZ, anchor.NormalX, anchor.NormalZ, wallHeightMm);
+                    faceX = seatFaceX;
+                    faceY = seatFaceY;
+                    faceZ = seatFaceZ;
+                }
+                else
+                {
+                    // H270: el inferior comparte inserción completa (X/Y/Z) del superior.
+                    faceX = seatFaceX;
+                    faceY = seatFaceY;
+                    faceZ = seatFaceZ;
                 }
 
                 AddFace(
@@ -790,9 +805,22 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             var inX = oppositeX - (anchor.NormalX * PanelFaceMm);
             var inY = anchor.Y;
             var inZ = oppositeZ - (anchor.NormalZ * PanelFaceMm);
+            var seatInX = inX;
+            var seatInY = inY;
+            var seatInZ = inZ;
+            SeatUpperHead(ref seatInX, ref seatInY, ref seatInZ, -anchor.NormalX, -anchor.NormalZ, wallHeightMm);
             if (seatHead)
             {
-                SeatUpperHead(ref inX, ref inY, ref inZ, -anchor.NormalX, -anchor.NormalZ, wallHeightMm);
+                inX = seatInX;
+                inY = seatInY;
+                inZ = seatInZ;
+            }
+            else
+            {
+                // H270: misma inserción (X/Y/Z) que el superior para mantener coaxialidad.
+                inX = seatInX;
+                inY = seatInY;
+                inZ = seatInZ;
             }
 
             AddFace(

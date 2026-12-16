@@ -1733,6 +1733,11 @@ namespace Desing.Controllers
                 var walls = solved.Walls;
                 var modulos = solved.Modulos;
                 var elementsForThreeJs = solved.ElementsForThreeJs;
+                // Los tPuntos son señales del visor para hablar con los agentes: el plugin no tiene bloque para ellos.
+                if (elementsForThreeJs != null && elementsForThreeJs.Elements != null)
+                {
+                    elementsForThreeJs.Elements.RemoveAll(TPunto.Is);
+                }
                 FormworkPanelColorRepository.StampArticleColors(db, solved.System, elementsForThreeJs);
                 var systemPanelColor = SystemCatalogRepository.StampPanelColor(db, solved.System, elementsForThreeJs);
                 var result = Json(new

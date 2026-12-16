@@ -7792,7 +7792,7 @@ function bootMasterArticleDetailsStlViewer() {
             const item = items[i] || {};
             if (keep && !keep(item)) continue;
             let code = maStlDesing2Atk60CodeName(item.ElementCode);
-            if (!code || /_PHENOLIC$/i.test(code) || /^MARK_/i.test(code)) continue;
+            if (!code || /_PHENOLIC$/i.test(code) || /^MARK_/i.test(code) || /^TPUNTO$/i.test(code)) continue;
             const importPath = item.ImportPath != null ? String(item.ImportPath) : '';
             if (/_F\.stl$/i.test(importPath)) continue;
             code = code.replace(/_FRAME$/i, '');
@@ -8752,6 +8752,188 @@ function bootMasterArticleDetailsStlViewer() {
         return maStlDesing2GetAtk60UnionMaterial._mat;
     }
 
+    /**
+     * tPunto (código TPUNTO, `RepositoryCommun/TPunto.cs`): señal para hablar de un punto entre Juan y los agentes.
+     * Ejes X (rojo), Y (verde) y Z (azul) en el punto, círculo blanco en el plano YZ (su eje es X) a
+     * `InsertOffsetX` del origen y su nombre (`Label`) encima del círculo.
+     * No lleva las marcas de pieza ATK60: no entra en el recuento, el guardado de artículos ni el plano de montaje.
+     */
+    function maStlTPuntoCreate(item) {
+        const axisLen = 180;
+        const ringOffsetMm = maStlDesing2ToFiniteNumber(item && item.InsertOffsetX);
+        const ringX = Number.isFinite(ringOffsetMm) ? ringOffsetMm : 0;
+        const group = new THREE.Group();
+        const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(24, 2.2, 12, 48),
+            new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false })
+        );
+        ring.rotation.y = Math.PI * 0.5;
+        ring.position.x = ringX;
+        ring.renderOrder = 1200;
+        ring.userData = { maStlTPuntoRing: true };
+        group.add(ring);
+
+        function axisLine(x1, y1, z1, x2, y2, z2, color) {
+            const geo = new THREE.BufferGeometry().setAttribute(
+                'position',
+                new THREE.Float32BufferAttribute([x1, y1, z1, x2, y2, z2], 3)
+            );
+            const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: color, depthTest: false }));
+            line.renderOrder = 1201;
+            group.add(line);
+        }
+
+        function axisText(text, x, y, z, fillColor, worldScale) {
+            const sprite = maStlMakeTextSprite(text, worldScale, {
+                thinFillOnly: true,
+                fontPx: 20,
+                fontWeight: 700,
+                canvasPad: 2,
+                fillColor: fillColor,
+            });
+            if (!sprite) return;
+            sprite.position.set(x, y, z);
+            sprite.renderOrder = 1202;
+            group.add(sprite);
+        }
+
+        function axisGuide(vx, vy, vz, colorHex, colorCss, axisName) {
+            axisLine(-vx, -vy, -vz, vx, vy, vz, colorHex);
+            axisText(axisName, vx * 0.5, vy * 0.5, vz * 0.5, colorCss, 16);
+            axisText('+', vx * 1.08, vy * 1.08, vz * 1.08, colorCss, 12);
+            axisText('-', -vx * 1.08, -vy * 1.08, -vz * 1.08, colorCss, 12);
+        }
+
+        axisGuide(axisLen, 0, 0, 0xff3b30, '#ff3b30', 'X');
+        axisGuide(0, axisLen, 0, 0x34c759, '#34c759', 'Y');
+        axisGuide(0, 0, axisLen, 0x0a84ff, '#0a84ff', 'Z');
+        const label = item && item.Label != null ? String(item.Label).trim() : '';
+        if (label) axisText(label, ringX, 0, 40, '#ffffff', 18);
+        return group;
+    }
+
+    function maStlTPuntoOn() {
+        const developInput = document.querySelector('#desing2-dim-kinds input[data-dim-kind="develop"]');
+        return !!(developInput && developInput.checked) && maStlDesing2ModelMode === 'wall3d';
+    }
+
+    const maStlTPuntoOcclusion = {
+        pose: new THREE.Matrix4(),
+        proj: new THREE.Matrix4(),
+        dirty: true,
+        lastMoveMs: 0,
+        raycaster: null,
+        ndc: new THREE.Vector2(),
+        projected: new THREE.Vector3(),
+        target: new THREE.Vector3(),
+    };
+
+    function maStlTPuntoObjectShown(obj) {
+        for (let o = obj; o; o = o.parent) {
+            if (!o.visible) return false;
+        }
+        return true;
+    }
+
+    function maStlTPuntoRingOf(tPunto) {
+        for (let c = 0; c < tPunto.children.length; c++) {
+            const cud = tPunto.children[c].userData;
+            if (cud && cud.maStlTPuntoRing) return tPunto.children[c];
+        }
+        return tPunto;
+    }
+
+    /**
+     * Cada tPunto se ve si su círculo no lo tapa otra pieza o un muro, mirando desde la cámara.
+     * Se recalcula cuando la cámara se para (150 ms) o con `force`.
+     */
+    function maStlTPuntoSyncOcclusion(camera, force) {
+        const group = maStlDesing2Atk60SampleGroup;
+        if (!group || !camera) return;
+        const st = maStlTPuntoOcclusion;
+        const now = performance.now();
+        if (!st.pose.equals(camera.matrixWorld) || !st.proj.equals(camera.projectionMatrix)) {
+            st.pose.copy(camera.matrixWorld);
+            st.proj.copy(camera.projectionMatrix);
+            st.dirty = true;
+            st.lastMoveMs = now;
+            if (!force) return;
+        }
+        if (!force && (!st.dirty || now - st.lastMoveMs < 150)) return;
+        st.dirty = false;
+
+        const tPuntos = [];
+        const occluders = [];
+        function walk(obj, shown) {
+            const ud = obj.userData;
+            if (ud && ud.maStlTPunto) {
+                tPuntos.push(obj);
+                return;
+            }
+            const on = shown && obj.visible;
+            if (on && obj.isMesh) {
+                const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+                // Las ayudas que se pintan encima (sin profundidad) no tapan.
+                if (!mat || mat.depthTest !== false) occluders.push(obj);
+            }
+            for (let i = 0; i < obj.children.length; i++) walk(obj.children[i], on);
+        }
+        walk(group, maStlTPuntoObjectShown(group.parent));
+        if (maStlWall3dMeshesGroup) walk(maStlWall3dMeshesGroup, maStlTPuntoObjectShown(maStlWall3dMeshesGroup.parent));
+        if (!tPuntos.length) return;
+
+        const on = maStlTPuntoOn();
+        const rc = st.raycaster || (st.raycaster = new THREE.Raycaster());
+        for (let i = 0; i < tPuntos.length; i++) {
+            const tPunto = tPuntos[i];
+            let occluded = false;
+            if (on) {
+                maStlTPuntoRingOf(tPunto).getWorldPosition(st.target);
+                st.projected.copy(st.target).project(camera);
+                const onScreen = st.projected.z > -1 && st.projected.z < 1
+                    && Math.abs(st.projected.x) <= 1.05 && Math.abs(st.projected.y) <= 1.05;
+                if (onScreen) {
+                    st.ndc.set(st.projected.x, st.projected.y);
+                    rc.setFromCamera(st.ndc, camera);
+                    const distMm = rc.ray.origin.distanceTo(st.target);
+                    rc.near = 0;
+                    rc.far = Math.max(0, distMm - 3);
+                    occluded = rc.far > 0 && rc.intersectObjects(occluders, false).length > 0;
+                }
+            }
+            tPunto.userData.maStlTPuntoOccluded = occluded;
+            tPunto.visible = on && !occluded;
+        }
+    }
+
+    /**
+     * Consola: `desing2TPuntos()` lista los tPuntos pintados (nombre, muro, punto y círculo en mm de escena,
+     * Y arriba) para copiarlos en el chat con un agente.
+     */
+    window.desing2TPuntos = function () {
+        const rows = [];
+        const group = maStlDesing2Atk60SampleGroup;
+        if (!group) return rows;
+        const p = new THREE.Vector3();
+        const r = new THREE.Vector3();
+        const round = function (v) { return Math.round(v * 10) / 10; };
+        group.traverse(function (obj) {
+            const ud = obj.userData;
+            if (!ud || !ud.maStlTPunto) return;
+            obj.getWorldPosition(p);
+            maStlTPuntoRingOf(obj).getWorldPosition(r);
+            rows.push({
+                label: ud.maStlTPuntoLabel || '',
+                wall: ud.maStlAtk60SampleWallId,
+                x: round(p.x), y: round(p.y), z: round(p.z),
+                ringX: round(r.x), ringY: round(r.y), ringZ: round(r.z),
+                visible: obj.visible,
+            });
+        });
+        if (typeof console.table === 'function') console.table(rows);
+        return rows;
+    };
+
     function maStlDesing2EnsureAtk60ElementTemplate(importPath) {
         const resolvedPath = maStlDesing2NormalizeAtk60ImportPath(importPath);
         if (maStlDesing2Atk60ElementTemplatePromises[resolvedPath]) {
@@ -8939,6 +9121,7 @@ function bootMasterArticleDetailsStlViewer() {
             const ud = root.userData || {};
             const colorMode = window.maStlFormworkColorMode === true;
             const paintRole = String(ud.maStlAtk60PaintRole || '').toLowerCase();
+            const elementType = String(ud.maStlAtk60ElementType || '').toLowerCase();
             if (formworkKeepsFactoryRole(paintRole)) {
                 const propMat = paintRole === 'prop-inner'
                     ? maStlDesing2GetAtk60PropInnerMaterial()
@@ -8948,9 +9131,9 @@ function bootMasterArticleDetailsStlViewer() {
                 });
                 return;
             }
-            if (colorMode && !formworkColorModePaints(ud.maStlAtk60ElementType, ud.maStlAtk60ElementOrientation)) {
-                if (String(ud.maStlAtk60ElementType || '').toLowerCase() !== 'panel') return;
-            }
+            if (paintRole === 'hook' || paintRole === 'nut' || paintRole === 'zinc') return;
+            if (elementType !== 'panel') return;
+            if (colorMode && !formworkColorModePaints(ud.maStlAtk60ElementType, ud.maStlAtk60ElementOrientation)) return;
             const articleHex = formworkArticleColorHex(
                 ud.maStlAtk60ArticleColor,
                 ud.maStlAtk60ElementType,
@@ -8972,11 +9155,13 @@ function bootMasterArticleDetailsStlViewer() {
         let taggedCount = 0;
         for (let i = 0; i < meshes.length; i++) {
             const mesh = meshes[i];
-            const part = frameOverrideHex != null
+            const part = paintRole === 'phenolic'
+                ? 'phenolic'
+                : (frameOverrideHex != null
                 ? maStlDesing2Atk60CatalogPart(mesh)
                 : (maStlDesing2Atk60IsPhenolicMesh(mesh)
                     ? 'phenolic'
-                    : (maStlDesing2Atk60IsFrameMesh(mesh) ? 'frame' : 'other'));
+                    : (maStlDesing2Atk60IsFrameMesh(mesh) ? 'frame' : 'other')));
             const targetHex = formworkMeshColorHex(
                 part,
                 frameOverrideHex,
@@ -9421,6 +9606,37 @@ function bootMasterArticleDetailsStlViewer() {
                     continue;
                 }
 
+                if (elementCode.toUpperCase() === 'TPUNTO') {
+                    const tPunto = maStlTPuntoCreate(item);
+                    const orientationRawTp = item && item.Orientation != null ? String(item.Orientation).toLowerCase() : '';
+                    const tpRotX = maStlDesing2NormalizeAngleToRad(item.RotX)
+                        + maStlDesing2NormalizeAngleToRad(item.BaseRotX);
+                    const tpRotY = rotY + maStlDesing2NormalizeAngleToRad(item.BaseRotY);
+                    const tpRotZ = maStlDesing2NormalizeAngleToRad(item.RotZ)
+                        + maStlDesing2NormalizeAngleToRad(item.BaseRotZ);
+                    if (orientationRawTp === 'pillar') {
+                        const qLocal = new THREE.Quaternion().setFromEuler(
+                            new THREE.Euler(tpRotX, 0, tpRotZ, 'XYZ'));
+                        const qYaw = new THREE.Quaternion().setFromAxisAngle(
+                            new THREE.Vector3(0, 1, 0), tpRotY);
+                        tPunto.quaternion.copy(qYaw).multiply(qLocal);
+                    } else {
+                        tPunto.rotation.set(tpRotX, tpRotY, tpRotZ);
+                    }
+                    tPunto.position.set(x, y, z);
+                    // Sin maStlAtk60Element / maStlAtk60SamplePlaced: no es una pieza.
+                    tPunto.userData = {
+                        maStlTPunto: true,
+                        maStlTPuntoLabel: item.Label != null ? String(item.Label) : '',
+                        maStlAtk60SampleWallId: item.IdWall != null ? String(item.IdWall) : null,
+                    };
+                    tPunto.visible = maStlTPuntoOn();
+                    maStlTPuntoOcclusion.dirty = true;
+                    sampleGroup.add(tagPainted(tPunto));
+                    inserted++;
+                    continue;
+                }
+
                 const elementType = item.ElementType != null ? String(item.ElementType) : '';
                 if (elementType.toLowerCase() === 'union') {
                     const unionTemplate = await maStlDesing2EnsureAtk60ElementTemplate(item.ImportPath);
@@ -9598,13 +9814,14 @@ function bootMasterArticleDetailsStlViewer() {
                 const template = await maStlDesing2EnsureAtk60ElementTemplate(item.ImportPath);
                 const clone = template.clone(true);
                 const systemPanelColor = maStlAtk60StoredSystemPanelColor(item);
+                const paintColor = item.Color != null ? String(item.Color).toLowerCase() : '';
                 clone.userData = {
                     maStlAtk60ElementType: item.ElementType != null ? String(item.ElementType) : '',
                     maStlAtk60ElementOrientation: item.Orientation != null ? String(item.Orientation) : '',
                     maStlAtk60SystemPanelColor: systemPanelColor,
+                    maStlAtk60PaintRole: paintColor,
                 };
                 maStlDesing2ApplyAtk60PanelColors(clone);
-                const paintColor = item.Color != null ? String(item.Color).toLowerCase() : '';
                 /* Con color de sistema ya pintado, no pisar con el amarillo de fábrica / angular. */
                 if (!systemPanelColor && paintColor === 'phenolic') {
                     clone.traverse(function (obj) {
@@ -9652,7 +9869,7 @@ function bootMasterArticleDetailsStlViewer() {
                 box.getSize(size);
                 const nativeCode = String(elementCode || '').replace(/_PHENOLIC$/i, '').replace(/_FRAME$/i, '');
                 const keepNativePillarPanel = useStrictPose
-                    && /^(27104219|24104224|12104120|27304205|24304244|12304211|27454206|24454243|12454212|27604207|24604242|12604213|27754219|24754224|12754120|27904209|24904240|12904215|1920811|10443020|E27004210|E24004217|E12004216|27000000|24000000|12000000)$/.test(nativeCode);
+                    && /^(27104219|24104224|12104120|27304205|24304244|12304211|27454206|24454243|12454212|27604207|24604242|12604213|27754219|24754224|12754120|27904209|24904240|12904215|E27004210|E24004217|E12004216|27000000|24000000|12000000|1920811|10443020)$/.test(nativeCode);
                 if (!keepNativePillarPanel && size.y > 1e-6 && size.x > 1e-6 && size.z > 1e-6) {
                     if (isTumbado) {
                         // Tras Rz(-90) el canto corto está en Y y el largo en X.
@@ -9728,6 +9945,7 @@ function bootMasterArticleDetailsStlViewer() {
                                                 maStlAtk60PieceWidthMm: maStlDesing2ToFiniteNumber(item.PieceWidthMm != null ? item.PieceWidthMm : item.pieceWidthMm),
                                                 maStlAtk60ArticleColor: item.ArticleColor != null ? item.ArticleColor : item.articleColor,
                                                 maStlAtk60SystemPanelColor: systemPanelColor,
+                                                maStlAtk60PaintRole: paintColor,
                     });
                                             if (window.maStlFormworkColorMode === true || systemPanelColor) {
                                                 maStlDesing2ApplyAtk60PanelColors(clone);
@@ -9829,6 +10047,7 @@ function bootMasterArticleDetailsStlViewer() {
                                         maStlAtk60PieceWidthMm: maStlDesing2ToFiniteNumber(item.PieceWidthMm != null ? item.PieceWidthMm : item.pieceWidthMm),
                                         maStlAtk60ArticleColor: item.ArticleColor != null ? item.ArticleColor : item.articleColor,
                                         maStlAtk60SystemPanelColor: systemPanelColor,
+                                        maStlAtk60PaintRole: paintColor,
                 });
                                     if (window.maStlFormworkColorMode === true || systemPanelColor) {
                                         maStlDesing2ApplyAtk60PanelColors(clone);
@@ -11866,6 +12085,7 @@ let maStlWallApplyAllHeightMm = 0;
         const linesOn = wallOn && !maStlDesing2FormworkViewOn();
         const referencePointOn = maStlWall3dCornerReferencePointOn() &&
             !maStlWallDimToolActive && maStlDesing2ModelMode === 'wall3d';
+        const tPuntoOn = maStlTPuntoOn();
         const hideWall = maStlWall3dHideWallOn() || maStlWall3dDevelopFacesOn();
         function apply(obj) {
             const ud = obj && obj.userData;
@@ -11874,6 +12094,9 @@ let maStlWallApplyAllHeightMm = 0;
                 obj.visible = linesOn;
             }
             if (ud.maStlWall3dCornerReferencePoint) obj.visible = referencePointOn;
+            if (ud.maStlTPunto) {
+                obj.visible = tPuntoOn && ud.maStlTPuntoOccluded !== true;
+            }
             else if (ud.maStlWall3dCornerMark) obj.visible = wallOn;
             if (ud.maStlWall3dGenerated && (ud.maStlWall3dKind === 'wall' || ud.maStlWall3dKind === 'corner')) {
                 obj.visible = !hideWall;
@@ -11881,6 +12104,8 @@ let maStlWallApplyAllHeightMm = 0;
         }
         if (maStlWall3dMeshesGroup) maStlWall3dMeshesGroup.traverse(apply);
         if (maStlDesing2Atk60SampleGroup) maStlDesing2Atk60SampleGroup.traverse(apply);
+        // Muros ocultos o visibles cambian qué tapa a cada tPunto.
+        if (tPuntoOn) maStlTPuntoSyncOcclusion(activeCamera(), true);
         maStlWallFacesRebuildOverlay();
         maStlWallFaceLetterRebuild();
     }
@@ -40944,6 +41169,7 @@ let maStlWallApplyAllHeightMm = 0;
             ev.preventDefault();
             ev.stopPropagation();
             ev.stopImmediatePropagation();
+            maStlOpenPillarEditPopup(hit, ev.clientX, ev.clientY);
             return;
         }
         if (!maStlIsPillarToolActive()) return;
@@ -44261,6 +44487,7 @@ let maStlWallApplyAllHeightMm = 0;
         const camMain = activeCamera();
         maStlFitPerspectiveClip(camMain);
         if (camMain.isPerspectiveCamera) camMain.updateProjectionMatrix();
+        if (maStlTPuntoOn()) maStlTPuntoSyncOcclusion(camMain, false);
         maStlCameraHeadLight.position.copy(camMain.position);
         maStlCameraHeadLight.visible = maStlDesing2ModelMode === 'wall3d';
         if (maStlFormworkEnvRig) {

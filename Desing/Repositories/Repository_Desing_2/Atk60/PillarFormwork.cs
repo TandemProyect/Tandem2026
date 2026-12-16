@@ -27,8 +27,15 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
         /// </summary>
         private const double RibHoleFromPanelStartMm = 428d;
         private const string StlFolder = "/Content/DesignTools/Stl/ATK60/";
-        private const string HookCode = "1920811";
-        private const string NutCode = "10443020";
+        /// <summary>
+        /// Cara del frame con los agujeros (malla _F del 27104219, medida en el STL): placa de 26,1 a 41,1 mm
+        /// de la cara del panel contra el hormigón. Agujeros Ø20 cada 50 mm a 550 / 1 350 / 2 150.
+        /// </summary>
+        private const double HoleFaceMm = 41.1d;
+        /// <summary>El visor separa el panel 1 mm del pilar (z-fighting).</summary>
+        private const double PanelLiftMm = 1d;
+        /// <summary>El anillo del marcador queda un poco por delante de esa cara.</summary>
+        private const double HoleRingClearanceMm = 2d;
         private const double HookRotX = Math.PI * 1.5;
         private const double PanelRotX = -Math.PI * 0.5;
 
@@ -84,10 +91,11 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             AddPanel(outElements, frame, band, PanelCm, -widthCm, upCm, PanelRotX, Math.PI);
 
             var heights = HookHeightsCm(band.HeightMm);
-            AddCorner(outElements, frame, upCm, heights, longCm + 1d, 6d, longCm + 12d, 15d, Math.PI, Math.PI * 0.5, Math.PI * 0.5);
-            AddCorner(outElements, frame, upCm, heights, -4d, 1d, -12d, 12d, Math.PI * 0.5, Math.PI * 1.5, 0d);
-            AddCorner(outElements, frame, upCm, heights, -2d, -widthCm - 5d, -12d, -widthCm - 14d, 0d, Math.PI * 0.5, Math.PI * 1.5);
-            AddCorner(outElements, frame, upCm, heights, longCm + 5d, -widthCm - 1d, longCm + 14d, -widthCm - 12d, Math.PI * 1.5, Math.PI * 0.5, 0d);
+            // Último argumento: distancia del gancho a la cara contra el hormigón del panel que tiene el agujero.
+            AddCorner(outElements, frame, 1, upCm, heights, longCm + 1d, 6d, longCm + 12d, 15d, Math.PI, Math.PI * 0.5, Math.PI * 0.5, 1d);
+            AddCorner(outElements, frame, 2, upCm, heights, -4d, 1d, -12d, 12d, Math.PI * 0.5, Math.PI * 1.5, 0d, 1d);
+            AddCorner(outElements, frame, 3, upCm, heights, -2d, -widthCm - 5d, -12d, -widthCm - 14d, 0d, Math.PI * 0.5, Math.PI * 1.5, 2d);
+            AddCorner(outElements, frame, 4, upCm, heights, longCm + 5d, -widthCm - 1d, longCm + 14d, -widthCm - 12d, Math.PI * 1.5, Math.PI * 0.5, 0d, 1d);
         }
 
         private static void AddPanel(
@@ -104,9 +112,14 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             AddPiece(outElements, frame, band.Code, StlFolder + band.Code + "_F.stl", "phenolic", oldXcm, oldYcm, upCm, rotX, rotZ, band);
         }
 
+        /// <summary>
+        /// Modo depuración solicitado: no se dibujan gancho ni placa; en cada agujero de unión va un tPunto
+        /// «E{esquina}-{altura en mm}». El −X local es el eje del agujero hacia fuera: el círculo va en la cara del frame.
+        /// </summary>
         private static void AddCorner(
             List<Atk60ElementPaintItem> outElements,
             Frame frame,
+            int corner,
             double upCm,
             double[] heightsCm,
             double hookXcm,
@@ -115,13 +128,21 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             double nutYcm,
             double hookRotZ,
             double nutRotX,
-            double nutRotZ)
+            double nutRotZ,
+            double hookDepthCm)
         {
+            var ringOffsetMm = -(HoleFaceMm + PanelLiftMm + HoleRingClearanceMm - (hookDepthCm * 10d));
+            double x;
+            double z;
+            ToWorld(frame, hookXcm, hookYcm, out x, out z);
             for (var i = 0; i < heightsCm.Length; i++)
             {
-                var zCm = upCm + heightsCm[i];
-                AddPiece(outElements, frame, HookCode, StlFolder + HookCode + ".stl", "hook", hookXcm, hookYcm, zCm, HookRotX, hookRotZ, null);
-                AddPiece(outElements, frame, NutCode, StlFolder + NutCode + ".stl", "nut", nutXcm, nutYcm, zCm, nutRotX, nutRotZ, null);
+                var upMm = (upCm + heightsCm[i]) * 10d;
+                var label = "E" + corner.ToString(CultureInfo.InvariantCulture) + "-"
+                    + Math.Round(upMm).ToString(CultureInfo.InvariantCulture);
+                outElements.Add(TPunto.Create(
+                    frame.IdWall, label, x, frame.BaseY + upMm, z,
+                    HookRotX, frame.Yaw, hookRotZ, ringOffsetMm));
             }
         }
 

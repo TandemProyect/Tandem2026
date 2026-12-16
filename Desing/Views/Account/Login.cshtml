@@ -97,6 +97,33 @@
         }
     </style>
 }
+<style>
+    .tandem-login-skyline-brand {
+        position: fixed;
+        left: 50%;
+        bottom: 120px;
+        transform: translateX(-50%);
+        z-index: 1;
+        pointer-events: none;
+        color: var(--tandem-primary, #349d7d);
+        font-family: 'Candara Light', 'Candara', 'Questrial', 'Segoe UI', sans-serif;
+        font-weight: 300;
+        line-height: 1;
+        letter-spacing: 0.01em;
+        opacity: 0;
+        transition: opacity .12s ease-in-out;
+        white-space: nowrap;
+    }
+
+    .tandem-login-skyline-brand.is-on { opacity: 1; }
+
+    .tandem-login-skyline-brand > span {
+        display: inline-block;
+        padding: 0 .22em;
+        background: color-mix(in srgb, var(--bs-body-bg, #fff) 90%, transparent);
+        border-radius: .22em;
+    }
+</style>
 <div class="position-relative">
     <div class="authentication-wrapper authentication-basic @(isPluginCad ? "" : "container-p-y")">
         <div class="authentication-inner tandem-auth-inner @(isPluginCad ? "" : "py-6 mx-4")">
@@ -225,6 +252,7 @@
             @if (!isPluginCad)
             {
                 <img src="~/assets/img/login-construction-skyline.png" class="tandem-login-skyline d-none d-lg-block" alt="construction-skyline" />
+                <span id="tandemLoginSkylineBrand" class="tandem-login-skyline-brand d-none d-lg-block" aria-hidden="true"><span>Desing</span></span>
             }
         </div>
     </div>
@@ -243,10 +271,31 @@
                 /* La palabra «Desing» del skyline (fijo abajo) empieza a ~1/3 de la altura de la imagen:
                    si la tarjeta llega hasta ahí, se reduce el skyline lo justo para que no se solapen. */
                 var WORD_TOP = 0.33;
+                var WORD_CENTER_X = 0.5;
+                var WORD_FONT_K = 0.21;
+                var skyBrand = document.getElementById('tandemLoginSkylineBrand');
+                var placeSkyBrand = function (sky) {
+                    if (!skyBrand || !sky) return;
+                    var r = sky.getBoundingClientRect();
+                    var contentH = Math.min(r.height, r.width * sky.naturalHeight / sky.naturalWidth);
+                    var contentW = contentH * sky.naturalWidth / sky.naturalHeight;
+                    var contentTop = r.bottom - contentH;
+                    var contentLeft = r.left + (r.width - contentW) / 2;
+                    var x = contentLeft + contentW * WORD_CENTER_X;
+                    var y = contentTop + contentH * WORD_TOP;
+                    skyBrand.style.left = x + 'px';
+                    skyBrand.style.top = y + 'px';
+                    skyBrand.style.bottom = 'auto';
+                    skyBrand.style.fontSize = Math.max(34, Math.round(contentH * WORD_FONT_K)) + 'px';
+                    skyBrand.classList.add('is-on');
+                };
                 var fitSkyline = function () {
                     var sky = document.querySelector('.tandem-login-skyline');
                     var card = document.querySelector('.tandem-login-card');
-                    if (!sky || !card || !sky.naturalWidth) return;
+                    if (!sky || !card || !sky.naturalWidth) {
+                        if (skyBrand) skyBrand.classList.remove('is-on');
+                        return;
+                    }
                     sky.style.maxHeight = '';
                     if (window.getComputedStyle(sky).display === 'none') return;
                     var r = sky.getBoundingClientRect();
@@ -256,6 +305,7 @@
                     if (overlap > 0) {
                         sky.style.maxHeight = Math.max(120, Math.floor(contentH - overlap / (1 - WORD_TOP))) + 'px';
                     }
+                    placeSkyBrand(sky);
                 };
                 var skyImg = document.querySelector('.tandem-login-skyline');
                 if (skyImg && !skyImg.complete) skyImg.addEventListener('load', fitSkyline);

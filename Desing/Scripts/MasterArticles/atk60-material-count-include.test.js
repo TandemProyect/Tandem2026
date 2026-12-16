@@ -1,7 +1,7 @@
 'use strict';
 
 function includeInCount(code, importPath) {
-    if (!code || /_PHENOLIC$/i.test(code) || /^MARK_/i.test(code)) return false;
+    if (!code || /_PHENOLIC$/i.test(code) || /^MARK_/i.test(code) || /^TPUNTO$/i.test(code)) return false;
     if (importPath && /_F\.stl$/i.test(String(importPath))) return false;
     code = String(code).replace(/_FRAME$/i, '');
     return !!code;
@@ -56,6 +56,12 @@ check('T two interiors', countCode([
     { code: 'E27004210', path: 'E27004210.stl' },
     { code: 'E27004210_PHENOLIC', path: 'E27004210_F.stl' }
 ], 'E27004210'), 2);
+
+// tPunto: señal del visor, no es una pieza
+check('tPunto no cuenta', countCode([
+    { code: 'TPUNTO', path: '' },
+    { code: 'tpunto', path: '' }
+], 'TPUNTO'), 0);
 
 function nativeCode(code) {
     return String(code || '').replace(/_PHENOLIC$/i, '').replace(/_FRAME$/i, '');

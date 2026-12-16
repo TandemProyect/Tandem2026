@@ -1236,7 +1236,7 @@ namespace Desing.Controllers
         private static string NormalizeMaterialCountCode(string raw)
         {
             var code = NormalizeMaterialCode(raw);
-            if (code.Length == 0 || code.EndsWith("_PHENOLIC", StringComparison.OrdinalIgnoreCase))
+            if (code.Length == 0 || code.EndsWith("_PHENOLIC", StringComparison.OrdinalIgnoreCase) || TPunto.Is(code))
             {
                 return "";
             }

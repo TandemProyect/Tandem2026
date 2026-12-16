@@ -17,6 +17,7 @@
 |-----------|------|
 | Buscar una función del visor o la cookie | [`visor-funciones.md`](visor-funciones.md) |
 | Tocar órbita, pivote o cubo 90° | [`desing-2-orbit-pivot.md`](desing-2-orbit-pivot.md) (regla `.cursor/rules/desing-2-view-cube-orbit.mdc`: no regredir) |
+| Señalar un punto con un tPunto (ejes y círculo con nombre) | [`tpunto.md`](tpunto.md) |
 | Arrancar el proyecto en local, Ortho/F8 | [`historial/HANDOVER-DESING2-MUROS-ARRANQUE.md`](historial/HANDOVER-DESING2-MUROS-ARRANQUE.md) |
 
 ## Código común

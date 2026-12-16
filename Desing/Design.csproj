@@ -519,6 +519,7 @@
     <Compile Include="Repositories\Repository_Desing_2\Atk60\WorkingBracket.cs" />
     <Compile Include="Repositories\RepositoryCommun\FormworkDtos.cs" />
     <Compile Include="Repositories\RepositoryCommun\FormworkJsonCommonRepository.cs" />
+    <Compile Include="Repositories\RepositoryCommun\TPunto.cs" />
     <Compile Include="Repositories\RepositoryDesing2\DesignWallRepository.cs" />
     <Compile Include="Repositories\RepositoryDesing2\DesignWorkerRepository.cs" />
     <Compile Include="Repositories\RepositoryDesing2\DesignWallArticleRepository.cs" />

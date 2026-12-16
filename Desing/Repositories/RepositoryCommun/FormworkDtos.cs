@@ -157,6 +157,8 @@ namespace Desing.Repositories.RepositoryCommun
         public int PieceIndexInModule { get; set; }
         public int PieceCountInModule { get; set; }
         public double CatalogHeightMm { get; set; }
+        /// <summary>Solo tPunto (<c>RepositoryCommun/TPunto.cs</c>): nombre que se ve junto al punto.</summary>
+        public string Label { get; set; }
     }
 
 
