@@ -8755,11 +8755,12 @@ function bootMasterArticleDetailsStlViewer() {
     /**
      * tPunto (código TPUNTO, `RepositoryCommun/TPunto.cs`): señal para hablar de un punto entre Juan y los agentes.
      * Ejes X (rojo), Y (verde) y Z (azul) en el punto, círculo blanco en el plano YZ (su eje es X) a
-     * `InsertOffsetX` del origen y su nombre (`Label`) encima del círculo.
+     * `InsertOffsetX` del origen y su `Id` encima del círculo (mismo tamaño que + / −).
      * No lleva las marcas de pieza ATK60: no entra en el recuento, el guardado de artículos ni el plano de montaje.
      */
     function maStlTPuntoCreate(item) {
         const axisLen = 180;
+        const signScale = 24; // + / − y el Id (antes 12; doblado a petición)
         const ringOffsetMm = maStlDesing2ToFiniteNumber(item && item.InsertOffsetX);
         const ringX = Number.isFinite(ringOffsetMm) ? ringOffsetMm : 0;
         const group = new THREE.Group();
@@ -8800,21 +8801,38 @@ function bootMasterArticleDetailsStlViewer() {
         function axisGuide(vx, vy, vz, colorHex, colorCss, axisName) {
             axisLine(-vx, -vy, -vz, vx, vy, vz, colorHex);
             axisText(axisName, vx * 0.5, vy * 0.5, vz * 0.5, colorCss, 16);
-            axisText('+', vx * 1.08, vy * 1.08, vz * 1.08, colorCss, 12);
-            axisText('-', -vx * 1.08, -vy * 1.08, -vz * 1.08, colorCss, 12);
+            axisText('+', vx * 1.08, vy * 1.08, vz * 1.08, colorCss, signScale);
+            axisText('-', -vx * 1.08, -vy * 1.08, -vz * 1.08, colorCss, signScale);
         }
 
         axisGuide(axisLen, 0, 0, 0xff3b30, '#ff3b30', 'X');
         axisGuide(0, axisLen, 0, 0x34c759, '#34c759', 'Y');
         axisGuide(0, 0, axisLen, 0x0a84ff, '#0a84ff', 'Z');
-        const label = item && item.Label != null ? String(item.Label).trim() : '';
-        if (label) axisText(label, ringX, 0, 40, '#ffffff', 18);
+        const idRaw = item && (item.Id != null ? item.Id : item.id);
+        const id = idRaw != null ? String(idRaw).trim() : '';
+        if (id) axisText(id, ringX, 0, 40, '#ffffff', signScale);
         return group;
     }
 
     function maStlTPuntoOn() {
+        if (maStlDesing2ModelMode !== 'wall3d') return false;
+        const tpInput = document.querySelector('#desing2-dim-kinds input[data-dim-kind="tpunto"]');
+        if (tpInput) return !!tpInput.checked;
+        // Compat: antes solo existía la casilla «develop».
         const developInput = document.querySelector('#desing2-dim-kinds input[data-dim-kind="develop"]');
-        return !!(developInput && developInput.checked) && maStlDesing2ModelMode === 'wall3d';
+        return !!(developInput && developInput.checked);
+    }
+
+    /** Placa/gancho del mismo agujero no deben tapar el tPunto (están en su sitio). */
+    function maStlTPuntoIsMarkerHardware(obj) {
+        for (let o = obj; o; o = o.parent) {
+            const ud = o.userData;
+            if (!ud) continue;
+            if (ud.maStlTPunto || ud.maStlAtk60HookInsertDebug) return true;
+            const code = String(ud.maStlAtk60ElementCode || '').toUpperCase();
+            if (code === 'TPUNTO' || code === '10443020' || code === '1920811') return true;
+        }
+        return false;
     }
 
     const maStlTPuntoOcclusion = {
@@ -8871,7 +8889,7 @@ function bootMasterArticleDetailsStlViewer() {
                 return;
             }
             const on = shown && obj.visible;
-            if (on && obj.isMesh) {
+            if (on && obj.isMesh && !maStlTPuntoIsMarkerHardware(obj)) {
                 const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
                 // Las ayudas que se pintan encima (sin profundidad) no tapan.
                 if (!mat || mat.depthTest !== false) occluders.push(obj);
@@ -8907,7 +8925,7 @@ function bootMasterArticleDetailsStlViewer() {
     }
 
     /**
-     * Consola: `desing2TPuntos()` lista los tPuntos pintados (nombre, muro, punto y círculo en mm de escena,
+     * Consola: `desing2TPuntos()` lista los tPuntos pintados (id, muro, punto y círculo en mm de escena,
      * Y arriba) para copiarlos en el chat con un agente.
      */
     window.desing2TPuntos = function () {
@@ -8923,7 +8941,7 @@ function bootMasterArticleDetailsStlViewer() {
             obj.getWorldPosition(p);
             maStlTPuntoRingOf(obj).getWorldPosition(r);
             rows.push({
-                label: ud.maStlTPuntoLabel || '',
+                id: ud.maStlTPuntoId || '',
                 wall: ud.maStlAtk60SampleWallId,
                 x: round(p.x), y: round(p.y), z: round(p.z),
                 ringX: round(r.x), ringY: round(r.y), ringZ: round(r.z),
@@ -9625,9 +9643,10 @@ function bootMasterArticleDetailsStlViewer() {
                     }
                     tPunto.position.set(x, y, z);
                     // Sin maStlAtk60Element / maStlAtk60SamplePlaced: no es una pieza.
+                    const tpIdRaw = item.Id != null ? item.Id : item.id;
                     tPunto.userData = {
                         maStlTPunto: true,
-                        maStlTPuntoLabel: item.Label != null ? String(item.Label) : '',
+                        maStlTPuntoId: tpIdRaw != null ? String(tpIdRaw) : '',
                         maStlAtk60SampleWallId: item.IdWall != null ? String(item.IdWall) : null,
                     };
                     tPunto.visible = maStlTPuntoOn();

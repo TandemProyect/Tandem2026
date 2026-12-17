@@ -14,7 +14,12 @@
         "article-id",
         "curved-axes",
         "curved-angle",
-        "corner-reference-point"
+        "corner-reference-point",
+        "develop",
+        "tpunto",
+        "hide-wall",
+        "faces",
+        "face-id"
     ];
 
     function safeId(value) {
@@ -94,10 +99,19 @@
             var id = inputs[i].getAttribute("data-dim-kind");
             if (stored && Object.prototype.hasOwnProperty.call(stored, id)) {
                 inputs[i].checked = !!stored[id];
+            } else if (id === "tpunto") {
+                // Primera vez: tPunto visible para poder citar ids con el agente.
+                inputs[i].checked = true;
             }
             inputs[i].addEventListener("change", function () {
                 publish(panel);
             });
+        }
+        // Si la cookie dejó develop/tpunto apagados, enciende tPunto al menos una vez
+        // tras añadir la casilla (Juan lo necesita para dar órdenes por id).
+        var tpInput = panel.querySelector('input[data-dim-kind="tpunto"]');
+        if (tpInput && stored && !Object.prototype.hasOwnProperty.call(stored, "tpunto")) {
+            tpInput.checked = true;
         }
         publish(panel);
 

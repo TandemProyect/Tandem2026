@@ -408,6 +408,7 @@
                 <div class="desing2-dim-kinds__develop-title">@MasterArticles.StlPreview_DimDevelopTitle</div>
                 <ul class="desing2-dim-kinds__list">
                     <li><label><input type="checkbox" class="form-check-input" data-dim-kind="develop" checked="checked" /> @MasterArticles.StlPreview_DimDevelopGuides</label></li>
+                    <li><label><input type="checkbox" class="form-check-input" data-dim-kind="tpunto" checked="checked" /> @(MasterArticles.ResourceManager.GetString("StlPreview_DimDevelopTPunto") ?? "tPunto")</label></li>
                     <li><label><input type="checkbox" class="form-check-input" data-dim-kind="corner-reference-point" checked="checked" /> @(MasterArticles.ResourceManager.GetString("StlPreview_DimDevelopCornerReferencePoint") ?? "Punto de referencia de esquina")</label></li>
                     <li><label><input type="checkbox" class="form-check-input" data-dim-kind="hide-wall" /> @MasterArticles.StlPreview_DimDevelopHideWall</label></li>
                     <li><label><input type="checkbox" class="form-check-input" data-dim-kind="faces" /> @MasterArticles.StlPreview_DimDevelopFaces</label></li>
@@ -885,6 +886,6 @@
     <script type="module" src="@Url.Content("~/Scripts/Desing2/desing2-assembly-plan.js")?v=20261216b"></script>
     <script type="module" src="@Url.Content("~/Scripts/Desing2/desing2-phase-start.js")?v=20261207a"></script>
     <script type="module" src="@Url.Content("~/Scripts/Desing2/desing2-material-count-panel-name.js")?v=20261120a"></script>
-    <script src="@Url.Content("~/Scripts/Desing2/desing2-dim-kinds.js")?v=20261116a"></script>
+    <script src="@Url.Content("~/Scripts/Desing2/desing2-dim-kinds.js")?v=20261217a"></script>
     <script src="@Url.Content("~/Scripts/Desing2/desing2-connection-test.js")"></script>
 }

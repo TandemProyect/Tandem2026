@@ -1,3 +1,4 @@
+using Desing.Repositories.RepositoryAtk60;
 using Desing.Repositories.RepositoryCommun;
 using Newtonsoft.Json.Linq;
 using System;
@@ -27,6 +28,10 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
         /// </summary>
         private const double RibHoleFromPanelStartMm = 428d;
         private const string StlFolder = "/Content/DesignTools/Stl/ATK60/";
+        /// <summary>Gancho de cierre (NEVI 3.8 / esquina regulable).</summary>
+        private const string HookCode = "1920811";
+        /// <summary>Tuerca placa campana del gancho de cierre (NEVI).</summary>
+        private const string PlateCode = "10443020";
         /// <summary>
         /// Cara del frame con los agujeros (malla _F del 27104219, medida en el STL): placa de 26,1 a 41,1 mm
         /// de la cara del panel contra el hormigón. Agujeros Ø20 cada 50 mm a 550 / 1 350 / 2 150.
@@ -36,6 +41,16 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
         private const double PanelLiftMm = 1d;
         /// <summary>El anillo del marcador queda un poco por delante de esa cara.</summary>
         private const double HoleRingClearanceMm = 2d;
+        /// <summary>
+        /// Desplazamiento de placa/tPunto hacia fuera (120 mm). El signo − recuerda el «hacia el −»
+        /// del eje rojo; en código se aplica en planta sobre <see cref="FaceOutForCorner"/>, no sobre X local.
+        /// </summary>
+        private const double TPuntoOffsetLocalXMm = -120d;
+        /// <summary>
+        /// Gancho: +20 mm en el eje X rojo del tPunto (era +30; luego −10).
+        /// El X del tPunto es la normal de la cara en planta (−X = hacia fuera); no el Rz del gancho antiguo.
+        /// </summary>
+        private const double HookOffsetLocalXMm = 20d;
         private const double HookRotX = Math.PI * 1.5;
         private const double PanelRotX = -Math.PI * 0.5;
 
@@ -113,8 +128,9 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
         }
 
         /// <summary>
-        /// Modo depuración solicitado: no se dibujan gancho ni placa; en cada agujero de unión va un tPunto
-        /// «E{esquina}-{altura en mm}». El −X local es el eje del agujero hacia fuera: el círculo va en la cara del frame.
+        /// En cada agujero de unión: tPunto «E{esquina}-{altura}», placa 10443020 en ese punto
+        /// y gancho 1920811 como en la esquina regulable. El −120 mm va en planta sobre la normal
+        /// de la cara (no sobre el X local del gancho: con Rz ±90° ese eje es vertical y bajaba la pieza).
         /// </summary>
         private static void AddCorner(
             List<Atk60ElementPaintItem> outElements,
@@ -135,14 +151,131 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             double x;
             double z;
             ToWorld(frame, hookXcm, hookYcm, out x, out z);
+            double faceOutX;
+            double faceOutZ;
+            FaceOutForCorner(frame, corner, out faceOutX, out faceOutZ);
+            // Mismo sentido que offsetLocalX −120 cuando −X local = hacia fuera: +120·faceOut en planta.
+            var outMm = -TPuntoOffsetLocalXMm;
+            var plateX = x + (faceOutX * outMm);
+            var plateZ = z + (faceOutZ * outMm);
+            var plateToHoleMm = Atk60AdjustableCornerHardware.FrameFaceMm - Atk60AdjustableCornerHardware.HookFaceMm;
+            var hookYaw = Atk60AdjustableCornerHardware.HookYawRad(faceOutX, faceOutZ);
+            // tPunto: X rojo = eje del agujero en planta (−X = hacia fuera). Rz=0 para que X no
+            // quede vertical (con el Rz ±90° del gancho antiguo, «mover en X» subía/bajaba en E2/E4).
+            double tPuntoYaw;
+            double tPuntoRotZ;
+            TPuntoYawAlongFaceOut(faceOutX, faceOutZ, out tPuntoYaw, out tPuntoRotZ);
             for (var i = 0; i < heightsCm.Length; i++)
             {
                 var upMm = (upCm + heightsCm[i]) * 10d;
-                var label = "E" + corner.ToString(CultureInfo.InvariantCulture) + "-"
+                var y = frame.BaseY + upMm;
+                var id = "E" + corner.ToString(CultureInfo.InvariantCulture) + "-"
                     + Math.Round(upMm).ToString(CultureInfo.InvariantCulture);
-                outElements.Add(TPunto.Create(
-                    frame.IdWall, label, x, frame.BaseY + upMm, z,
-                    HookRotX, frame.Yaw, hookRotZ, ringOffsetMm));
+                var tPunto = TPunto.Create(
+                    frame.IdWall, id, plateX, y, plateZ,
+                    HookRotX, tPuntoYaw, tPuntoRotZ, ringOffsetMm,
+                    pillarPose: true,
+                    offsetLocalXMm: 0d);
+                outElements.Add(tPunto);
+                outElements.Add(new Atk60ElementPaintItem
+                {
+                    IdWall = frame.IdWall,
+                    ElementType = "Panel",
+                    ElementCode = PlateCode,
+                    Orientation = "pillar",
+                    ImportPath = StlFolder + PlateCode + ".stl",
+                    Color = "zinc",
+                    X = plateX,
+                    Y = y,
+                    Z = plateZ,
+                    RotX = nutRotX,
+                    RotY = frame.Yaw,
+                    RotZ = nutRotZ,
+                    UseStrictPose = true,
+                    WallHeightMm = frame.HeightMm,
+                    WallLengthMm = frame.LongMm,
+                    WallThicknessMm = frame.WidthMm,
+                });
+                var holeX = plateX - (plateToHoleMm * faceOutX);
+                var holeZ = plateZ - (plateToHoleMm * faceOutZ);
+                double hookX;
+                double hookZ;
+                Atk60AdjustableCornerHardware.HookOriginOnShankMm(
+                    holeX, holeZ, faceOutX, faceOutZ, out hookX, out hookZ);
+                var hookY = y;
+                // Mismo eje X rojo que el tPunto (normal de cara en planta), no el Rz del gancho.
+                TPunto.MoveLocalX(
+                    ref hookX, ref hookY, ref hookZ,
+                    HookOffsetLocalXMm, HookRotX, tPuntoYaw, tPuntoRotZ, pillarPose: true);
+                outElements.Add(new Atk60ElementPaintItem
+                {
+                    IdWall = frame.IdWall,
+                    ElementType = "Union",
+                    ElementCode = HookCode,
+                    Orientation = "Vertical",
+                    ImportPath = StlFolder + HookCode + ".stl",
+                    Color = "hook-corner",
+                    X = hookX,
+                    Y = hookY,
+                    Z = hookZ,
+                    RotX = 0d,
+                    RotY = hookYaw,
+                    RotZ = 0d,
+                    NormalX = faceOutX,
+                    NormalZ = faceOutZ,
+                    FaceSign = 1d,
+                    UseStrictPose = true,
+                    WallHeightMm = frame.HeightMm,
+                    WallLengthMm = frame.LongMm,
+                    WallThicknessMm = frame.WidthMm,
+                    LocalUpMm = upMm,
+                });
+            }
+        }
+
+        /// <summary>
+        /// Yaw/Rz del tPunto para que +X local = −faceOut (en planta) y −X sea hacia fuera.
+        /// Rz queda 0 o π: el X nunca es el eje vertical del mundo.
+        /// </summary>
+        private static void TPuntoYawAlongFaceOut(
+            double faceOutX,
+            double faceOutZ,
+            out double yaw,
+            out double rotZ)
+        {
+            // Con Rz=0 y pose pillar Rx(270): +X → (cos yaw, 0, −sin yaw). Igual a −faceOut.
+            rotZ = 0d;
+            yaw = Math.Atan2(faceOutZ, -faceOutX);
+        }
+
+        /// <summary>
+        /// Normal hacia fuera de la cara del pilar que lleva la placa en esa esquina
+        /// (ciclo +A / +Y / −A / −Y del marco). No usar el X local del gancho: con Rz ±90° es vertical.
+        /// </summary>
+        private static void FaceOutForCorner(Frame frame, int corner, out double ox, out double oz)
+        {
+            switch (corner)
+            {
+                case 1:
+                    ox = frame.Ax;
+                    oz = frame.Az;
+                    break;
+                case 2:
+                    ox = frame.Yx;
+                    oz = frame.Yz;
+                    break;
+                case 3:
+                    ox = -frame.Ax;
+                    oz = -frame.Az;
+                    break;
+                case 4:
+                    ox = -frame.Yx;
+                    oz = -frame.Yz;
+                    break;
+                default:
+                    ox = frame.Ax;
+                    oz = frame.Az;
+                    break;
             }
         }
 

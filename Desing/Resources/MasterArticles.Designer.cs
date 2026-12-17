@@ -608,6 +608,7 @@ namespace Desing.Resources
         public static string StlPreview_DimDevelopFaceId => ResourceManager.GetString(nameof(StlPreview_DimDevelopFaceId), resourceCulture);
         public static string StlPreview_DimDevelopFaces => ResourceManager.GetString(nameof(StlPreview_DimDevelopFaces), resourceCulture);
         public static string StlPreview_DimDevelopGuides => ResourceManager.GetString(nameof(StlPreview_DimDevelopGuides), resourceCulture);
+        public static string StlPreview_DimDevelopTPunto => ResourceManager.GetString(nameof(StlPreview_DimDevelopTPunto), resourceCulture);
         public static string StlPreview_DimDevelopHideWall => ResourceManager.GetString(nameof(StlPreview_DimDevelopHideWall), resourceCulture);
         public static string StlPreview_DimDevelopTitle => ResourceManager.GetString(nameof(StlPreview_DimDevelopTitle), resourceCulture);
         public static string StlPreview_DimKindAdjustable => ResourceManager.GetString(nameof(StlPreview_DimKindAdjustable), resourceCulture);
