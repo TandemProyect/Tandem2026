@@ -100,10 +100,10 @@ camera.lookAt(anchor);
 
 | Paso | Función | Qué hace |
 |------|---------|----------|
-| 1 | `applyDirectionToOrthoCam(camera, dir)` | `position`, `up = (0,1,0)`, `lookAt(maStlRulerAnchorMm)`. **No** tocar `controls` ni `controls.target`. |
-| 2 | `maStlResetOrbitTargetToRulerAnchor()` | *(implícito al inicio de paso 3)* — pivote = anclaje. |
-| 3 | `bindControls(camera)` | Si `controls.object === camera`: solo reset target + `update()` (reutilizar instancia). Si cambia cámara (orto↔iso): `dispose` + `OrbitControls` nuevo **después** del paso 1. |
-| 4 | `maStlFinalizeViewCubePreset()` | `maStlResetOrbitTargetToRulerAnchor()` → `controls.object.updateMatrixWorld(true)` → `controls.update()` → `controls.saveState()`. |
+| 1 | `applyDirectionToOrthoCam(camera, dir)` | `position`, `up = (0,1,0)`, `lookAt(pivote actual)`. Conserva **distancia** y **zoom orto** (no reset a modelo entero / zoom 1). **No** tocar `controls.target` aquí. |
+| 2 | — | El pivote de órbita actual se reutiliza (detalle); solo si no hay target se usa el anclaje. |
+| 3 | `bindControls(camera)` | Si `controls.object === camera`: solo `update()` **sin** resetear target al anclaje. Si cambia cámara (orto↔iso): `dispose` + nuevo OrbitControls heredando el target anterior. |
+| 4 | `maStlFinalizeViewCubePreset()` | Conserva `controls.target` → `updateMatrixWorld` → `update()` → `saveState()`. |
 
 Cadena en handlers:
 

@@ -9,7 +9,8 @@ namespace Desing.Repositories.RepositoryAtk60
     /// </summary>
     public static class Atk60FaceRemateRules
     {
-        public const int MaxMm = 150;
+        /// <summary>Tope de remate: &lt; 0,15 m (Juan 17/12/2026: no ≥ 0,1499999+).</summary>
+        public const int MaxMm = 149;
         public const int CornerAtStart = 1;
         public const int CornerAtEnd = 2;
 
@@ -28,7 +29,7 @@ namespace Desing.Repositories.RepositoryAtk60
             leadMm = 0d;
             trailMm = 0d;
             alongMm = 0d;
-            if (remateMm <= 1d || remateMm > MaxMm || runMm <= remateMm)
+            if (remateMm <= 1d || remateMm > MaxMm + 0.5d || runMm <= remateMm)
             {
                 return false;
             }

@@ -466,6 +466,10 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 }
             }
 
+            // Juan 17/12: en remate con rigidizador basta un tirante. Los de cada panel
+            // quedan a remate+~87 mm (>150) y el cluster de arriba no los juntaba.
+            DropExtraTiesAcrossRemate(elements, bars, remove);
+
             if (remove.Count > 0)
             {
                 elements.RemoveAll(remove.Contains);
@@ -474,6 +478,82 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             foreach (var bar in ensureBothPlates)
             {
                 MirrorMissingPlate(elements, bar);
+            }
+        }
+
+        /// <summary>
+        /// Un remate: como mucho un tirante por altura (el más centrado). Juan 17/12/2026.
+        /// </summary>
+        private static void DropExtraTiesAcrossRemate(
+            List<Atk60ElementPaintItem> elements,
+            List<Atk60ElementPaintItem> bars,
+            HashSet<Atk60ElementPaintItem> remove)
+        {
+            const double padMm = 55d;
+            foreach (var wood in elements)
+            {
+                if (wood == null || wood.IsEndTape
+                    || !string.Equals(wood.ElementCode, "REMATE_WOOD", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var lo = wood.LocalAlongMm - padMm;
+                var hi = wood.LocalAlongMm + wood.PieceWidthMm + padMm;
+                var wall = wood.IdWall;
+                var byUp = new Dictionary<long, List<Atk60ElementPaintItem>>();
+                for (var bi = 0; bi < bars.Count; bi++)
+                {
+                    var bar = bars[bi];
+                    if (bar == null || remove.Contains(bar)
+                        || !string.Equals(bar.IdWall, wall, StringComparison.Ordinal)
+                        || bar.LocalAlongMm < lo || bar.LocalAlongMm > hi)
+                    {
+                        continue;
+                    }
+
+                    var key = (long)Math.Round(bar.LocalUpMm);
+                    List<Atk60ElementPaintItem> list;
+                    if (!byUp.TryGetValue(key, out list))
+                    {
+                        list = new List<Atk60ElementPaintItem>();
+                        byUp[key] = list;
+                    }
+
+                    list.Add(bar);
+                }
+
+                var mid = wood.LocalAlongMm + (wood.PieceWidthMm * 0.5d);
+                foreach (var list in byUp.Values)
+                {
+                    if (list.Count <= 1)
+                    {
+                        continue;
+                    }
+
+                    var keep = list[0];
+                    var best = Math.Abs(keep.LocalAlongMm - mid);
+                    for (var i = 1; i < list.Count; i++)
+                    {
+                        var d = Math.Abs(list[i].LocalAlongMm - mid);
+                        if (d < best)
+                        {
+                            best = d;
+                            keep = list[i];
+                        }
+                    }
+
+                    for (var i = 0; i < list.Count; i++)
+                    {
+                        if (ReferenceEquals(list[i], keep))
+                        {
+                            continue;
+                        }
+
+                        remove.Add(list[i]);
+                        MarkCompanions(elements, list[i], remove, true);
+                    }
+                }
             }
         }
 

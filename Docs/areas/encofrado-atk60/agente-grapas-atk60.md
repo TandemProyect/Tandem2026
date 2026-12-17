@@ -155,6 +155,14 @@ Como en el Desing antiguo (`TSql_DefaultDesign.ExitingPanel2400`, `Modulo900.cs`
 - Motor: `Modulo270HeightPanelCatalog.WithoutPanel2400` en `Atk60ModuleAssembly` (recto, curvo, suplementos de tape) y en los tapes exactos; `ExactWidthEndTape.HeightBands` parte la banda de 2,40 de los paneles de cierre.
 - Pendiente: esquina L/T (escuadra interior y angular de 2,40) y pilares siguen con piezas de 2,40.
 
+## Remate ≥ 0,15 → subir módulo (17/12/2026)
+
+No hay remate mayor que 0,1499999 m. El taco de exactamente 0,15 se absorbe subiendo el módulo final un paso (p. ej. 0,75 → 0,90) en `PackAtk60LengthMm`.
+
+## Esquina: 0,75 + remate → 0,90 en una cara (17/12/2026)
+
+Si en la L el módulo de fuera es 0,75 y hay remate (p. ej. 0,13), en **una sola cara** (la interior del hueco) el 0,75 del tramo pasa a 0,90, se quita el taco y se ponen rigidizadores horizontales (`TryAbsorbRemate750To900OnFace` / `PlaceInteriorGap`): no se puede unir con el tirante del final. La otra cara no cambia.
+
 ## Rigidizadores horizontales en los remates (US 15/12/2026)
 
 `RemateStiffener.Place`, llamado en `Atk60WallsRepository.SolveFromIdsJson` tras `FormTie.Tidy`, sobre los remates que quedan al final (las esquinas rehacen tablones). Solo muros rectos.

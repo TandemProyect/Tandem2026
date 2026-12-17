@@ -9,7 +9,8 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
     internal static class EndFiller
     {
         private const double DepthMm = 120d;
-        private const double MaxLengthMm = 150d;
+        /// <summary>Tope &lt; 0,15 m (Juan 17/12/2026).</summary>
+        private const double MaxLengthMm = 149d;
 
         internal static List<Atk60ElementPaintItem> Build(
             Desing2FormworkWallDto wall,

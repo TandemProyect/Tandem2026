@@ -94,12 +94,12 @@ namespace Desing.Repositories.RepositoryAtk60
             // 1) Los 2,70 que quepan enteros.
             // 2) Un solo módulo final, el mayor del catálogo que quepa en el resto.
             //    No se rellena el resto con varios paneles (1,20 y 0,45).
-            // 3) El tablón es lo que sobra de ese módulo. Si pasa de 0,15, el módulo
-            //    sube un paso de 0,15 (el 0,90 pasa a 1,05).
+            // 3) El tablón es lo que sobra de ese módulo. Si llega a 0,15 o más, el
+            //    módulo sube un paso de 0,15 (p. ej. 0,75 → 0,90) y el taco baja.
+            //    Juan 17/12/2026: no hay remate > 0,1499999 (el de 0,15 se absorbe).
             // 4) Si el resto queda entre 0,16 y 0,29, no cabe un panel de 0,30.
             //    Se abre un 2,70 en 2,55 + 0,30 y el tablón baja 0,15.
-            // 5) Si hay tablón, va el penúltimo. El muro acaba en un módulo.
-            //    El de 0,15 se queda: el largo múltiplo de 0,15 lleva taco.
+            // 5) Si hay tablón (< 0,15), va el penúltimo. El muro acaba en un módulo.
             const int epsMm = 1;
 
             foreach (var item in walls)
@@ -137,8 +137,8 @@ namespace Desing.Repositories.RepositoryAtk60
                     connectedEnds.TryGetValue(idWall ?? string.Empty, out ends);
                 }
 
-                // 0 conexiones, 1 conexión o las dos: si el largo es múltiplo de 0,15
-                // el tablón de 0,15 se queda. El hueco lo cierra ese taco.
+                // 0 conexiones, 1 conexión o las dos: el taco de 0,15 se absorbe
+                // subiendo el módulo (0,75 → 0,90, etc.). Solo queda remate < 0,15.
                 var fillCounts = PackAtk60LengthMm(longMm, out n270, out remateMm, ends);
                 AddModuleCount(module, 2.70, n270);
                 for (var i = 0; i < Atk60StepModuleMm.Length; i++)
@@ -1014,7 +1014,7 @@ namespace Desing.Repositories.RepositoryAtk60
 
                 var remateMm = Math.Round(moduloWall.M_Remate * 1000d, 3);
                 var skipRemate = ExactWidthEndTape.SuppressesRemate(wall)
-                    && remateMm > 1d && remateMm <= Atk60StepMm;
+                    && remateMm > 1d && remateMm < Atk60StepMm;
                 var wallRunMm = ExactWidthEndTape.RunMm(anchor, wall);
                 int wallCornerEnds;
                 cornerEnds.TryGetValue(moduloWall.IdWall, out wallCornerEnds);
@@ -1575,8 +1575,8 @@ namespace Desing.Repositories.RepositoryAtk60
             }
 
             var remateMm = Math.Round(moduloWall.M_Remate * 1000d, 3);
-            // Más de 0,15 no es remate. El filtro antiguo (< 0,30) pintaba el 0,27.
-            var hasRemate = !omitRemate && remateMm > 1d && remateMm <= Atk60StepMm;
+            // 0,15 o más no es remate (se absorbe en el módulo). Tope: < 0,15.
+            var hasRemate = !omitRemate && remateMm > 1d && remateMm < Atk60StepMm;
             var closer = hasRemate ? ResolveAtk60ClosingBuilder(moduloWall) : null;
 
             for (var bi = 0; bi < _moduleBuilders.Count; bi++)
@@ -1668,11 +1668,11 @@ namespace Desing.Repositories.RepositoryAtk60
                 remainingMm -= finalMm;
             }
 
-            // Un tablón de más de 0,15 sube el módulo final un paso.
+            // Tablón de 0,15 o más: el módulo final sube un paso (0,75 → 0,90).
             // Entre 0,16 y 0,29 no cabe el panel de 0,30: se abre un 2,70.
-            // El de 0,15 no se absorbe: el largo múltiplo de 0,15 lleva taco.
+            // Juan 17/12/2026: el de 0,15 también se absorbe (no remate ≥ 0,15).
             var guard = 0;
-            while (remainingMm > Atk60StepMm && guard < 40)
+            while (remainingMm >= Atk60StepMm && guard < 40)
             {
                 guard++;
                 if (RaiseFinalModule(fillCounts, ref remainingMm))
@@ -1693,7 +1693,7 @@ namespace Desing.Repositories.RepositoryAtk60
             {
                 remateMm = Atk60StepMm;
             }
-            // 0 conexiones, 1 conexión y las dos: el múltiplo de 0,15 conserva el taco.
+            // connectedEnds < 0: sin taco (compat).
             if (connectedEnds < 0)
             {
                 remateMm = 0;
@@ -1726,7 +1726,7 @@ namespace Desing.Repositories.RepositoryAtk60
         }
 
         /// <summary>
-        /// El resto no llega a un panel de 0,30 y pasa de 0,15.
+        /// El resto no llega a un panel de 0,30 y es ≥ 0,15.
         /// Un 2,70 pasa a 2,55 + 0,30 y el tablón baja 0,15.
         /// </summary>
         private static bool SplitBaseModuleForRemate(ref int n270, int[] counts, ref int remateMm)
@@ -1751,7 +1751,8 @@ namespace Desing.Repositories.RepositoryAtk60
         }
 
         /// <summary>
-        /// El tablón pasa de 0,15: el módulo final crece 0,15 y el tablón baja 0,15.
+        /// El tablón llega a 0,15 o más: el módulo final crece 0,15 (p. ej. 0,75 → 0,90)
+        /// y el tablón baja 0,15.
         /// </summary>
         private static bool RaiseFinalModule(int[] counts, ref int remateMm)
         {

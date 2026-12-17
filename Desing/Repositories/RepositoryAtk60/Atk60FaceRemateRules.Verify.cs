@@ -38,6 +38,8 @@ namespace Desing.Repositories.RepositoryAtk60
                 Atk60FaceRemateRules.CornerRemate(0, 100d, 5050d, out lead, out trail, out along) ? 1d : 0d, 0d);
             failed += Check("remate > 0,15 no aplica",
                 Atk60FaceRemateRules.CornerRemate(Atk60FaceRemateRules.CornerAtEnd, 210d, 2910d, out lead, out trail, out along) ? 1d : 0d, 0d);
+            failed += Check("remate 0,15 no aplica",
+                Atk60FaceRemateRules.CornerRemate(Atk60FaceRemateRules.CornerAtEnd, 150d, 2910d, out lead, out trail, out along) ? 1d : 0d, 0d);
             failed += Check("remate 0 no aplica",
                 Atk60FaceRemateRules.CornerRemate(Atk60FaceRemateRules.CornerAtEnd, 0d, 2910d, out lead, out trail, out along) ? 1d : 0d, 0d);
             failed += Check("tramo <= remate no aplica",

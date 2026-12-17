@@ -4047,6 +4047,12 @@ function bootMasterArticleDetailsStlViewer() {
     /** @type {{ clientX: number; clientY: number; orbitTargetX: number; orbitTargetY: number; orbitTargetZ: number } | null} */
     let _maStlUserFloorLineRefactorRmbGesture = null;
     const _maStlUserFloorLineRefactorRmbOrbitBaseline = new THREE.Vector3();
+    /**
+     * RMB en el lienzo: OrbitControls hace PAN con el derecho. Si hubo arrastre, no abrir
+     * editar muro/pilar en el contextmenu (solo desplazar la vista).
+     * @type {{ clientX: number; clientY: number; orbitX: number; orbitY: number; orbitZ: number } | null}
+     */
+    let _maStlRmbCanvasDownForInspect = null;
     const _maStlGridIntersectionSnapMm = new THREE.Vector3(
         0,
         MA_STL_DESING2_WORKSPACE_FLOOR_Y_MM,
@@ -4490,34 +4496,62 @@ function bootMasterArticleDetailsStlViewer() {
 
     /* VIEW CUBE 90° — DO NOT REGRESS: see desing-2-orbit-pivot.md */
     /**
-     * Orienta cámara mirando al anclaje desde `dir` (vistas 90° en caras, 45° en aristas/esquinas).
+     * Orienta cámara desde `dir` (vistas 90° en caras, 45° en aristas/esquinas).
      * `camera.up` permanece (0,1,0): OrbitControls deriva phi/theta en espacio Y-up; up en ±Z rompe TOP/BOTTOM.
+     * Conserva distancia y zoom orto actuales y el pivote de órbita (detalle): no resetear al modelo entero
+     * ni a zoom 1 (si no, al pulsar FRONT se aleja y se pierde el detalle).
      * No tocar `controls.target` aquí — el llamador encadena `bindControls` → `maStlFinalizeViewCubePreset`.
      */
     function applyDirectionToOrthoCam(camera, dir) {
         const anchor = maStlRulerAnchorMm;
-        const d = viewDistanceFromModel();
         const p = dir.clone();
         if (p.lengthSq() < 1e-12) return;
-        p.normalize().multiplyScalar(d);
+        p.normalize();
+
+        const fromCam = controls && controls.object ? controls.object : null;
+        const pivot = (controls && controls.target)
+            ? controls.target
+            : anchor;
+        let d = viewDistanceFromModel();
+        let keepZoom = null;
+        if (fromCam) {
+            const curDist = fromCam.position.distanceTo(pivot);
+            if (Number.isFinite(curDist) && curDist > 1e-3) d = curDist;
+            if (fromCam.isOrthographicCamera && Number.isFinite(fromCam.zoom) && fromCam.zoom > 1e-6) {
+                keepZoom = fromCam.zoom;
+            }
+        } else if (camera) {
+            const curDist = camera.position.distanceTo(pivot);
+            if (Number.isFinite(curDist) && curDist > 1e-3) d = curDist;
+            if (camera.isOrthographicCamera && Number.isFinite(camera.zoom) && camera.zoom > 1e-6) {
+                keepZoom = camera.zoom;
+            }
+        }
+
+        p.multiplyScalar(d);
         camera.up.set(0, 1, 0);
-        camera.position.copy(anchor).add(p);
-        camera.lookAt(anchor);
+        camera.position.copy(pivot).add(p);
+        camera.lookAt(pivot);
         if (camera.isOrthographicCamera) {
-            camera.zoom = 1;
+            camera.zoom = keepZoom != null ? keepZoom : 1;
+            if (typeof clampDesing2OrthoZoom === 'function') clampDesing2OrthoZoom(camera);
         }
         camera.updateProjectionMatrix();
     }
 
     /* VIEW CUBE 90° — DO NOT REGRESS: see desing-2-orbit-pivot.md */
     /**
-     * Tras preset del cubo: anclaje = target, `update()` sincroniza esfericas internas, `saveState()` fija baseline.
+     * Tras preset del cubo: `update()` sincroniza esféricas internas, `saveState()` fija baseline.
+     * No forzar el target al anclaje de reglas: el pivote es el de la órbita actual (detalle).
      */
     function maStlFinalizeViewCubePreset() {
         if (!controls) return;
         maStlClearDesing2OrbitDeferRulerPivotPreserve();
         maStlClearDesing2OrbitPreserveRulerPivotOnRotatePointerDown();
-        maStlResetOrbitTargetToRulerAnchor();
+        // Si no hay target usable, caer al anclaje; si no, conservar el pivote del detalle.
+        if (!controls.target || !Number.isFinite(controls.target.x)) {
+            maStlResetOrbitTargetToRulerAnchor();
+        }
         controls.object.updateMatrixWorld(true);
         controls.update();
         if (typeof controls.saveState === 'function') {
@@ -9809,6 +9843,7 @@ function bootMasterArticleDetailsStlViewer() {
                     };
                     sampleGroup.add(tagPainted(unionClone));
                     if (elementCode === '1920811') {
+                        // Marca de inserción del gancho: solo con casilla tPunto (misma ayuda DEVELOP).
                         const hookInsert = new THREE.Mesh(
                             new THREE.SphereGeometry(12, 16, 12),
                             new THREE.MeshBasicMaterial({
@@ -9824,6 +9859,7 @@ function bootMasterArticleDetailsStlViewer() {
                             maStlAtk60SamplePlaced: true,
                             maStlAtk60HookInsertDebug: true,
                         };
+                        hookInsert.visible = maStlTPuntoOn();
                         unionClone.add(hookInsert);
                     }
                     inserted++;
@@ -12116,6 +12152,7 @@ let maStlWallApplyAllHeightMm = 0;
             if (ud.maStlTPunto) {
                 obj.visible = tPuntoOn && ud.maStlTPuntoOccluded !== true;
             }
+            if (ud.maStlAtk60HookInsertDebug) obj.visible = tPuntoOn;
             else if (ud.maStlWall3dCornerMark) obj.visible = wallOn;
             if (ud.maStlWall3dGenerated && (ud.maStlWall3dKind === 'wall' || ud.maStlWall3dKind === 'corner')) {
                 obj.visible = !hideWall;
@@ -35986,6 +36023,7 @@ let maStlWallApplyAllHeightMm = 0;
         if (!maStlDesingV2Viewer || ev.button !== 2) return;
         if (maStlLineToolOpenPolarInputFromCurrentRubberBand(ev)) {
             _maStlUserFloorLineRefactorRmbGesture = null;
+            _maStlRmbCanvasDownForInspect = null;
             return;
         }
         const canvas = renderer.domElement;
@@ -36003,12 +36041,23 @@ let maStlWallApplyAllHeightMm = 0;
         if (controls) {
             _maStlUserFloorLineRefactorRmbOrbitBaseline.copy(controls.target);
         }
+        _maStlRmbCanvasDownForInspect = {
+            clientX: ev.clientX,
+            clientY: ev.clientY,
+            orbitX: controls ? controls.target.x : 0,
+            orbitY: controls ? controls.target.y : 0,
+            orbitZ: controls ? controls.target.z : 0,
+        };
     }
 
     function onWindowPointerUpUserFloorLineRefactorRmb(ev) {
         if (ev.button !== 2 || !_maStlUserFloorLineRefactorRmbGesture) return;
         const track = _maStlUserFloorLineRefactorRmbGesture;
         _maStlUserFloorLineRefactorRmbGesture = null;
+        // contextmenu va después del pointerup: dejar el gesto de inspect un instante.
+        window.setTimeout(function () {
+            _maStlRmbCanvasDownForInspect = null;
+        }, 80);
         if (!maStlDesingV2Viewer) return;
         const dx = ev.clientX - track.clientX;
         const dy = ev.clientY - track.clientY;
@@ -36035,6 +36084,7 @@ let maStlWallApplyAllHeightMm = 0;
     function onWindowPointerCancelUserFloorLineRefactorRmb(ev) {
         if (ev.button !== 2) return;
         _maStlUserFloorLineRefactorRmbGesture = null;
+        _maStlRmbCanvasDownForInspect = null;
     }
 
     function maStlLineToolOpenPolarInputFromCurrentRubberBand(ev) {
@@ -36079,7 +36129,7 @@ let maStlWallApplyAllHeightMm = 0;
     function onCanvasContextMenuLineToolPolarInput(ev) {
         if (maStlWall3dInspectInteractionEnabled()) {
             if (maStlWallInspectActiveMode() === 'wall3d') {
-                // En modo 3D el formulario se abre con doble click, no con boton derecho.
+                // Editar muro/pilar: doble clic o clic derecho corto (sin pan). Lo lleva onHudContextMenuWallInspectGlobal.
                 return;
             }
             const rawTarget = ev.target;
@@ -36235,11 +36285,36 @@ let maStlWallApplyAllHeightMm = 0;
         maStlWallInspectSyncHoverAtPointer(ev.clientX, ev.clientY);
     }
 
+    /** true si el RMB arrastró (pan de OrbitControls) o movió el target: no abrir editar. */
+    function maStlRmbCanvasGestureWasPan(ev) {
+        const down = _maStlRmbCanvasDownForInspect;
+        _maStlRmbCanvasDownForInspect = null;
+        if (!down) return true;
+        const maxPx = MA_STL_USER_FLOOR_LINE_REFACTOR_RMB_CLICK_MAX_PX;
+        const dx = (ev && ev.clientX != null ? ev.clientX : down.clientX) - down.clientX;
+        const dy = (ev && ev.clientY != null ? ev.clientY : down.clientY) - down.clientY;
+        if ((dx * dx) + (dy * dy) > maxPx * maxPx) return true;
+        if (controls) {
+            const epsMm = MA_STL_DESING2_PICK_ORBIT_PAN_DETECTION_EPS_MM;
+            const ox = controls.target.x - down.orbitX;
+            const oy = controls.target.y - down.orbitY;
+            const oz = controls.target.z - down.orbitZ;
+            if ((ox * ox) + (oy * oy) + (oz * oz) > epsMm * epsMm) return true;
+        }
+        return false;
+    }
+
     function onHudContextMenuWallInspectGlobal(ev) {
         if (!maStlDesingV2Viewer) return;
         const rawTargetEarly = ev.target;
         if (rawTargetEarly && typeof rawTargetEarly.closest === 'function') {
             if (rawTargetEarly.closest('button, input, select, textarea, [role="button"], label')) return;
+        }
+        // RMB = pan en OrbitControls: tras arrastrar no editar; clic corto sí (pilar o muro).
+        const wasPan = maStlRmbCanvasGestureWasPan(ev);
+        if (wasPan) {
+            ev.preventDefault();
+            return;
         }
         const pillarHit = maStlPickPillarUnderPointer(ev.clientX, ev.clientY);
         if (pillarHit) {
@@ -36250,10 +36325,19 @@ let maStlWallApplyAllHeightMm = 0;
             return;
         }
         if (!maStlWall3dInspectInteractionEnabled()) return;
-        if (maStlWallInspectActiveMode() === 'wall3d') return;
         const rawTarget = ev.target;
         if (rawTarget && typeof rawTarget.closest === 'function') {
             if (rawTarget.closest('button, input, select, textarea, [role="button"], label')) return;
+        }
+        if (maStlWallInspectActiveMode() === 'wall3d') {
+            if (maStlWallInspectTryAlertAtPointer(ev.clientX, ev.clientY)) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+            } else {
+                ev.preventDefault();
+            }
+            return;
         }
         if (maStlWallInspectTryAlertAtPointer(ev.clientX, ev.clientY)) {
             ev.preventDefault();
@@ -40419,11 +40503,12 @@ let maStlWallApplyAllHeightMm = 0;
     }
 
     function bindControls(camera) {
-        /* VIEW CUBE 90° — DO NOT REGRESS: see desing-2-orbit-pivot.md (reuse branch: target + update only) */
+        /* VIEW CUBE 90° — DO NOT REGRESS: see desing-2-orbit-pivot.md
+         * Reuse: no resetear target al anclaje (conserva el detalle al cambiar cara del cubo).
+         * Nuevo OrbitControls: hereda el target anterior si existe; si no, anclaje. */
         if (controls && controls.object === camera) {
             maStlClearDesing2OrbitDeferRulerPivotPreserve();
             maStlClearDesing2OrbitPreserveRulerPivotOnRotatePointerDown();
-            maStlResetOrbitTargetToRulerAnchor();
             if (maStlRulersGate && camera.isOrthographicCamera) {
                 maStlRefreshDesing2OrthoMinZoom();
                 controls.minZoom = MA_STL_DESING2_MIN_ZOOM_FLOOR;
@@ -40433,6 +40518,7 @@ let maStlWallApplyAllHeightMm = 0;
             maStlWireDesing2OrbitPickLockListener();
             return;
         }
+        const prevTarget = controls && controls.target ? controls.target.clone() : null;
         if (controls) {
             maStlDisposeDesing2OrbitPickLockListener();
             controls.dispose();
@@ -40442,7 +40528,11 @@ let maStlWallApplyAllHeightMm = 0;
         controls.dampingFactor = 0.06;
         maStlClearDesing2OrbitDeferRulerPivotPreserve();
         maStlClearDesing2OrbitPreserveRulerPivotOnRotatePointerDown();
-        maStlResetOrbitTargetToRulerAnchor();
+        if (prevTarget && Number.isFinite(prevTarget.x)) {
+            controls.target.copy(prevTarget);
+        } else {
+            maStlResetOrbitTargetToRulerAnchor();
+        }
         if (maStlRulersGate && camera.isOrthographicCamera) {
             maStlRefreshDesing2OrthoMinZoom();
             controls.minZoom = MA_STL_DESING2_MIN_ZOOM_FLOOR;

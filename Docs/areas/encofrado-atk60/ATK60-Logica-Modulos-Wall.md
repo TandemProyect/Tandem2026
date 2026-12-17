@@ -125,15 +125,15 @@ El apartado del 26 oct, que quitaba el tablón en 0 y 1 conexión, ya no vale.
 
 El reparto de módulos de arriba sigue siendo la base. El tablón se cuenta antes del recorte.
 
-Si el largo que se empaqueta es múltiplo de 0,15, el muro lleva el taco de 0,15, tenga ninguna conexión, una o las dos. A lo largo no pasa de 0,15 m. El ancho es 0,12 m, el del panel. Grapa variable en los dos cantos.
+Si el largo que se empaqueta deja un taco de 0,15 o más, ese taco se absorbe subiendo el módulo final un paso de 0,15 (p. ej. 0,75 → 0,90). Juan 17/12/2026: no hay remate mayor que 0,1499999 m; el de 0,15 ya no se queda. El ancho del tablón que sí queda (&lt; 0,15) es 0,12 m, el del panel. Grapa variable en los dos cantos.
 
-Si el sobrante pasa de 0,15, el módulo final sube un paso de 0,15. Si entre 0,16 y 0,29 no cabe un panel de 0,30, se abre un 2,70 en 2,55 + 0,30 y el taco baja 0,15. El taco de 0,15 justo no se absorbe.
+Si el sobrante llega a 0,15 o más, el módulo final sube un paso de 0,15. Si entre 0,16 y 0,29 no cabe un panel de 0,30, se abre un 2,70 en 2,55 + 0,30 y el taco baja 0,15.
 
 Si en el mismo muro hay otro remate y uno está en la esquina, los paneles de en medio se corren y el hueco del tramo se cierra. El tablón de la esquina y el de la otra cara se quedan, cada uno con su largo. Ninguno pasa de 0,15. No se suman: 0,12 más 0,15 no es un tablón de 0,27. Lo que pasa de 0,15 entra en el módulo, no en la madera. Los dos se acotan.
 
 En L, el remate del tramo va pegado a la esquina, en las dos caras y enfrentado: `run − remate` si la L está al final del eje, `0` si está al inicio, y los módulos se corren (lead/trail). Con L en los dos extremos va al inicio. Las dos caras comparten módulos, así que ese remate es el mismo en las dos. La cara interior lleva además el tablón de la propia L (módulo − (espesor del otro + 0,30)), entre ese remate y la pata del panel de esquina. En la cara interior es **un solo tablón**: si el remate del tramo y el de la L caben juntos (≤ 0,15), se juntan en uno, con grapa variable solo en sus dos cantos (`PlaceInteriorWood` en `LCornerFormwork`). Ej.: 0,06 del tramo + 0,08 de la L → interior `… módulo · 0,14 · pata L`, exterior `… módulo · 0,06 · módulo de fuera`. Si pasan de 0,15 quedan los dos (pendiente de decidir con Juan). Nunca encima de la pata de `E27004210` ni del módulo de fuera, y sin hueco entre el último módulo y la esquina. Ej.: L 0,30/0,30, tramo 5,05 → exterior `… 0,45 · 0,10 · 0,60`, interior `… 0,45 · 0,10 · pata L`. Qué extremo es L lo decide `LCornerFormwork.CornerEnds`, con el mismo criterio que pinta la esquina (no `CornerFaces`). Reglas puras: `Atk60FaceRemateRules.CornerRemate`.
 
-No volver a abrir el tope. `EndFiller` recorta a 0,15 aunque quien llame pase 0,60. El pintado solo dibuja un remate de más de 1 mm y como mucho 0,15 (`remateMm <= 150`). El filtro antiguo `remateMm < 300` es el que dejaba salir el 0,27. `PackAtk60LengthMm` no guarda un resto mayor de 0,15: si el muro es más corto que 0,30 y no hay un 2,70 que abrir, el tablón se queda en 0,15 y el resto no se pinta como madera.
+No volver a abrir el tope. `EndFiller` recorta a 0,149 m aunque quien llame pase 0,60. El pintado solo dibuja un remate de más de 1 mm y menor que 0,15 (`remateMm < 150`). El filtro antiguo `remateMm < 300` es el que dejaba salir el 0,27. `PackAtk60LengthMm` absorbe el resto ≥ 0,15 subiendo el módulo; si el muro es más corto que 0,30 y no hay un 2,70 que abrir, el sobrante no se pinta como madera de 0,27.
 
 Código: `CountConnectedEnds` y `PackAtk60LengthMm` en `Desing/Repositories/RepositoryAtk60/Atk60WallsRepository.cs`. La suma en la esquina está en `SumRematesAtCorner` de `LCornerFormwork.cs`. La T de tipo 2 está en `Docs/areas/encofrado-atk60/esquina-T-atk60.md`.
 
@@ -148,7 +148,7 @@ Cada módulo se parte en paneles de pie con `Atk60PanelWidths.Decompose` (`Repos
 
 ## Estado
 - Reparto por conexiones del 26 oct 2026 sustituido el 28 oct 2026.
-- El múltiplo de 0,15 conserva el tablón en 0, 1 y 2 conexiones.
+- El taco de 0,15 se absorbe en el módulo (0, 1 y 2 conexiones); solo queda remate &lt; 0,15.
 
 ## Sin paneles verticales: tumbado + resto de pie (08/12/2026)
 

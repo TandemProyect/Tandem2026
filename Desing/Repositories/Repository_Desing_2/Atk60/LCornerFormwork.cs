@@ -237,7 +237,8 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             // fuera queda entre el módulo de la esquina y el primer panel del tramo,
             // dentro junto al tablón de la esquina. Antes el de fuera acababa pegado al
             // angular y el de dentro dentro del otro muro, sin quedar enfrentados.
-            const double maxWoodMm = 150d;
+            // Tope alineado con Atk60FaceRemateRules.MaxMm (no remate ≥ 0,15).
+            const double maxWoodMm = 149d;
             var grow = 0d;
             for (var s = 0; s < stations.Count; s++)
             {
@@ -2825,7 +2826,7 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             var sizes = new[] { 900, 750, 600, 450, 300 };
             for (var i = 0; i < sizes.Length; i++)
             {
-                if (sizes[i] <= gap && gap - sizes[i] <= 150d)
+                if (sizes[i] <= gap && gap - sizes[i] <= 149d)
                 {
                     panel = sizes[i];
                     break;
@@ -2833,9 +2834,19 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             }
 
             var wood = gap - panel;
-            if (wood > 150d)
+            if (wood > 149d)
             {
-                wood = 150d;
+                wood = 149d;
+            }
+
+            // Juan 17/12/2026: 0,75 + remate en esta cara → 0,90 sin taco y rigidizadores
+            // (no se puede unir con el tirante del final). Solo esta cara.
+            var bumpedTo900 = false;
+            if (panel == 750 && wood > 10d && gap > 750d && gap <= 900d + 1d)
+            {
+                panel = 900;
+                wood = 0d;
+                bumpedTo900 = true;
             }
 
             var exteriorPrimary = !inside;
@@ -2844,7 +2855,10 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             var yaw = Math.Atan2(run.Uz, run.Ux);
             var faceSign = run.Anchor.FaceSign >= 0d ? 1d : -1d;
             // El panel queda junto al muro. El taco queda junto a la esquina.
-            var panelAlong = atEnd ? run.LengthMm : -panel;
+            // Con 0,90 absorbiendo el remate: el panel cubre todo el hueco (y 0–20 mm del muro).
+            var panelAlong = bumpedTo900
+                ? (atEnd ? run.LengthMm + gap - panel : -gap)
+                : (atEnd ? run.LengthMm : -panel);
             var woodAlong = atEnd ? run.LengthMm + panel : -gap;
             if (panel >= 300)
             {
@@ -2861,6 +2875,14 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                             showPrimary, showOpposite);
                     }
                 }
+
+                if (bumpedTo900)
+                {
+                    var stiffAlong = atEnd ? run.LengthMm + (gap * 0.5d) : -(gap * 0.5d);
+                    PlaceAlongFaceStiffeners(
+                        outElements, run, stiffAlong, PanelLevels(layout, run.HeightMm),
+                        showPrimary, showOpposite);
+                }
             }
 
             if (wood > 10d)
@@ -2872,6 +2894,99 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
 
                 PlaceInteriorWood(outElements, run, atEnd, inside, wood, woodAlong);
             }
+        }
+
+        /// <summary>
+        /// Juan 17/12/2026: remate de esquina + panel de 0,75 en una cara → panel de 0,90
+        /// en esa cara, sin taco, con rigidizadores horizontales (no hay tirante al final).
+        /// Quita el 0,75 de esa cara que abona al remate y coloca el 0,90 cubriendo remate+panel.
+        /// </summary>
+        private static bool TryAbsorbRemate750To900OnFace(
+            List<Atk60ElementPaintItem> outElements,
+            Run run,
+            bool atEnd,
+            double remateMm,
+            double remateAlongMm,
+            bool showPrimary,
+            bool showOpposite)
+        {
+            if (outElements == null || run == null || run.Anchor == null || remateMm <= 10d)
+            {
+                return false;
+            }
+
+            // Solo una cara: primary → IsMirrored false; opposite → true.
+            var targetMirrored = showOpposite && !showPrimary;
+            var remateStart = remateAlongMm;
+            var remateEnd = remateAlongMm + remateMm;
+            var abut = atEnd ? remateStart : remateEnd;
+            var removed = 0;
+            for (var i = outElements.Count - 1; i >= 0; i--)
+            {
+                var e = outElements[i];
+                if (e == null || !SameWall(e.IdWall, run.Id) || e.IsMirrored != targetMirrored)
+                {
+                    continue;
+                }
+
+                if (!string.Equals(e.ElementType, "Panel", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var w = e.PieceWidthMm > 1d ? e.PieceWidthMm : e.ModuleLengthMm;
+                var is750 = Math.Abs(w - 750d) <= 2d || Math.Abs(e.ModuleLengthMm - 750d) <= 2d;
+                if (!is750)
+                {
+                    continue;
+                }
+
+                var panelStart = e.LocalAlongMm;
+                var panelEnd = e.LocalAlongMm + w;
+                var touches = atEnd
+                    ? Math.Abs(panelEnd - abut) <= 8d || (panelEnd <= abut + 2d && panelEnd >= abut - remateMm - 2d)
+                    : Math.Abs(panelStart - abut) <= 8d || (panelStart >= abut - 2d && panelStart <= abut + remateMm + 2d);
+                if (!touches)
+                {
+                    continue;
+                }
+
+                outElements.RemoveAt(i);
+                removed++;
+            }
+
+            if (removed <= 0)
+            {
+                return false;
+            }
+
+            // 0,75 + remate → 0,90: mismo extremo junto a la esquina, arranca 150−remate antes.
+            var panelAlong = atEnd
+                ? remateStart + remateMm - 900d
+                : remateEnd - 900d;
+            var yaw = Math.Atan2(run.Uz, run.Ux);
+            var faceSign = run.Anchor.FaceSign >= 0d ? 1d : -1d;
+            var layout = Modulo270HeightPanelCatalog.ResolveForModule(run.HeightMm, 900, true, true);
+            if (layout == null || layout.Pieces == null || layout.Pieces.Count == 0)
+            {
+                return false;
+            }
+
+            for (var pi = 0; pi < layout.Pieces.Count; pi++)
+            {
+                PanelFormwork.Place(
+                    outElements, layout.Pieces[pi], layout, pi, run.Anchor, run.Id,
+                    panelAlong, 900, 1, 1,
+                    yaw, run.Ux, run.Uz, faceSign,
+                    run.HeightMm, run.ThicknessMm, run.LengthMm,
+                    showPrimary, showOpposite);
+            }
+
+            var stiffAlong = remateStart + (remateMm * 0.5d);
+            PlaceAlongFaceStiffeners(
+                outElements, run, stiffAlong, PanelLevels(layout, run.HeightMm),
+                showPrimary, showOpposite);
+            return true;
         }
 
         /// <summary>
@@ -3166,7 +3281,18 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             if (woodInside)
             {
                 var woodAlong = atEnd ? run.LengthMm : -(double)remateMm;
-                PlaceInteriorWood(outElements, run, atEnd, inside, remateMm, woodAlong);
+                // Juan 17/12/2026: con módulo de fuera 0,75 + remate, en la cara interior
+                // el 0,75 del tramo pasa a 0,90, se quita el taco y van rigidizadores.
+                if (moduleMm == 750 && remateMm > 10d
+                    && TryAbsorbRemate750To900OnFace(
+                        outElements, run, atEnd, remateMm, woodAlong, !showPrimary, !showOpposite))
+                {
+                    // Absorbedo: sin PlaceInteriorWood.
+                }
+                else
+                {
+                    PlaceInteriorWood(outElements, run, atEnd, inside, remateMm, woodAlong);
+                }
             }
 
             // Solo el canto del angular, en la cara donde está el panel.
