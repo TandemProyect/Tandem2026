@@ -13,6 +13,7 @@
     <add key="OPENAI_APIKEY" value="sk-proj-YOUR_OPENAI_KEY_HERE" />
   <!-- Opcional: modelo de visión del boceto (por defecto gpt-6.2-sol; gpt-4o lee mal la forma del boceto). -->
   <!-- <add key="OPENAI_SKETCH_MODEL" value="gpt-6.2-sol" /> -->
-  <!-- Correo (no uses SMTP de SmarterASP). La clave real no se sube a Git. -->
-  <add key="SENDGRID_APIKEY" value="SG.YOUR_SENDGRID_KEY_HERE" />
+  <!-- Correo SMTP SmarterASP. En local el código usa puerto 587 + TLS.
+       El usuario SMTP es el email completo del buzón (noreply@atenko.net). -->
+  <add key="SMTP_Password" value="REPLACE_WITH_MAILBOX_PASSWORD" />
 </appSettings>

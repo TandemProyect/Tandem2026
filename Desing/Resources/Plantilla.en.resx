@@ -61,6 +61,9 @@
   <data name="Details_Field_IsDefault" xml:space="preserve">
     <value>Default template</value>
   </data>
+  <data name="Details_Field_LabelColor" xml:space="preserve">
+    <value>Label color</value>
+  </data>
   <data name="Details_Field_Logo" xml:space="preserve">
     <value>Logo</value>
   </data>
@@ -121,11 +124,38 @@
   <data name="Err_PlantillaNotFound" xml:space="preserve">
     <value>Template not found.</value>
   </data>
+  <data name="Help_ActiveLinkTextColor" xml:space="preserve">
+    <value>Text color for the active menu/link item, for example white on a primary background.</value>
+  </data>
   <data name="Help_BrandText" xml:space="preserve">
     <value>Shown in the navbar, login and footer. The first letter uses the accent color.</value>
   </data>
   <data name="Help_BrandTextColor" xml:space="preserve">
     <value>If empty, the rest of the name inherits the theme primary color.</value>
+  </data>
+  <data name="Help_Desing2BackgroundColor" xml:space="preserve">
+    <value>Background for viewer panels and light areas.</value>
+  </data>
+  <data name="Help_Desing2ButtonColor" xml:space="preserve">
+    <value>Base color for the top bar and active viewer buttons.</value>
+  </data>
+  <data name="Help_Desing2ButtonTextColor" xml:space="preserve">
+    <value>Text color for viewer buttons with filled backgrounds.</value>
+  </data>
+  <data name="Help_Desing2IconColor" xml:space="preserve">
+    <value>Text/icon color used over viewer buttons and headers.</value>
+  </data>
+  <data name="Help_Desing2LinkColor" xml:space="preserve">
+    <value>Color for viewer links and ghost buttons.</value>
+  </data>
+  <data name="Help_Desing2Tab" xml:space="preserve">
+    <value>Specific colors for Desing_2 viewer (top bar, buttons and panels).</value>
+  </data>
+  <data name="Help_FaviconSize" xml:space="preserve">
+    <value>Max. 512 KB.</value>
+  </data>
+  <data name="Help_LabelColor" xml:space="preserve">
+    <value>Color of Name, Code and the other labels. Empty = main color.</value>
   </data>
   <data name="Help_LinkColor" xml:space="preserve">
     <value>Color of link text and icons. Empty = main color.</value>
@@ -133,35 +163,11 @@
   <data name="Help_LinkHoverColor" xml:space="preserve">
     <value>Color of links when hovered. Empty = default gray.</value>
   </data>
-  <data name="Help_ActiveLinkTextColor" xml:space="preserve">
-    <value>Text color for the active menu/link item, for example white on a primary background.</value>
-  </data>
-  <data name="Help_FaviconSize" xml:space="preserve">
-    <value>Max. 512 KB.</value>
-  </data>
   <data name="Help_LogoFormats" xml:space="preserve">
     <value>PNG, JPG, GIF, SVG, WEBP or ICO; max. 2 MB.</value>
   </data>
   <data name="Help_OnlyOneDefault" xml:space="preserve">
     <value>Only one template can be the default; marking this will unmark the previous one.</value>
-  </data>
-  <data name="Help_Desing2Tab" xml:space="preserve">
-    <value>Specific colors for Desing_2 viewer (top bar, buttons and panels).</value>
-  </data>
-  <data name="Help_Desing2ButtonColor" xml:space="preserve">
-    <value>Base color for the top bar and active viewer buttons.</value>
-  </data>
-  <data name="Help_Desing2BackgroundColor" xml:space="preserve">
-    <value>Background for viewer panels and light areas.</value>
-  </data>
-  <data name="Help_Desing2IconColor" xml:space="preserve">
-    <value>Text/icon color used over viewer buttons and headers.</value>
-  </data>
-  <data name="Help_Desing2ButtonTextColor" xml:space="preserve">
-    <value>Text color for viewer buttons with filled backgrounds.</value>
-  </data>
-  <data name="Help_Desing2LinkColor" xml:space="preserve">
-    <value>Color for viewer links and ghost buttons.</value>
   </data>
   <data name="Index_Breadcrumb" xml:space="preserve">
     <value>Templates</value>
@@ -178,6 +184,12 @@
   <data name="Js_FileTooLargeLogo" xml:space="preserve">
     <value>File exceeds 2 MB.</value>
   </data>
+  <data name="Lbl_ActiveLinkTextColor" xml:space="preserve">
+    <value>Active link text color</value>
+  </data>
+  <data name="Lbl_ActiveLinkTextColorTitle" xml:space="preserve">
+    <value>Text color when the link is active</value>
+  </data>
   <data name="Lbl_BrandAccentColor" xml:space="preserve">
     <value>First letter color (accent) *</value>
   </data>
@@ -193,11 +205,11 @@
   <data name="Lbl_BrandTextRequired" xml:space="preserve">
     <value>Displayed brand *</value>
   </data>
-  <data name="Lbl_Favicon" xml:space="preserve">
-    <value>Favicon</value>
+  <data name="Lbl_Desing2BackgroundColor" xml:space="preserve">
+    <value>Viewer background color</value>
   </data>
-  <data name="Lbl_IsDefault" xml:space="preserve">
-    <value>Mark as default template</value>
+  <data name="Lbl_Desing2BackgroundColorTitle" xml:space="preserve">
+    <value>Background color for panels and light areas</value>
   </data>
   <data name="Lbl_Desing2ButtonColor" xml:space="preserve">
     <value>Viewer button color</value>
@@ -205,11 +217,11 @@
   <data name="Lbl_Desing2ButtonColorTitle" xml:space="preserve">
     <value>Main color for toolbar and active buttons</value>
   </data>
-  <data name="Lbl_Desing2BackgroundColor" xml:space="preserve">
-    <value>Viewer background color</value>
+  <data name="Lbl_Desing2ButtonTextColor" xml:space="preserve">
+    <value>Viewer button text color</value>
   </data>
-  <data name="Lbl_Desing2BackgroundColorTitle" xml:space="preserve">
-    <value>Background color for panels and light areas</value>
+  <data name="Lbl_Desing2ButtonTextColorTitle" xml:space="preserve">
+    <value>Text color inside viewer buttons</value>
   </data>
   <data name="Lbl_Desing2IconColor" xml:space="preserve">
     <value>Viewer icon/text color</value>
@@ -217,17 +229,23 @@
   <data name="Lbl_Desing2IconColorTitle" xml:space="preserve">
     <value>Icon and text color over buttons</value>
   </data>
-  <data name="Lbl_Desing2ButtonTextColor" xml:space="preserve">
-    <value>Viewer button text color</value>
-  </data>
-  <data name="Lbl_Desing2ButtonTextColorTitle" xml:space="preserve">
-    <value>Text color inside viewer buttons</value>
-  </data>
   <data name="Lbl_Desing2LinkColor" xml:space="preserve">
     <value>Viewer link color</value>
   </data>
   <data name="Lbl_Desing2LinkColorTitle" xml:space="preserve">
     <value>Color for links and ghost buttons</value>
+  </data>
+  <data name="Lbl_Favicon" xml:space="preserve">
+    <value>Favicon</value>
+  </data>
+  <data name="Lbl_IsDefault" xml:space="preserve">
+    <value>Mark as default template</value>
+  </data>
+  <data name="Lbl_LabelColor" xml:space="preserve">
+    <value>Label color</value>
+  </data>
+  <data name="Lbl_LabelColorTitle" xml:space="preserve">
+    <value>Color of form and details labels</value>
   </data>
   <data name="Lbl_LinkColor" xml:space="preserve">
     <value>Link color</value>
@@ -240,12 +258,6 @@
   </data>
   <data name="Lbl_LinkHoverColorTitle" xml:space="preserve">
     <value>Color when hovering links</value>
-  </data>
-  <data name="Lbl_ActiveLinkTextColor" xml:space="preserve">
-    <value>Active link text color</value>
-  </data>
-  <data name="Lbl_ActiveLinkTextColorTitle" xml:space="preserve">
-    <value>Text color when the link is active</value>
   </data>
   <data name="Lbl_Logo" xml:space="preserve">
     <value>Logo</value>
@@ -277,11 +289,8 @@
   <data name="Page_EditTitle" xml:space="preserve">
     <value>Edit template</value>
   </data>
-  <data name="Tab_General" xml:space="preserve">
-    <value>General</value>
-  </data>
-  <data name="Tab_Desing2Viewer" xml:space="preserve">
-    <value>Desing_2 Viewer</value>
+  <data name="Ph_ActiveLinkTextColor" xml:space="preserve">
+    <value>Empty = white</value>
   </data>
   <data name="Ph_BrandText" xml:space="preserve">
     <value>E.g.: T Desing.net</value>
@@ -289,14 +298,26 @@
   <data name="Ph_BrandTextColor" xml:space="preserve">
     <value>Empty = primary color</value>
   </data>
-  <data name="Ph_LinkHoverColor" xml:space="preserve">
-    <value>Empty = gray</value>
+  <data name="Ph_Desing2BackgroundColor" xml:space="preserve">
+    <value>Empty = #ffffff</value>
   </data>
-  <data name="Ph_ActiveLinkTextColor" xml:space="preserve">
-    <value>Empty = white</value>
+  <data name="Ph_Desing2ButtonColor" xml:space="preserve">
+    <value>Empty = #186cb7</value>
+  </data>
+  <data name="Ph_Desing2ButtonTextColor" xml:space="preserve">
+    <value>Empty = #ffffff</value>
+  </data>
+  <data name="Ph_Desing2IconColor" xml:space="preserve">
+    <value>Empty = #ffffff</value>
+  </data>
+  <data name="Ph_Desing2LinkColor" xml:space="preserve">
+    <value>Empty = #186cb7</value>
   </data>
   <data name="Ph_FaviconPath" xml:space="preserve">
     <value>/Content/images/tDesing/tDesing.png</value>
+  </data>
+  <data name="Ph_LinkHoverColor" xml:space="preserve">
+    <value>Empty = gray</value>
   </data>
   <data name="Ph_LogoPath" xml:space="preserve">
     <value>/Content/images/tDesing/t-desingc.png</value>
@@ -304,35 +325,68 @@
   <data name="Ph_Name" xml:space="preserve">
     <value>E.g.: Acme Client Template</value>
   </data>
-  <data name="Ph_Desing2ButtonColor" xml:space="preserve">
-    <value>Empty = #186cb7</value>
-  </data>
-  <data name="Ph_Desing2BackgroundColor" xml:space="preserve">
-    <value>Empty = #ffffff</value>
-  </data>
-  <data name="Ph_Desing2IconColor" xml:space="preserve">
-    <value>Empty = #ffffff</value>
-  </data>
-  <data name="Ph_Desing2ButtonTextColor" xml:space="preserve">
-    <value>Empty = #ffffff</value>
-  </data>
-  <data name="Ph_Desing2LinkColor" xml:space="preserve">
-    <value>Empty = #186cb7</value>
-  </data>
   <data name="Preview_ColorLabel" xml:space="preserve">
     <value>Color:</value>
   </data>
-  <data name="Preview_Title" xml:space="preserve">
-    <value>Preview</value>
-  </data>
-  <data name="Preview_Desing2Toolbar" xml:space="preserve">
-    <value>Viewer Toolbar</value>
+  <data name="Preview_Desing2Button" xml:space="preserve">
+    <value>Button</value>
   </data>
   <data name="Preview_Desing2Link" xml:space="preserve">
     <value>Viewer Link</value>
   </data>
-  <data name="Preview_Desing2Button" xml:space="preserve">
-    <value>Button</value>
+  <data name="Preview_Desing2Toolbar" xml:space="preserve">
+    <value>Viewer Toolbar</value>
+  </data>
+  <data name="Preview_SimCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Preview_SimCodeValue" xml:space="preserve">
+    <value>CLI-014</value>
+  </data>
+  <data name="Preview_SimColName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Preview_SimColState" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Preview_SimFieldCode" xml:space="preserve">
+    <value>Code</value>
+  </data>
+  <data name="Preview_SimFieldName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Preview_SimFormTitle" xml:space="preserve">
+    <value>Edit client</value>
+  </data>
+  <data name="Preview_SimHover" xml:space="preserve">
+    <value>Link on hover</value>
+  </data>
+  <data name="Preview_SimLink" xml:space="preserve">
+    <value>Open record</value>
+  </data>
+  <data name="Preview_SimListTitle" xml:space="preserve">
+    <value>Client list</value>
+  </data>
+  <data name="Preview_SimMenuClients" xml:space="preserve">
+    <value>Clients</value>
+  </data>
+  <data name="Preview_SimMenuHome" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="Preview_SimNameValue" xml:space="preserve">
+    <value>Nuevo Horizontes Construction</value>
+  </data>
+  <data name="Preview_SimNew" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="Preview_SimRowActive" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="Preview_SimSave" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Preview_Title" xml:space="preserve">
+    <value>Preview</value>
   </data>
   <data name="State_Default" xml:space="preserve">
     <value>Default</value>
@@ -340,8 +394,14 @@
   <data name="State_NotDefault" xml:space="preserve">
     <value>—</value>
   </data>
+  <data name="Tab_Desing2Viewer" xml:space="preserve">
+    <value>Desing_2 Viewer</value>
+  </data>
+  <data name="Tab_General" xml:space="preserve">
+    <value>General</value>
+  </data>
   <data name="ToastMessage_DbBrandColumnsMissing" xml:space="preserve">
-    <value>TSql_Plantilla is missing one or more template-style columns (AttBrand*, AttLink* or AttDesing2*). Run pending scripts in Desing/Scripts/TemporalScript/ and refresh DAL model.</value>
+    <value>TSql_Plantilla is missing one or more template-style columns (AttBrand*, AttLink*, AttLabelColor or AttDesing2*). Run pending scripts in Desing/Scripts/TemporalScript/ and refresh DAL model.</value>
   </data>
   <data name="ToastMessage_PlantillaCreated" xml:space="preserve">
     <value>Template &quot;{0}&quot; created successfully.</value>
@@ -370,32 +430,26 @@
   <data name="Val_AccentColorRequired" xml:space="preserve">
     <value>Accent color is required.</value>
   </data>
+  <data name="Val_ActiveLinkTextColorHexFormat" xml:space="preserve">
+    <value>Active link text color must be a HEX value, e.g. #ffffff.</value>
+  </data>
   <data name="Val_BrandTextColorHexFormat" xml:space="preserve">
     <value>Text color: empty (inherits primary color) or HEX, e.g. #4c4c4c.</value>
   </data>
   <data name="Val_BrandTextRequired" xml:space="preserve">
     <value>Brand text is required.</value>
   </data>
-  <data name="Val_LinkColorHexFormat" xml:space="preserve">
-    <value>Link color must be a HEX value, e.g. #186cb7.</value>
-  </data>
-  <data name="Val_LinkHoverColorHexFormat" xml:space="preserve">
-    <value>Link hover color must be a HEX value, e.g. #6c757d.</value>
-  </data>
-  <data name="Val_ActiveLinkTextColorHexFormat" xml:space="preserve">
-    <value>Active link text color must be a HEX value, e.g. #ffffff.</value>
+  <data name="Val_Desing2BackgroundColorHexFormat" xml:space="preserve">
+    <value>Viewer background color must be HEX, e.g. #ffffff.</value>
   </data>
   <data name="Val_Desing2ButtonColorHexFormat" xml:space="preserve">
     <value>Viewer button color must be HEX, e.g. #186cb7.</value>
   </data>
-  <data name="Val_Desing2BackgroundColorHexFormat" xml:space="preserve">
-    <value>Viewer background color must be HEX, e.g. #ffffff.</value>
+  <data name="Val_Desing2ButtonTextColorHexFormat" xml:space="preserve">
+    <value>Viewer button text color must be HEX, e.g. #ffffff.</value>
   </data>
   <data name="Val_Desing2IconColorHexFormat" xml:space="preserve">
     <value>Viewer icon/text color must be HEX, e.g. #ffffff.</value>
-  </data>
-  <data name="Val_Desing2ButtonTextColorHexFormat" xml:space="preserve">
-    <value>Viewer button text color must be HEX, e.g. #ffffff.</value>
   </data>
   <data name="Val_Desing2LinkColorHexFormat" xml:space="preserve">
     <value>Viewer link color must be HEX, e.g. #186cb7.</value>
@@ -405,6 +459,15 @@
   </data>
   <data name="Val_DuplicateNameEdit" xml:space="preserve">
     <value>Another template already uses this name.</value>
+  </data>
+  <data name="Val_LabelColorHexFormat" xml:space="preserve">
+    <value>Label color must be a HEX value, e.g. #f29100.</value>
+  </data>
+  <data name="Val_LinkColorHexFormat" xml:space="preserve">
+    <value>Link color must be a HEX value, e.g. #186cb7.</value>
+  </data>
+  <data name="Val_LinkHoverColorHexFormat" xml:space="preserve">
+    <value>Link hover color must be a HEX value, e.g. #6c757d.</value>
   </data>
   <data name="Val_LogoPathRequired" xml:space="preserve">
     <value>Logo path is required.</value>

@@ -2273,6 +2273,9 @@
                             window.maStlDesing2ShowPouredPhases(formPhase);
                         }
                         hideFormworkOverlay(true);
+                        if (Array.isArray(resp.TapeNotes) && resp.TapeNotes.length) {
+                            window.alert(resp.TapeNotes.join('\n'));
+                        }
                     }, function () { hideFormworkOverlay(false, 'Error al pintar paneles'); });
                 },
                 error: function (xhr, _status, err) {

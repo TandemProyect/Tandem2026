@@ -1350,6 +1350,175 @@ html.tandem-intranet-chrome body.desing2-stl-fullpage .layout-content-navbar .co
     z-index: 0;
 }
 
+.desing2-stl-facade-sv-wrap {
+    width: 100%;
+    position: relative;
+    height: min(48vh, 420px);
+    min-height: 300px;
+}
+
+.desing2-stl-facade-map,
+.desing2-stl-facade-streetview {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    background: #1a1a1a;
+}
+
+.desing2-stl-facade-map.is-active,
+.desing2-stl-facade-streetview.is-active {
+    z-index: 1;
+}
+
+/* Cota activa sobre la foto o el mapa */
+.desing2-stl-facade-sv-wrap.is-measuring-map,
+.desing2-stl-facade-sv-wrap.is-measuring-photo {
+    outline: 3px solid #ffab00;
+    outline-offset: -3px;
+}
+.desing2-stl-facade-sv-wrap.is-measuring-map .desing2-stl-facade-map,
+.desing2-stl-facade-sv-wrap.is-measuring-photo .desing2-stl-facade-measure-layer canvas {
+    cursor: crosshair;
+}
+.desing2-stl-facade-sv-wrap.is-measuring-map::after {
+    content: "Regla Google: 2 clics en el mapa";
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 9;
+    padding: 6px 12px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.72);
+    color: #fff;
+    font-size: 0.8rem;
+    pointer-events: none;
+    white-space: nowrap;
+}
+.desing2-stl-facade-sv-wrap.is-measuring-photo::after {
+    content: "Cota en la foto: 2 clics sobre la fachada";
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 9;
+    padding: 6px 12px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.72);
+    color: #fff;
+    font-size: 0.8rem;
+    pointer-events: none;
+    white-space: nowrap;
+}
+
+.desing2-stl-facade-goto-map,
+.desing2-stl-facade-goto-photo {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 8;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.desing2-stl-facade-goto-photo {
+    left: auto;
+    right: 10px;
+}
+
+.desing2-stl-facade-measure-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    background: transparent;
+    user-select: none;
+}
+
+.desing2-stl-facade-measure-layer.is-passive {
+    pointer-events: none;
+}
+
+.desing2-stl-facade-measure-layer canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+    /* Deja ver Street View debajo; bloquea el pan mientras se mide */
+    background: rgba(0, 0, 0, 0.08);
+}
+
+.desing2-stl-facade-measure-layer.is-passive canvas {
+    cursor: default;
+    background: transparent;
+    pointer-events: none;
+}
+.desing2-stl-facade-measure-layer.is-passive .desing2-stl-facade-measure-layer__bar {
+    display: none;
+}
+
+.desing2-stl-facade-measure-layer__bar {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    right: 8px;
+    z-index: 7;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.65);
+    pointer-events: none;
+}
+
+.desing2-stl-facade-measure-layer__bar .btn,
+.desing2-stl-facade-measure-layer__bar .desing2-stl-facade-measure-meters,
+.desing2-stl-facade-measure-layer__bar input {
+    pointer-events: auto;
+}
+
+.desing2-stl-facade-measure-meters {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.desing2-stl-facade-measure-meters input {
+    width: 7rem;
+    max-width: 30vw;
+}
+
+.desing2-stl-facade-measure-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #ffab00;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+
+.desing2-stl-facade-result {
+    background: rgba(var(--bs-success-rgb, 40, 199, 111), 0.06);
+}
+
+.desing2-stl-facade-result__three {
+    width: 100%;
+    height: min(42vh, 340px);
+    min-height: 240px;
+    background: #f4f5f7;
+    overflow: hidden;
+}
+
+.desing2-stl-facade-result__three canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+}
+
 .desing2-stl-map-building-form__map .maplibregl-canvas,
 .desing2-stl-map-building-form__map .maplibregl-canvas-container {
     width: 100% !important;
@@ -1375,6 +1544,75 @@ html.tandem-intranet-chrome body.desing2-stl-fullpage .layout-content-navbar .co
 
 .desing2-stl-map-building-modal .modal-body {
     min-height: 12rem;
+}
+
+.desing2-stl-map-building-details {
+    background: rgba(var(--bs-primary-rgb, 105, 108, 255), 0.04);
+}
+
+.desing2-stl-map-building-facade {
+    background: rgba(var(--bs-success-rgb, 40, 199, 111), 0.06);
+}
+
+.desing2-stl-map-building-facade__steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.desing2-stl-map-building-facade__steps li {
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    background: rgba(var(--bs-secondary-rgb, 133, 146, 163), 0.12);
+    color: var(--bs-secondary-color, #8592a3);
+}
+
+.desing2-stl-map-building-facade__steps li.is-active {
+    background: rgba(var(--bs-warning-rgb, 255, 171, 0), 0.22);
+    color: inherit;
+    font-weight: 600;
+}
+
+.desing2-stl-map-building-facade__steps li.is-done {
+    background: rgba(var(--bs-success-rgb, 40, 199, 111), 0.18);
+    color: inherit;
+}
+
+.desing2-stl-map-building-facade__calib.is-guide,
+.desing2-stl-map-building-facade__google.is-guide,
+.desing2-stl-map-building-facade .row.is-guide {
+    outline: 2px solid rgba(var(--bs-warning-rgb, 255, 171, 0), 0.85);
+    outline-offset: 2px;
+}
+
+.desing2-stl-map-building-facade__google {
+    background: rgba(var(--bs-warning-rgb, 255, 171, 0), 0.08);
+}
+
+.desing2-stl-map-building-facade__thumbs img {
+    width: 72px;
+    height: 54px;
+    object-fit: cover;
+    border-radius: 0.25rem;
+    border: 1px solid rgba(var(--bs-border-color-rgb, 76, 78, 100), 0.35);
+}
+
+.desing2-stl-map-building-facade__calib {
+    max-height: 280px;
+}
+
+.desing2-stl-map-building-facade__calib-canvas {
+    display: block;
+    max-height: 280px;
+    cursor: crosshair;
+    touch-action: none;
+}
+
+.desing2-stl-map-building-details #ma-stl-map-building-details-height {
+    font-variant-numeric: tabular-nums;
 }
 
 /* Desing_2 — Configuración: sección L (espesores X / Y) */
@@ -3834,13 +4072,13 @@ a.success {
     text-decoration: none;
 }
 
-/* Filled buttons must keep white foreground text */
+/* Texto de botones rellenos: Color de Link de la plantilla (--tandem-button-text). */
 .btn-primary,
 .btn-success,
 .btn-info,
 .btn-danger,
 .btn-warning {
-    color: #fff !important;
+    color: var(--tandem-button-text, #fff) !important;
 }
 
 /* ---- Compatibilidad: estilos de la app vieja que aun se usan ---- */

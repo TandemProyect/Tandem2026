@@ -8,6 +8,8 @@
 *@
 @{
     var _plantillaColor = (ViewBag.PlantillaColor as string) ?? "#349d7d";
+    var _labelColorRaw = ViewBag.PlantillaLabelColor as string;
+    var _labelColor = string.IsNullOrWhiteSpace(_labelColorRaw) ? _plantillaColor : _labelColorRaw.Trim();
     var _brandAccent = (ViewBag.PlantillaBrandAccentColor as string) ?? "#f29100";
     var _plantillaLinkRaw = ViewBag.PlantillaLinkColor as string;
     var _plantillaLinkHoverRaw = ViewBag.PlantillaLinkHoverColor as string;
@@ -26,6 +28,8 @@
     var _contentLinkColor = _linkForLightBg ?? _brandText ?? _plantillaColor;
     var _menuIdleColor = _linkForLightBg ?? _brandText ?? _plantillaColor;
     var _listActionTextColor = string.IsNullOrWhiteSpace(_plantillaLinkRaw) ? "#ffffff" : _menuIdleColor;
+    // Texto de los botones rellenos: Color de Link. Vacío = blanco, para que se lea sobre el color principal.
+    var _buttonTextColor = string.IsNullOrWhiteSpace(_plantillaLinkRaw) ? "#ffffff" : _linkColor;
     // Color de enlace para superficies claras (menús desplegables, barra superior, botones sin fondo):
     // si el color de enlace de la plantilla es claro (p. ej. blanco, pensado para el menú activo sobre
     // el color de marca) no se vería sobre blanco; se usa entonces el primer color oscuro disponible.
@@ -118,11 +122,13 @@
     [data-bs-theme="light"],
     [data-bs-theme="dark"] {
         --tandem-primary: @_plantillaColor;
+        --tandem-label: @_labelColor;
         --tandem-link: @_linkColor;
         --tandem-link-hover: @_linkHoverColor;
         --tandem-surface-link: @_surfaceLinkColor;
         --tandem-content-link: @_contentLinkColor;
         --tandem-list-action-text: @_listActionTextColor;
+        --tandem-button-text: @_buttonTextColor;
         --bs-primary: @_plantillaColor !important;
         --bs-primary-rgb: var(--tandem-primary-rgb, 52, 157, 125);
         --bs-link-color: @_linkColor !important;
@@ -270,12 +276,20 @@
         border-bottom: 2px solid var(--tandem-primary) !important;
     }
 
-    /* ---- Formularios: etiquetas en color marca (sustituye --bs-heading-color de Materio) */
+    /* ---- Formularios y fichas: etiquetas con color propio de la plantilla */
     .form-label,
     .col-form-label,
-    label.control-label {
-        color: var(--tandem-primary);
+    label.control-label,
+    dt.text-primary,
+    .card-header.text-primary,
+    .fw-semibold.text-primary {
+        color: var(--tandem-label) !important;
         font-weight: 500;
+    }
+    dt.text-primary,
+    .card-header.text-primary,
+    .fw-semibold.text-primary {
+        font-weight: 600;
     }
 
     /* ---- Formularios: focus, checkboxes, radios, range ---------------- */
@@ -344,7 +358,7 @@
     .dataTables_wrapper .dt-buttons .btn-secondary {
         background-color: var(--tandem-primary) !important;
         border-color: var(--tandem-primary) !important;
-        color: @_listActionTextColor !important;
+        color: @_buttonTextColor !important;
     }
     .dt-buttons .btn:hover,
     .dt-buttons .dt-button:hover,
@@ -357,7 +371,7 @@
     .dt-buttons .dt-button.active {
         background-color: var(--tandem-primary) !important;
         border-color: var(--tandem-primary) !important;
-        color: @_listActionTextColor !important;
+        color: @_buttonTextColor !important;
         filter: brightness(0.92);
     }
     /* Menu desplegable de los botones (Collection) */
@@ -380,7 +394,7 @@
     .dt-button-collection .dropdown-item,
     .dt-button-collection button.dt-button {
         background-color: transparent !important;
-        color: @_listActionTextColor !important;
+        color: @_buttonTextColor !important;
         border: 0 !important;
     }
     .dt-button-collection .dt-button:hover,
@@ -389,7 +403,7 @@
     .dt-button-collection .dropdown-item.active,
     .dt-button-collection .dropdown-item:active {
         background-color: rgba(255, 255, 255, 0.15) !important;
-        color: @_listActionTextColor !important;
+        color: @_buttonTextColor !important;
     }
     /* Separadores entre secciones */
     .dt-button-collection .dropdown-divider {
@@ -444,55 +458,49 @@
 
     @Html.Raw(_linkUiVars + _brandTextUi + _menuUiVars)
 
-    /* ---- Fondos de color: texto e iconos en blanco (13/11/2026) --------
-       _linkUiVars (color de enlace de la plantilla, inyectado justo arriba con !important) pintaba
-       tambien el texto de los botones rellenos (.btn-primary, .btn-success, ...) y de los botones
-       DataTables; si el enlace coincide con el color de marca el texto desaparecia (p. ej. «Aceptar»
-       del popup Insertar muro curvo). Este bloque va despues para ganar. Botones claros, outline
-       (en Materio su hover es un tinte claro: texto de marca, no blanco), link y la toolbar del visor
-       siguen con el color de marca. El visor Desing_2 tiene su propia regla (.desing2-stl-view-scope
-       .btn en Views/Desing_2/Viewer.cshtml), que tambien excluye los botones de fondo de color. */
+    /* ---- Botones rellenos: texto e iconos = Color de Link --------
+       _linkUiVars pinta .btn con el color de enlace; este bloque va despues y fija
+       el texto de los botones con fondo al Color de Link (blanco si el campo esta vacio).
+       Outline, link y la toolbar del visor no entran aqui. */
     html .dt-buttons :is(.btn, .dt-button),
     html .dt-buttons :is(.btn, .dt-button):is(:hover, :focus, :active, .active),
     html .dt-button-collection :is(.dt-button, .dropdown-item),
     html .dt-button-collection :is(.dt-button, .dropdown-item):is(:hover, :active, .active) {
-        --bs-btn-color: @_listActionTextColor;
-        --bs-btn-hover-color: @_listActionTextColor;
-        --bs-btn-active-color: @_listActionTextColor;
-        --bs-btn-disabled-color: @_listActionTextColor;
-        color: @_listActionTextColor !important;
+        --bs-btn-color: @_buttonTextColor;
+        --bs-btn-hover-color: @_buttonTextColor;
+        --bs-btn-active-color: @_buttonTextColor;
+        --bs-btn-disabled-color: @_buttonTextColor;
+        color: @_buttonTextColor !important;
     }
 
     html :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-dark),
     html :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-dark):is(:hover, :focus, :focus-visible, :active, .active, .show, :disabled, .disabled) {
-        --bs-btn-color: #fff;
-        --bs-btn-hover-color: #fff;
-        --bs-btn-active-color: #fff;
-        --bs-btn-disabled-color: #fff;
-        color: #fff !important;
+        --bs-btn-color: @_buttonTextColor;
+        --bs-btn-hover-color: @_buttonTextColor;
+        --bs-btn-active-color: @_buttonTextColor;
+        --bs-btn-disabled-color: @_buttonTextColor;
+        color: @_buttonTextColor !important;
     }
     html :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-dark) :is(i, svg, .icon-base),
     html .dt-buttons :is(.btn, .dt-button) :is(i, svg, .icon-base),
-    html .dt-button-collection :is(.dt-button, .dropdown-item) :is(i, svg, .icon-base),
+    html .dt-button-collection :is(.dt-button, .dropdown-item) :is(i, svg, .icon-base) {
+        color: @_buttonTextColor !important;
+    }
     html .nav-pills :is(.nav-link.active, .show > .nav-link) :is(i, svg, .icon-base),
     html :is(.dropdown-item.active, .dropdown-item:active, .list-group-item.active, .page-item.active .page-link, .page-link.active) :is(i, svg, .icon-base) {
         color: #fff !important;
     }
-    html .dt-buttons :is(.btn, .dt-button) :is(i, svg, .icon-base),
-    html .dt-button-collection :is(.dt-button, .dropdown-item) :is(i, svg, .icon-base) {
-        color: @_listActionTextColor !important;
-    }
     html .dt-button-collection :is(.dropdown-header, h6, .dt-button-collection-title) {
-        color: @_listActionTextColor !important;
+        color: @_buttonTextColor !important;
     }
 
-    /* Botones de alta en listados (muchos index usan btn-primary text-white): igualamos al color de links del menú. */
+    /* Botones de alta en listados (muchos index usan btn-primary text-white): mismo Color de Link. */
     html .btn.btn-primary.text-white,
     html .btn.btn-primary.text-white:is(:hover, :focus, :focus-visible, :active, .active) {
-        color: @_listActionTextColor !important;
+        color: @_buttonTextColor !important;
     }
     html .btn.btn-primary.text-white :is(i, svg, .icon-base) {
-        color: @_listActionTextColor !important;
+        color: @_buttonTextColor !important;
     }
 </style>
 @functions {

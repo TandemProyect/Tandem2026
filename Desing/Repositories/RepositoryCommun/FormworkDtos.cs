@@ -83,6 +83,8 @@ namespace Desing.Repositories.RepositoryCommun
         public Atk60ThreeJsPaintPayload ElementsForThreeJs { get; set; }
         /// <summary>Muros con _PanelStock: paneles usados de cada ancho y avisos (Asistente IA).</summary>
         public List<object> PanelStockNotes { get; set; }
+        /// <summary>Avisos de encofrado, p. ej. TapeS3 cambiado a tape con rigidizadores.</summary>
+        public List<string> TapeNotes { get; set; }
     }
 
     public sealed class Atk60WallPaintAnchor

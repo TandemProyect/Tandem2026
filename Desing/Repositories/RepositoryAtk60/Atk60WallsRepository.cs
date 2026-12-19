@@ -44,6 +44,7 @@ namespace Desing.Repositories.RepositoryAtk60
         /// </summary>
         public Atk60FormworkSolveResult SolveFromIdsJson(string idsJson)
         {
+            ExactWidthEndTape.BeginTapeNotes();
             var payload = BuildPayloadFromIdsJson(idsJson);
             var allWalls = payload.Walls ?? new List<Desing2FormworkWallDto>();
             // Muro curvo: va aparte (CurvedWallFormwork). No tiene conexiones, así que no entra en
@@ -69,7 +70,8 @@ namespace Desing.Repositories.RepositoryAtk60
                 Walls = curved.Count == 0 ? walls : walls.Concat(curved).ToList(),
                 Modulos = modulos,
                 ElementsForThreeJs = elements,
-                PanelStockNotes = Atk60PanelStock.CollectNotes(allWalls)
+                PanelStockNotes = Atk60PanelStock.CollectNotes(allWalls),
+                TapeNotes = ExactWidthEndTape.TakeTapeNotes()
             };
         }
 
@@ -139,6 +141,19 @@ namespace Desing.Repositories.RepositoryAtk60
 
                 // 0 conexiones, 1 conexión o las dos: el taco de 0,15 se absorbe
                 // subiendo el módulo (0,75 → 0,90, etc.). Solo queda remate < 0,15.
+                // Con tape de solape el largo de paneles ya incluye el saliente de 100 a 150 mm.
+                int formworkMm;
+                double startOh;
+                double endOh;
+                bool overlapExact;
+                // Esquina: se deja el suplemento de antes. El margen 100–150 es del muro suelto.
+                if (ends <= 0
+                    && ExactWidthEndTape.TryOverlapPlan(item, longMm, out formworkMm, out startOh, out endOh, out overlapExact))
+                {
+                    longMm = formworkMm;
+                    ends = -1;
+                }
+
                 var fillCounts = PackAtk60LengthMm(longMm, out n270, out remateMm, ends);
                 AddModuleCount(module, 2.70, n270);
                 for (var i = 0; i < Atk60StepModuleMm.Length; i++)
@@ -1021,11 +1036,23 @@ namespace Desing.Repositories.RepositoryAtk60
                 var cornerLeadMm = 0d;
                 var cornerTrailMm = 0d;
                 var cornerRemateAlongMm = 0d;
-                // Con L, el remate del tramo va pegado a la esquina, en las dos caras.
+                // Con L, el reparto deja el remate del tramo pegado a la esquina.
+                // LCornerFormwork quita el de la cara cuyo panel ya tapa ese tramo.
                 var cornerRemate = !skipRemate && Atk60FaceRemateRules.CornerRemate(
                     wallCornerEnds, remateMm, wallRunMm,
                     out cornerLeadMm, out cornerTrailMm, out cornerRemateAlongMm);
                 var chunks = BuildAtk60AlongChunks(moduloWall, cornerRemate);
+                int overlapFormworkMm = 0;
+                double overlapStartMm = 0d;
+                double overlapEndMm = 0d;
+                bool overlapExact = false;
+                var overlapPlan = !cornerRemate && wallCornerEnds <= 0 && ExactWidthEndTape.TryOverlapPlan(
+                    wall,
+                    (int)Math.Round(wallRunMm),
+                    out overlapFormworkMm,
+                    out overlapStartMm,
+                    out overlapEndMm,
+                    out overlapExact);
                 var leadMm = skipRemate
                     && ExactWidthEndTape.ReplacesRemate(wall, true)
                     && !ExactWidthEndTape.ReplacesRemate(wall, false)
@@ -1034,6 +1061,12 @@ namespace Desing.Repositories.RepositoryAtk60
                 var bothTapes = ExactWidthEndTape.ReplacesRemate(wall, true)
                     && ExactWidthEndTape.ReplacesRemate(wall, false);
                 var moduleSpanMm = bothTapes ? 600d : 0d;
+                if (overlapPlan)
+                {
+                    leadMm = 0d;
+                    bothTapes = false;
+                    moduleSpanMm = 0d;
+                }
                 for (var si = 0; si < chunks.Count; si++)
                 {
                     if (chunks[si].Builder == null)
@@ -1052,7 +1085,7 @@ namespace Desing.Repositories.RepositoryAtk60
 
                 var endJointMm = skipRemate && leadMm <= 0d ? wallRunMm - remateMm : wallRunMm;
                 var stiffenerAlongMm = new List<double>();
-                var cursorMm = leadMm - halfSolapeMm;
+                var cursorMm = overlapPlan ? -overlapStartMm : leadMm - halfSolapeMm;
                 if (cornerRemate)
                 {
                     cursorMm += Atk60FaceRemateRules.ModuleCursorMm(
@@ -1134,11 +1167,14 @@ namespace Desing.Repositories.RepositoryAtk60
 
                 outElements.AddRange(
                     Modulo270WorkBracketGenerator.Build(wall, anchor, cursorMm, protectionWoodPending, stiffenerAlongMm));
+                var tapeOverhangMm = overlapPlan
+                    ? (overlapStartMm > 1d ? overlapStartMm : overlapEndMm)
+                    : halfSolapeMm;
                 outElements.AddRange(ExactWidthEndTape.Place(
                     wall, anchor,
-                    bothTapes ? 0d : (skipRemate ? remateMm : 0d),
-                    !bothTapes,
-                    halfSolapeMm));
+                    overlapPlan || bothTapes ? 0d : (skipRemate ? remateMm : 0d),
+                    overlapPlan ? false : !bothTapes,
+                    tapeOverhangMm));
                 protectionWoodPending = false;
             }
 

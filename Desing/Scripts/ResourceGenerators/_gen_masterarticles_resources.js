@@ -676,6 +676,34 @@ const es = Object.fromEntries(
     StlPreview_MapBuildingSearchPlaceholder: "Dirección o lugar…",
     StlPreview_MapBuildingSearchButton: "Buscar",
     StlPreview_MapBuildingLoadBuildings: "Buscar edificios",
+    StlPreview_MapBuildingFacadeButton: "Capturar fachada",
+    StlPreview_MapBuildingFacadeTitle: "Fachada desde Street View",
+    StlPreview_MapBuildingFacadeHint:
+      "Google Street View de la fachada. Mides, Capturar foto toma esa vista y analiza. Cuando baste: Importar → alzado; Más capturas o Insertar.",
+    StlPreview_MapBuildingFacadeMeasureMapLabel: "Mapa para medir (2 clics)",
+    StlPreview_MapBuildingFacadeSvReady:
+      "Street View listo: orienta la fachada y pulsa Capturar foto",
+    StlPreview_MapBuildingFacadeSvMissing: "No hay Street View cerca. Prueba otra dirección.",
+    StlPreview_MapBuildingFacadeStep1:
+      "1. Busca la dirección: se abre Google Street View de la fachada",
+    StlPreview_MapBuildingFacadeStep2:
+      "2. Orienta el panorama; mide con 2 clics en el mapa o escribe los metros",
+    StlPreview_MapBuildingFacadeStep3:
+      "3. Pulsa «Capturar foto»: toma la vista Street View y la analiza",
+    StlPreview_MapBuildingFacadeStepCapture:
+      "Orienta Street View y pulsa Capturar foto",
+    StlPreview_MapBuildingFacadeLength: "Largo (m)",
+    StlPreview_MapBuildingFacadeHeight: "Alto (m)",
+    StlPreview_MapBuildingFacadeThickness: "Espesor (m)",
+    StlPreview_MapBuildingFacadeWindow: "Ancho ventana (m)",
+    StlPreview_MapBuildingFacadeBays: "Nº vanos en el largo",
+    StlPreview_MapBuildingFacadeExtrapolate: "Extrapolar largo",
+    StlPreview_MapBuildingFacadeInsert: "Insertar sólido",
+    StlPreview_MapBuildingFacadeNeedPlace:
+      "Busca primero una dirección o mueve el mapa al lugar de la fachada",
+    StlPreview_MapBuildingFacadeOpened:
+      "Street View abierto. Mide en Maps y escribe largo y alto aquí",
+    StlPreview_MapBuildingFacadeNeedMeasures: "Indica largo y alto de la fachada (m)",
     StlPreview_MapBuildingFormAccept: "Importar e insertar",
     StlPreview_MapBuildingFormCancel: "Cancelar",
     StlPreview_MapBuildingNoSelection: "Seleccione un edificio en el mapa",
@@ -1697,6 +1725,34 @@ const en = Object.assign({}, es, {
   StlPreview_MapBuildingSearchPlaceholder: "Address or place…",
   StlPreview_MapBuildingSearchButton: "Search",
   StlPreview_MapBuildingLoadBuildings: "Search buildings",
+  StlPreview_MapBuildingFacadeButton: "Capture facade",
+  StlPreview_MapBuildingFacadeTitle: "Facade from Street View",
+  StlPreview_MapBuildingFacadeHint:
+    "Google Street View of the facade. Measure, Capture photo takes that view and analyses it. When enough: Import → elevation; More captures or Insert.",
+  StlPreview_MapBuildingFacadeMeasureMapLabel: "Map for measuring (2 clicks)",
+  StlPreview_MapBuildingFacadeSvReady:
+    "Street View ready: aim at the facade and press Capture photo",
+  StlPreview_MapBuildingFacadeSvMissing: "No Street View nearby. Try another address.",
+  StlPreview_MapBuildingFacadeStep1:
+    "1. Search the address: Google Street View opens on the facade",
+  StlPreview_MapBuildingFacadeStep2:
+    "2. Aim the panorama; measure with 2 clicks on the map or type the metres",
+  StlPreview_MapBuildingFacadeStep3:
+    "3. Press “Capture photo”: takes the Street View shot and analyses it",
+  StlPreview_MapBuildingFacadeStepCapture:
+    "Aim Street View and press Capture photo",
+  StlPreview_MapBuildingFacadeLength: "Length (m)",
+  StlPreview_MapBuildingFacadeHeight: "Height (m)",
+  StlPreview_MapBuildingFacadeThickness: "Thickness (m)",
+  StlPreview_MapBuildingFacadeWindow: "Window width (m)",
+  StlPreview_MapBuildingFacadeBays: "Bays along length",
+  StlPreview_MapBuildingFacadeExtrapolate: "Extrapolate length",
+  StlPreview_MapBuildingFacadeInsert: "Insert solid",
+  StlPreview_MapBuildingFacadeNeedPlace:
+    "Search an address first or pan the map to the facade location",
+  StlPreview_MapBuildingFacadeOpened:
+    "Street View opened. Measure in Maps and enter length and height here",
+  StlPreview_MapBuildingFacadeNeedMeasures: "Enter facade length and height (m)",
   StlPreview_MapBuildingFormAccept: "Import and insert",
   StlPreview_MapBuildingFormCancel: "Cancel",
   StlPreview_MapBuildingNoSelection: "Select a building on the map",

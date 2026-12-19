@@ -236,7 +236,7 @@ namespace Desing.Controllers
         }
 
         /* ============================================================
-           Envío de contraseña al empleado (SendGrid).
+           Envío de aviso de contraseña al empleado (SMTP).
            ============================================================ */
 
         public ActionResult SendMailUser(long Id)

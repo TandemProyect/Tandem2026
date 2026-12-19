@@ -1,0 +1,16 @@
+Carpeta portable para la IA del spike BricsCAD (orden de trabajo).
+
+Copiar ENTERA a un USB / carpeta limpia (sin el resto del repo Tandem):
+
+  INFORME-PLANO-MONTAJE-PARA-IA.md
+  imagenes\
+    01-caras-Fn-planta.jpg
+    02-vista-cara-cotas.jpg
+    03-hoja-plano-composicion.jpg
+
+Instrucción típica a la IA local:
+  "Lee INFORME-PLANO-MONTAJE-PARA-IA.md y las imágenes de imagenes/.
+   Implementa el plano de montaje en el plugin BricsCAD según ese informe.
+   No pidas ni uses código ni datos de Tandem."
+
+No incluye diseños, bases de datos, catálogos ni credenciales.

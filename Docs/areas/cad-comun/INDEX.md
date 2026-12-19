@@ -27,6 +27,7 @@ Todo esto es código común: [`Docs/codigo-comun.md`](../../codigo-comun.md) §2
 
 - Cambiar una respuesta de `DesignToolsAutocad/*` afecta a todos los plugins.
 - AutoCAD y ZWCAD tienen ~40 archivos copiados: arreglar en uno, revisar el otro.
+- El encofrado lo calcula el servidor. El plugin inserta la pose que recibe. Si cambia un panel tumbado, revisar `FormworkCommand` de AutoCAD y de ZWCAD.
 
 ## Historial (no leer salvo que haga falta)
 

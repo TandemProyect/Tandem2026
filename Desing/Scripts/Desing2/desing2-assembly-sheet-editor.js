@@ -4,9 +4,9 @@
  * con desplazamiento y la escala por defecto debajo. Cada vista colocada tiene su escala (selector debajo de ella). Las vistas se arrastran a la hoja; ahí se mueven o se quitan.
  * El PDF sale a tamaño real. Lo colocado se guarda en el navegador por diseño.
  */
-import { SHEET_SIZES, SHEET_SCALES, sheetLayout, itemPaperSize, placedInside, dropPosition, sheetScaleText, panelLegend, sheetPdfDefinition, stampDrawing, normalizePages, addPage, removePage, pagesWithItem } from './desing2-assembly-sheet.js?v=20261205c';
+import { SHEET_SIZES, SHEET_SCALES, sheetLayout, itemPaperSize, placedInside, dropPosition, sheetScaleText, sheetPdfDefinition, stampDrawing, normalizePages, addPage, removePage, pagesWithItem } from './desing2-assembly-sheet.js?v=20261219b';
 import { renderView, loadPdfMake, viewPdfDefinition } from './desing2-assembly-view-pdf.js?v=20261207a';
-import { viewVectors, sheetDrawing, toDxf } from './desing2-assembly-dxf.js?v=20261207b';
+import { viewVectors, sheetDrawing, toDxf } from './desing2-assembly-dxf.js?v=20261219b';
 import { capturePdfDefinition } from './desing2-assembly-captures.js?v=20261202b';
 import { listAttachments, uploadAttachment, deleteAttachment, renderPdfPages, renderDocx, renderHtmlText, saveLegendText, attachmentItemId, attachmentItemTitle } from './desing2-assembly-attachments.js?v=20261205a';
 
@@ -731,7 +731,6 @@ export function openSheetEditor(opts) {
 
     const items = [];
     const byId = new Map();
-    const legend = panelLegend(opts.views || []);
     let countRows = Array.isArray(opts.countRows) ? opts.countRows.slice() : [];
 
     function findItem(id) {
@@ -1162,17 +1161,6 @@ export function openSheetEditor(opts) {
             }
             stage.appendChild(node);
         });
-        if (legend.length) {
-            const lg = zone('d2-sheet__block', layout.legend);
-            lg.style.fontSize = (fontPx * 0.9) + 'px';
-            let html = '<div style="font-weight:700">' + escHtml(t.legend || 'Leyenda de paneles') + '</div>';
-            legend.forEach(function (r) {
-                html += '<div><span style="display:inline-block;width:2.2em;height:.8em;margin-right:.4em;border:1px solid #1f2933;background:' + escHtml(r.color || '#efb608') + '"></span>' +
-                    escHtml(r.kind === 'panel' ? (t.panel || 'Panel') : (t.filler || 'Remate')) + ' (' + r.widthCm + 'x' + r.heightCm + ') <b>' + r.count + '</b></div>';
-            });
-            lg.innerHTML = html;
-        }
-
         stage.addEventListener('dragover', function (ev) {
             ev.preventDefault();
             ev.dataTransfer.dropEffect = 'copy';
@@ -1440,7 +1428,6 @@ export function openSheetEditor(opts) {
             items: placedList().map(function (p) {
                 return { title: p.title, dataUrl: p.dataUrl, x: p.x, y: p.y, width: p.width, height: p.height, noScale: p.item.noScale, scale: p.scale };
             }),
-            legend: legend,
             texts: t,
             context: opts.context,
             designId: opts.designId,
@@ -1533,7 +1520,6 @@ export function openSheetEditor(opts) {
                     items: placedList().map(function (p) {
                         return { title: p.title, dataUrl: p.dataUrl, x: p.x, y: p.y, width: p.width, height: p.height, noScale: p.item.noScale, scale: p.scale };
                     }),
-                    legend: legend,
                     texts: t,
                     context: opts.context,
                     designId: opts.designId,
@@ -1584,7 +1570,6 @@ export function openSheetEditor(opts) {
                     items: placed.map(function (p) {
                         return { title: p.title, x: p.x, y: p.y, width: p.width, height: p.height, noScale: p.item.noScale, scale: p.scale, vectors: placedInside(p, layout) ? vectorsOf(p.item) : null };
                     }),
-                    legend: legend,
                     texts: t,
                     date: todayText(),
                     stamp: Object.assign(stampNow(layout, placed), { logo: stamp.logoDataUrl ? (stamp.logoSize || { w: 1, h: 1 }) : null }),

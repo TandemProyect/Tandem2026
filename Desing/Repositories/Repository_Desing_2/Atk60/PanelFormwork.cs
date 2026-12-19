@@ -38,6 +38,37 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             var baseY = anchor.Y + piece.UpOffsetMm + (isTumbado ? piece.PieceHeightMm : 0d);
             var baseZ = anchor.Z + (uz * alongMm);
             var faceIsRightSide = faceSign < 0d;
+            // El 2,70 tumbado tiene taladros simétricos (550 y 2 150): girarlo 180°
+            // en la cara opuesta los deja enfrente. El 1,20 (550) y el 2,40 (550,
+            // 1 350 y 2 150) no: ese giro manda el taladro a 650 / 1 050 / 1 850 y
+            // el tirante no cruza. Esas piezas conservan el sentido del largo.
+            var keepAlong = isTumbado && piece.PieceWidthMm != 2700;
+
+            if (keepAlong)
+            {
+                if (showPrimary)
+                {
+                    PlaceAlongFace(
+                        outElements, piece, layout, pieceIndex, anchor, idWall,
+                        baseX, baseZ, anchor.NormalX, anchor.NormalZ, anchor.FaceSign, false,
+                        ux, uz, moduleLengthMm, moduleIndex, countInWall,
+                        wallHeightMm, wallThicknessMm, wallLengthMm, alongMm);
+                }
+
+                if (showOpposite)
+                {
+                    PlaceAlongFace(
+                        outElements, piece, layout, pieceIndex, anchor, idWall,
+                        baseX - (anchor.NormalX * wallThicknessMm),
+                        baseZ - (anchor.NormalZ * wallThicknessMm),
+                        -anchor.NormalX, -anchor.NormalZ, -anchor.FaceSign, true,
+                        ux, uz, moduleLengthMm, moduleIndex, countInWall,
+                        wallHeightMm, wallThicknessMm, wallLengthMm, alongMm);
+                }
+
+                return;
+            }
+
             var primaryX = baseX + (faceIsRightSide ? ux * piece.PieceWidthMm : 0d);
             var primaryZ = baseZ + (faceIsRightSide ? uz * piece.PieceWidthMm : 0d);
             var primaryRotY = renderYawRad + (faceIsRightSide ? Math.PI : 0d);
@@ -51,7 +82,7 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             {
                 outElements.Add(Create(
                     piece, layout, pieceIndex, anchor, idWall,
-                    primaryX, baseY, primaryZ, primaryRotY,
+                    primaryX, baseY, primaryZ, anchor.RotX, primaryRotY, anchor.RotZ,
                     anchor.NormalX, anchor.NormalZ, anchor.FaceSign, false,
                     moduleLengthMm, moduleIndex, countInWall,
                     wallHeightMm, wallThicknessMm, wallLengthMm,
@@ -65,11 +96,94 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
 
             outElements.Add(Create(
                 piece, layout, pieceIndex, anchor, idWall,
-                oppositeX, baseY, oppositeZ, oppositeRotY,
+                oppositeX, baseY, oppositeZ, anchor.RotX, oppositeRotY, anchor.RotZ,
                 -anchor.NormalX, -anchor.NormalZ, -anchor.FaceSign, true,
                 moduleLengthMm, moduleIndex, countInWall,
                 wallHeightMm, wallThicknessMm, wallLengthMm,
                 alongMm));
+        }
+
+        /// <summary>
+        /// Tumbado cuyo taladro no es simétrico: el largo local sigue el eje del muro
+        /// en las dos caras. La cara cuyo espesor no sale hacia fuera se voltea sobre
+        /// ese eje (queda cabeza abajo) y el origen baja al pie de la pieza.
+        /// </summary>
+        private static void PlaceAlongFace(
+            List<Atk60ElementPaintItem> outElements,
+            Modulo270PieceLayout piece,
+            Modulo270Layout layout,
+            int pieceIndex,
+            Atk60WallPaintAnchor anchor,
+            string idWall,
+            double faceX,
+            double faceZ,
+            double normalX,
+            double normalZ,
+            double faceSign,
+            bool mirrored,
+            double ux,
+            double uz,
+            double moduleLengthMm,
+            int moduleIndex,
+            int countInWall,
+            double wallHeightMm,
+            double wallThicknessMm,
+            double wallLengthMm,
+            double alongMm)
+        {
+            // Ejes locales en mundo: X = U × N, Y = U (largo), Z = N (espesor hacia fuera).
+            var localXx = 0d;
+            var localXy = (uz * normalX) - (ux * normalZ);
+            var localXz = 0d;
+            var upright = localXy < 0d;
+            var y = anchor.Y + piece.UpOffsetMm + (upright ? piece.PieceHeightMm : 0d);
+            double rotX;
+            double rotY;
+            double rotZ;
+            EulerXyzFromBasis(
+                localXx, localXy, localXz,
+                ux, 0d, uz,
+                normalX, 0d, normalZ,
+                out rotX, out rotY, out rotZ);
+            outElements.Add(Create(
+                piece, layout, pieceIndex, anchor, idWall,
+                faceX, y, faceZ, rotX, rotY, rotZ - piece.BaseRotZ,
+                normalX, normalZ, faceSign, mirrored,
+                moduleLengthMm, moduleIndex, countInWall,
+                wallHeightMm, wallThicknessMm, wallLengthMm,
+                alongMm));
+        }
+
+        /// <summary>
+        /// Euler XYZ de Three.js a partir de los ejes locales ya girados.
+        /// </summary>
+        private static void EulerXyzFromBasis(
+            double xx, double xy, double xz,
+            double yx, double yy, double yz,
+            double zx, double zy, double zz,
+            out double ex, out double ey, out double ez)
+        {
+            var m13 = zx;
+            if (m13 > 1d)
+            {
+                m13 = 1d;
+            }
+            else if (m13 < -1d)
+            {
+                m13 = -1d;
+            }
+
+            ey = Math.Asin(m13);
+            if (Math.Abs(m13) < 0.9999999d)
+            {
+                ex = Math.Atan2(-zy, zz);
+                ez = Math.Atan2(-yx, xx);
+            }
+            else
+            {
+                ex = Math.Atan2(yz, yy);
+                ez = 0d;
+            }
         }
 
         private static Atk60ElementPaintItem Create(
@@ -81,7 +195,9 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             double x,
             double y,
             double z,
+            double rotX,
             double rotY,
+            double rotZ,
             double normalX,
             double normalZ,
             double faceSign,
@@ -105,9 +221,9 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                 X = x,
                 Y = y,
                 Z = z,
-                RotX = anchor.RotX,
+                RotX = rotX,
                 RotY = rotY,
-                RotZ = anchor.RotZ,
+                RotZ = rotZ,
                 NormalX = normalX,
                 NormalZ = normalZ,
                 FaceSign = faceSign,

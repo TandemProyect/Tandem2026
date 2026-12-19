@@ -310,6 +310,14 @@ namespace Desing.Services
                     levels = (int)Math.Round(floors);
                     heightM = Math.Max(levels.Value * 3.0, 4.0);
                 }
+                // INSPIRE a veces trae altura directa (m) sin plantas.
+                if (!heightM.HasValue)
+                {
+                    var heightRaw = FirstChildLocalValue(node, "heightAboveGround")
+                        ?? FirstChildLocalValue(node, "height");
+                    if (TryParseDouble(heightRaw, out var hDirect) && hDirect > 0.5)
+                        heightM = hDirect;
+                }
 
                 result.Add(new OsmBuildingFootprintDTO
                 {
@@ -461,16 +469,36 @@ namespace Desing.Services
             var resultado = SketchWallBuilder.ConstruirBocetoSoloEje(lineas);
             resultado.LineasEje = lineas;
 
+            if (request.HeightM.HasValue && request.HeightM.Value > 0.5)
+                resultado.HeightM = Math.Round(request.HeightM.Value, 3);
+            if (request.Levels.HasValue && request.Levels.Value > 0)
+                resultado.Levels = request.Levels.Value;
+            if (!string.IsNullOrWhiteSpace(request.CadastralRef))
+                resultado.CadastralRef = request.CadastralRef.Trim();
+            if (!string.IsNullOrWhiteSpace(request.CadastralAddress))
+                resultado.CadastralAddress = request.CadastralAddress.Trim();
+
             SketchWallBuilder.ObtenerBoundsPublico(lineas, out _, out _, out double maxX, out double maxY);
-            var label = string.IsNullOrWhiteSpace(request.TextLabel)
-                ? (request.OsmId.HasValue ? ("OSM " + request.OsmId.Value) : "edificio")
-                : request.TextLabel.Trim();
+            var label = !string.IsNullOrWhiteSpace(request.CadastralAddress)
+                ? request.CadastralAddress.Trim()
+                : (string.IsNullOrWhiteSpace(request.TextLabel)
+                    ? (request.OsmId.HasValue ? ("OSM " + request.OsmId.Value) : "edificio")
+                    : request.TextLabel.Trim());
+
+            var extras = new List<string>();
+            if (!string.IsNullOrWhiteSpace(resultado.CadastralRef))
+                extras.Add("RC " + resultado.CadastralRef);
+            if (resultado.HeightM.HasValue)
+                extras.Add("h=" + resultado.HeightM.Value.ToString("0.##", CultureInfo.InvariantCulture) + " m");
+            if (resultado.Levels.HasValue)
+                extras.Add(resultado.Levels.Value + " planta(s)");
 
             resultado.Mensaje =
                 "Edificio importado (" + label + "): " + lineas.Count + " tramos, " +
                 (maxX / 1000.0).ToString("0.##", CultureInfo.InvariantCulture) + "×" +
-                (maxY / 1000.0).ToString("0.##", CultureInfo.InvariantCulture) + " m. " +
-                resultado.Mensaje;
+                (maxY / 1000.0).ToString("0.##", CultureInfo.InvariantCulture) + " m" +
+                (extras.Count > 0 ? " · " + string.Join(" · ", extras) : "") +
+                ". " + resultado.Mensaje;
 
             return resultado;
         }

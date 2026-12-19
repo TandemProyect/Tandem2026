@@ -3641,6 +3641,29 @@ function bootMasterArticleDetailsStlViewer() {
     /** Mismos límites que SketchPlanSolver (EspesorMinM…AlturaMaxM); el servidor los vuelve a comprobar. */
     const MA_STL_IMAGE_SKETCH_E_RANGE_M = [0.05, 1.0];
     const MA_STL_IMAGE_SKETCH_H_RANGE_M = [0.5, 12.0];
+    /** Desing_2 — edificio desde mapa OSM (ImportarEdificioOsm). */
+    let maStlMapBuildingToolActive = false;
+    /** @type {null|'form'|'picking'} */
+    let maStlMapBuildingToolState = null;
+    let maStlMapBuildingToolBusy = false;
+    /** @type {Array<{ inicioX: number, inicioY: number, finX: number, finY: number }>|null} */
+    let maStlMapBuildingPendingLines = null;
+    /** Altura del edificio (m) si OSM/Catastro/fachada la aportan; null → default 2,70. */
+    let maStlMapBuildingPendingHeightM = null;
+    /** Espesor (m) opcional (fachada Street View); null → espesor de configuración. */
+    let maStlMapBuildingPendingThicknessM = null;
+    /** Boceto 3D de fachada (huecos/salientes) para andamio. */
+    let maStlMapBuildingPendingFacadeSketch = null;
+    let maStlMapBuildingPendingMeta = null;
+    const maStlMapBuildingOriginMinMm = { x: 0, y: 0 };
+    const maStlMapBuildingToolLastPointerClientXY = new THREE.Vector2(Number.NaN, Number.NaN);
+    const maStlMapBuildingToolToggleBtn = document.getElementById('desing2-stl-right-panel-map-building');
+    const maStlMapBuildingModalEl = document.getElementById('ma-stl-map-building-modal');
+    const maStlMapBuildingAcceptBtn = document.getElementById('ma-stl-map-building-accept');
+    const maStlMapBuildingCancelBtn = document.getElementById('ma-stl-map-building-cancel');
+    const maStlMapBuildingToolHud = document.getElementById('ma-stl-map-building-tool-hud');
+    const maStlMapBuildingToolHudInstruction = document.getElementById('ma-stl-map-building-tool-hud-instruction');
+    const maStlMapBuildingToolHudCoords = document.getElementById('ma-stl-map-building-tool-hud-coords');
     let maStlInsertCornerToolActive = false;
     /** @type {null|'picking1'|'picking2'} */
     let maStlInsertCornerToolState = null;
@@ -3984,6 +4007,14 @@ function bootMasterArticleDetailsStlViewer() {
         return maStlIsImageSketchToolActive() && maStlImageSketchToolState === 'picking';
     }
 
+    function maStlIsMapBuildingToolActive() {
+        return maStlMapBuildingToolActive === true;
+    }
+
+    function maStlIsMapBuildingToolPlacementActive() {
+        return maStlIsMapBuildingToolActive() && maStlMapBuildingToolState === 'picking';
+    }
+
     function maStlIsDesing2FloorDrawToolActive() {
         return (
             maStlIsLineToolPlacementActive() ||
@@ -3994,6 +4025,7 @@ function bootMasterArticleDetailsStlViewer() {
             maStlIsDupMoveToolActive() ||
             maStlIsWall3dToolActive() ||
             maStlIsImageSketchToolPlacementActive() ||
+            maStlIsMapBuildingToolPlacementActive() ||
             maStlIsInsertCornerToolPlacementActive() ||
             maStlIsInsertEnclosureToolPlacementActive() ||
             maStlIsPillarToolActive()
@@ -4702,6 +4734,7 @@ function bootMasterArticleDetailsStlViewer() {
         if (maStlIsDupMoveToolActive()) maStlStopCopyToolModesToolbar(false);
         if (maStlIsWall3dToolActive()) maStlStopWall3dToolModesToolbar(false);
         if (maStlIsImageSketchToolActive()) maStlStopImageSketchToolModesToolbar(false);
+        if (maStlIsMapBuildingToolActive()) maStlStopMapBuildingToolModesToolbar(false);
         if (maStlIsInsertCornerToolActive()) maStlStopInsertCornerToolModesToolbar(false);
         if (maStlIsInsertEnclosureToolActive()) maStlStopInsertEnclosureToolModesToolbar(false);
         maStlStopWallDimToolModesToolbar();
@@ -4982,6 +5015,7 @@ function bootMasterArticleDetailsStlViewer() {
         if (maStlIsDupMoveToolActive()) maStlStopCopyToolModesToolbar(false);
         if (maStlIsWall3dToolActive()) maStlStopWall3dToolModesToolbar(false);
         if (maStlIsImageSketchToolActive()) maStlStopImageSketchToolModesToolbar(false);
+        if (maStlIsMapBuildingToolActive()) maStlStopMapBuildingToolModesToolbar(false);
         if (maStlIsInsertCornerToolActive()) maStlStopInsertCornerToolModesToolbar(false);
         if (maStlIsInsertEnclosureToolActive()) maStlStopInsertEnclosureToolModesToolbar(false);
         maStlStopWallDimToolModesToolbar();
@@ -12868,6 +12902,7 @@ let maStlWallApplyAllHeightMm = 0;
         const hadCopyTool = maStlIsDupMoveToolActive();
         const hadWall3dTool = maStlIsWall3dToolActive();
         const hadImageSketchTool = maStlIsImageSketchToolActive();
+        const hadMapBuildingTool = maStlIsMapBuildingToolActive();
         const hadInsertCornerTool = maStlIsInsertCornerToolActive();
         const hadInsertEnclosureTool = maStlIsInsertEnclosureToolActive();
         const hadWall2dTool = maStlIsWall2dToolActive();
@@ -12884,6 +12919,7 @@ let maStlWallApplyAllHeightMm = 0;
             hadCopyTool ||
             hadWall3dTool ||
             hadImageSketchTool ||
+            hadMapBuildingTool ||
             hadInsertCornerTool ||
             hadInsertEnclosureTool ||
             hadWall2dTool ||
@@ -12912,6 +12948,9 @@ let maStlWallApplyAllHeightMm = 0;
         }
         if (hadImageSketchTool) {
             maStlStopImageSketchToolModesToolbar(false);
+        }
+        if (hadMapBuildingTool) {
+            maStlStopMapBuildingToolModesToolbar(false);
         }
         if (hadInsertCornerTool) {
             maStlStopInsertCornerToolModesToolbar(false);
@@ -12946,6 +12985,7 @@ let maStlWallApplyAllHeightMm = 0;
         maStlCopyToolSyncHud();
         maStlSyncWall3dToolHud();
         maStlSyncImageSketchToolHud();
+        maStlSyncMapBuildingToolHud();
         maStlSyncInsertCornerToolHud();
         maStlSyncInsertEnclosureToolHud();
         syncMaStlRulerPickToolbarUi();
@@ -15347,6 +15387,7 @@ let maStlWallApplyAllHeightMm = 0;
         if (maStlIsDupMoveToolActive()) maStlStopCopyToolModesToolbar(false);
         if (maStlIsWall3dToolActive()) maStlStopWall3dToolModesToolbar(false);
         if (maStlIsImageSketchToolActive()) maStlStopImageSketchToolModesToolbar(false);
+        if (maStlIsMapBuildingToolActive()) maStlStopMapBuildingToolModesToolbar(false);
         if (maStlIsInsertCornerToolActive()) maStlStopInsertCornerToolModesToolbar(false);
         if (maStlIsInsertEnclosureToolActive()) maStlStopInsertEnclosureToolModesToolbar(false);
         if (maStlIsImageSketchToolActive()) maStlStopImageSketchToolModesToolbar(false);
@@ -15398,6 +15439,7 @@ let maStlWallApplyAllHeightMm = 0;
         if (maStlIsDupMoveToolActive()) maStlStopCopyToolModesToolbar(false);
         if (maStlIsWall3dToolActive()) maStlStopWall3dToolModesToolbar(false);
         if (maStlIsImageSketchToolActive()) maStlStopImageSketchToolModesToolbar(false);
+        if (maStlIsMapBuildingToolActive()) maStlStopMapBuildingToolModesToolbar(false);
         if (maStlIsInsertCornerToolActive()) maStlStopInsertCornerToolModesToolbar(false);
         if (maStlIsInsertEnclosureToolActive()) maStlStopInsertEnclosureToolModesToolbar(false);
         maStlStopWallDimToolModesToolbar();
@@ -19599,6 +19641,7 @@ let maStlWallApplyAllHeightMm = 0;
         if (maStlIsDupMoveToolActive()) maStlStopCopyToolModesToolbar(false);
         if (maStlIsWall3dToolActive()) maStlStopWall3dToolModesToolbar(false);
         if (maStlIsImageSketchToolActive()) maStlStopImageSketchToolModesToolbar(false);
+        if (maStlIsMapBuildingToolActive()) maStlStopMapBuildingToolModesToolbar(false);
         if (maStlIsInsertCornerToolActive()) maStlStopInsertCornerToolModesToolbar(false);
         if (maStlIsInsertEnclosureToolActive()) maStlStopInsertEnclosureToolModesToolbar(false);
         if (maStlIsImageSketchToolActive()) maStlStopImageSketchToolModesToolbar(false);
@@ -20868,6 +20911,7 @@ let maStlWallApplyAllHeightMm = 0;
         if (maStlIsDupMoveToolActive()) maStlStopCopyToolModesToolbar(false);
         if (maStlIsWall3dToolActive()) maStlStopWall3dToolModesToolbar(false);
         if (maStlIsImageSketchToolActive()) maStlStopImageSketchToolModesToolbar(false);
+        if (maStlIsMapBuildingToolActive()) maStlStopMapBuildingToolModesToolbar(false);
         if (maStlIsInsertCornerToolActive()) maStlStopInsertCornerToolModesToolbar(false);
         if (maStlIsInsertEnclosureToolActive()) maStlStopInsertEnclosureToolModesToolbar(false);
         maStlStopWallDimToolModesToolbar();
@@ -21927,7 +21971,8 @@ let maStlWallApplyAllHeightMm = 0;
             maStlIsRulerAnchorPickModeActive() ||
             maStlIsInsertCornerToolPlacementActive() ||
             maStlIsInsertEnclosureToolPlacementActive() ||
-            maStlIsImageSketchToolPlacementActive()
+            maStlIsImageSketchToolPlacementActive() ||
+            maStlIsMapBuildingToolPlacementActive()
         ) {
             return false;
         }
@@ -25280,6 +25325,7 @@ let maStlWallApplyAllHeightMm = 0;
         if (maStlIsInsertCornerToolActive()) maStlStopInsertCornerToolModesToolbar(false);
         if (maStlIsInsertEnclosureToolActive()) maStlStopInsertEnclosureToolModesToolbar(false);
         if (maStlIsImageSketchToolActive()) maStlStopImageSketchToolModesToolbar(false);
+        if (maStlIsMapBuildingToolActive()) maStlStopMapBuildingToolModesToolbar(false);
         maStlStopWallDimToolModesToolbar();
         maStlStopRulerAnchorPickModesToolbar();
         maStlTeardownPickHighlightsOnly();
@@ -25658,6 +25704,7 @@ let maStlWallApplyAllHeightMm = 0;
 
     function maStlStartImageSketchToolModesToolbar() {
         if (maStlIsImageSketchToolActive()) return;
+        if (maStlIsMapBuildingToolActive()) maStlStopMapBuildingToolModesToolbar(false);
         if (maStlIsLineToolPlacementActive()) maStlStopLineToolModesToolbar(false);
         if (maStlIsOffsetToolActive()) maStlStopOffsetToolModesToolbar(false);
         if (maStlIsDeleteToolActive()) maStlStopDeleteToolModesToolbar(false);
@@ -26172,6 +26219,556 @@ let maStlWallApplyAllHeightMm = 0;
         return true;
     }
 
+    /**
+     * Perímetro OSM: PolilineasADibujar (capa ObjetoDB2d) y, si no hay, LineasEje.
+     * HeightM / Levels / Cadastral* vienen en Datos al importar desde mapa.
+     */
+    function maStlMapBuildingExtractLinesFromDatos(datos) {
+        const segs = [];
+        if (!datos) return segs;
+
+        function pushSeg(ax, ay, bx, by) {
+            const inicioX = Number(ax);
+            const inicioY = Number(ay);
+            const finX = Number(bx);
+            const finY = Number(by);
+            if (
+                !Number.isFinite(inicioX) ||
+                !Number.isFinite(inicioY) ||
+                !Number.isFinite(finX) ||
+                !Number.isFinite(finY)
+            ) {
+                return;
+            }
+            segs.push({ inicioX: inicioX, inicioY: inicioY, finX: finX, finY: finY });
+        }
+
+        function readVert(v) {
+            if (!v) return null;
+            return {
+                x: Number(v.X != null ? v.X : v.x),
+                y: Number(v.Y != null ? v.Y : v.y),
+            };
+        }
+
+        const polys = datos.PolilineasADibujar || datos.polilineasADibujar;
+        if (polys && polys.length) {
+            for (let pi = 0; pi < polys.length; pi++) {
+                const poly = polys[pi];
+                if (!poly || !poly.Vertices || poly.Vertices.length < 2) continue;
+                const capa = poly.Capa || poly.capa || 'ObjetoDB2d';
+                if (capa !== 'ObjetoDB2d') continue;
+                const verts = poly.Vertices;
+                const n = verts.length;
+                const cerrada = !!(poly.Cerrada || poly.cerrada);
+                const edgeCount = cerrada ? n : n - 1;
+                for (let vi = 0; vi < edgeCount; vi++) {
+                    const v0 = readVert(verts[vi]);
+                    const v1 = readVert(verts[(vi + 1) % n]);
+                    if (!v0 || !v1) continue;
+                    pushSeg(v0.x, v0.y, v1.x, v1.y);
+                }
+            }
+            if (segs.length) return segs;
+        }
+
+        const src = datos.LineasEje || datos.lineasEje;
+        if (src && src.length) {
+            for (let i = 0; i < src.length; i++) {
+                const ln = src[i];
+                if (!ln) continue;
+                pushSeg(
+                    ln.InicioX != null ? ln.InicioX : ln.inicioX,
+                    ln.InicioY != null ? ln.InicioY : ln.inicioY,
+                    ln.FinX != null ? ln.FinX : ln.finX,
+                    ln.FinY != null ? ln.FinY : ln.finY
+                );
+            }
+        }
+        return segs;
+    }
+
+    function maStlMapBuildingComputeOriginMinMm(segs) {
+        let minX = Infinity;
+        let minY = Infinity;
+        for (let i = 0; i < segs.length; i++) {
+            const s = segs[i];
+            minX = Math.min(minX, s.inicioX, s.finX);
+            minY = Math.min(minY, s.inicioY, s.finY);
+        }
+        if (!Number.isFinite(minX)) minX = 0;
+        if (!Number.isFinite(minY)) minY = 0;
+        return { x: minX, y: minY };
+    }
+
+    /** Plano CAD Y↑ → planta Desing_2 −Z. El punto de inserción es la esquina min del perímetro. */
+    function maStlMapBuildingCadYToWorldZ(cadY, originCadY, insertWorldZ) {
+        return insertWorldZ - (cadY - originCadY);
+    }
+
+    function maStlSyncMapBuildingToolToggleBtnUi() {
+        if (!maStlMapBuildingToolToggleBtn) return;
+        const on = maStlIsMapBuildingToolActive();
+        maStlMapBuildingToolToggleBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        maStlMapBuildingToolToggleBtn.classList.toggle('active', on);
+    }
+
+    function maStlSyncMapBuildingToolHud() {
+        if (!maStlMapBuildingToolHud || !maStlDesingV2Viewer) return;
+        if (!maStlIsMapBuildingToolPlacementActive()) {
+            maStlMapBuildingToolHud.classList.add('d-none');
+            if (maStlMapBuildingToolHudInstruction) maStlMapBuildingToolHudInstruction.textContent = '';
+            if (maStlMapBuildingToolHudCoords) maStlMapBuildingToolHudCoords.textContent = '';
+            return;
+        }
+        const insTpl =
+            (maStlMapBuildingToolHud &&
+                maStlMapBuildingToolHud.getAttribute('data-ma-stl-map-building-pick-instruction')) ||
+            '';
+        if (maStlMapBuildingToolHudInstruction) {
+            maStlMapBuildingToolHudInstruction.textContent = maStlMapBuildingToolBusy ? '' : insTpl;
+        }
+        const coordsTpl =
+            (maStlMapBuildingToolHudCoords &&
+                maStlMapBuildingToolHudCoords.getAttribute('data-ma-stl-line-tool-coords-template')) ||
+            '';
+        if (maStlMapBuildingToolHudCoords) {
+            const pCur = maStlResolveLineToolFloorPointMm(
+                maStlMapBuildingToolLastPointerClientXY.x,
+                maStlMapBuildingToolLastPointerClientXY.y
+            );
+            if (coordsTpl && pCur && Number.isFinite(pCur.x) && Number.isFinite(pCur.z)) {
+                maStlMapBuildingToolHudCoords.textContent = maStlFormatRulerAnchorGridIntersectionToast(
+                    coordsTpl,
+                    pCur.x,
+                    pCur.z
+                );
+            } else {
+                maStlMapBuildingToolHudCoords.textContent = '';
+            }
+        }
+        maStlMapBuildingToolHud.classList.remove('d-none');
+    }
+
+    function maStlMapBuildingBuildFacadeMeshGroup(sketch) {
+        if (!sketch || typeof THREE === 'undefined') return null;
+        const widthM = Number(sketch.WidthM != null ? sketch.WidthM : sketch.widthM);
+        const heightM = Number(sketch.HeightM != null ? sketch.HeightM : sketch.heightM);
+        const thicknessM = Number(sketch.ThicknessM != null ? sketch.ThicknessM : sketch.thicknessM);
+        if (!(widthM >= 0.5) || !(heightM >= 0.5)) return null;
+        const W = widthM * 1000;
+        const H = heightM * 1000;
+        const T = Math.max(100, (Number.isFinite(thicknessM) && thicknessM >= 0.1 ? thicknessM : 0.3) * 1000);
+        const shape = new THREE.Shape();
+        shape.moveTo(0, 0);
+        shape.lineTo(W, 0);
+        shape.lineTo(W, H);
+        shape.lineTo(0, H);
+        shape.closePath();
+        const openings = sketch.Openings || sketch.openings || [];
+        for (let i = 0; i < openings.length; i++) {
+            const o = openings[i];
+            if (!o) continue;
+            const left = Math.max(0, Number(o.LeftM != null ? o.LeftM : o.leftM) * 1000);
+            const bottom = Math.max(0, Number(o.BottomM != null ? o.BottomM : o.bottomM) * 1000);
+            const ow = Number(o.WidthM != null ? o.WidthM : o.widthM) * 1000;
+            const oh = Number(o.HeightM != null ? o.HeightM : o.heightM) * 1000;
+            if (!(ow >= 200) || !(oh >= 300)) continue;
+            const x1 = Math.min(W - 10, left + ow);
+            const y1 = Math.min(H - 10, bottom + oh);
+            if (x1 - left < 150 || y1 - bottom < 200) continue;
+            // Agujero en sentido contrario al contorno (CW si el muro es CCW).
+            const hole = new THREE.Path();
+            hole.moveTo(left, bottom);
+            hole.lineTo(left, y1);
+            hole.lineTo(x1, y1);
+            hole.lineTo(x1, bottom);
+            hole.closePath();
+            shape.holes.push(hole);
+        }
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: T, bevelEnabled: false });
+        geo.computeVertexNormals();
+        const mat = new THREE.MeshStandardMaterial({
+            color: 0xc4a574,
+            roughness: 0.85,
+            metalness: 0.05,
+            side: THREE.DoubleSide,
+        });
+        const wallMesh = new THREE.Mesh(geo, mat);
+        wallMesh.userData.maStlFacadeSketchPart = 'wall';
+        const group = new THREE.Group();
+        group.name = 'maStlFacadeSketch';
+        group.userData.maStlFacadeSketch = true;
+        group.userData.maStlFacadeSketchPayload = sketch;
+        group.add(wallMesh);
+        const protrusions = sketch.Protrusions || sketch.protrusions || [];
+        for (let pi = 0; pi < protrusions.length; pi++) {
+            const p = protrusions[pi];
+            if (!p) continue;
+            const pl = Math.max(0, Number(p.LeftM != null ? p.LeftM : p.leftM) * 1000);
+            const pb = Math.max(0, Number(p.BottomM != null ? p.BottomM : p.bottomM) * 1000);
+            const pw = Math.max(200, Number(p.WidthM != null ? p.WidthM : p.widthM) * 1000);
+            const ph = Math.max(200, Number(p.HeightM != null ? p.HeightM : p.heightM) * 1000);
+            let pd = Number(p.DepthM != null ? p.DepthM : p.depthM) * 1000;
+            if (!(pd >= 150)) pd = 600;
+            if (pd > 3000) pd = 1200;
+            const box = new THREE.Mesh(
+                new THREE.BoxGeometry(pw, ph, pd),
+                new THREE.MeshStandardMaterial({
+                    color: 0x9a9a9a,
+                    roughness: 0.7,
+                    metalness: 0.1,
+                })
+            );
+            box.position.set(pl + pw * 0.5, pb + ph * 0.5, -pd * 0.5);
+            box.userData.maStlFacadeSketchPart = 'protrusion';
+            box.userData.maStlFacadeSketchKind = p.Kind || p.kind || 'balcony';
+            group.add(box);
+        }
+        return group;
+    }
+
+    function maStlMapBuildingCommitFacadeSketchAtPointMm(insertPt) {
+        if (!maStlMapBuildingPendingFacadeSketch || !insertPt || !maStlWall3dMeshesGroup) return false;
+        const group = maStlMapBuildingBuildFacadeMeshGroup(maStlMapBuildingPendingFacadeSketch);
+        if (!group) return false;
+        const undoBefore = maStlDesingV2Viewer ? maStlDesing2SerializeEditSnapshot() : null;
+        group.position.set(insertPt.x, MA_STL_DESING2_WORKSPACE_FLOOR_Y_MM, insertPt.z);
+        maStlWall3dMeshesGroup.add(group);
+        group.traverse(function (obj) {
+            if (obj.isMesh && clipStlMeshes.indexOf(obj) < 0) clipStlMeshes.push(obj);
+        });
+        if (undoBefore) {
+            maStlDesing2PushEditSnapshotUndo(
+                'facadeSketchInsert',
+                undoBefore,
+                maStlDesing2SerializeEditSnapshot()
+            );
+        }
+        return true;
+    }
+
+    function maStlMapBuildingApplyHeightToWallGroup(wallGroupId, heightM) {
+        if (!maStlUserLinesGroup || wallGroupId == null) return;
+        const h = Number(heightM);
+        if (!Number.isFinite(h) || h <= 0.5) return;
+        const rounded = maStlRoundMeters3(h);
+        const ch = maStlUserLinesGroup.children;
+        for (let i = 0; i < ch.length; i++) {
+            const ud = ch[i].userData && ch[i].userData.maStlUserPlanLine;
+            if (!ud) continue;
+            if (ud.wallGroupId !== wallGroupId && ud.wallId !== wallGroupId) continue;
+            if (ud.wallRole !== 'axis' && ud.wallRole !== 'face') continue;
+            maStlWallLineEnsureAttrs(ud);
+            ud._DataHeight = rounded;
+        }
+    }
+
+    function maStlMapBuildingCommitAtPointMm(insertPt) {
+        if (maStlMapBuildingPendingFacadeSketch) {
+            return maStlMapBuildingCommitFacadeSketchAtPointMm(insertPt) ? 1 : 0;
+        }
+        if (!maStlMapBuildingPendingLines || !maStlMapBuildingPendingLines.length || !insertPt) return 0;
+        const floorY = MA_STL_DESING2_WORKSPACE_FLOOR_Y_MM;
+        const ox = maStlMapBuildingOriginMinMm.x;
+        const oy = maStlMapBuildingOriginMinMm.y;
+        const dx = insertPt.x - ox;
+        const undoBefore = maStlDesingV2Viewer ? maStlDesing2SerializeEditSnapshot() : null;
+        const previousWallGroupId = maStlWall2dToolActiveGroupId;
+        const previousWallResumeState = maStlWall2dToolResumeState;
+        const wallGroupId = maStlUserFloorLineNextWallGroupId++;
+        maStlWall2dToolActiveGroupId = wallGroupId;
+        const thicknessM = Number(maStlMapBuildingPendingThicknessM);
+        const halfTOverrideMm =
+            Number.isFinite(thicknessM) && thicknessM >= 0.1
+                ? Math.max(50, Math.round((thicknessM * 1000) / 2))
+                : undefined;
+        let n = 0;
+        let ok = true;
+        for (let i = 0; i < maStlMapBuildingPendingLines.length; i++) {
+            const s = maStlMapBuildingPendingLines[i];
+            const a = new THREE.Vector3(
+                s.inicioX + dx,
+                floorY,
+                maStlMapBuildingCadYToWorldZ(s.inicioY, oy, insertPt.z)
+            );
+            const b = new THREE.Vector3(
+                s.finX + dx,
+                floorY,
+                maStlMapBuildingCadYToWorldZ(s.finY, oy, insertPt.z)
+            );
+            if (a.distanceToSquared(b) < maStlUserFloorSegmentMinMm() * maStlUserFloorSegmentMinMm()) continue;
+            if (!maStlWall2dToolCommitWallSegmentMm(a, b, true, halfTOverrideMm, true)) {
+                ok = false;
+                break;
+            }
+            n++;
+        }
+        maStlWall2dToolActiveGroupId = previousWallGroupId;
+        maStlWall2dToolResumeState = previousWallResumeState;
+        if (!ok || n === 0) return 0;
+        maStlWall2dToolSplitAllAxisInteriorCrossingsMm();
+        maStlWall2dToolRefactorAllWallJunctionsMm();
+        maStlWeldAllUserFloorLineEndpointsMm();
+        maStlWall2dToolRefactorAllWallJunctionsMm();
+        maStlReapplyAllUserFloorWallAxisLineStyles();
+        // Tras uniones/soldaduras: altura del edificio en todos los tramos del grupo.
+        maStlMapBuildingApplyHeightToWallGroup(wallGroupId, maStlMapBuildingPendingHeightM);
+        if (undoBefore && n > 0) {
+            maStlDesing2PushEditSnapshotUndo(
+                'mapBuildingInsert',
+                undoBefore,
+                maStlDesing2SerializeEditSnapshot()
+            );
+        }
+        maStlSaveWallConnectionsNow({
+            force: true,
+            reason: 'map-building-wall2d',
+        });
+        return n;
+    }
+
+    function maStlStopMapBuildingToolModesToolbar(deferOrbitUnlock) {
+        void deferOrbitUnlock;
+        if (!maStlIsMapBuildingToolActive()) return;
+        maStlMapBuildingToolActive = false;
+        maStlMapBuildingToolState = null;
+        maStlMapBuildingToolBusy = false;
+        maStlMapBuildingPendingLines = null;
+        maStlMapBuildingPendingHeightM = null;
+        maStlMapBuildingPendingThicknessM = null;
+        maStlMapBuildingPendingFacadeSketch = null;
+        maStlMapBuildingPendingMeta = null;
+        maStlMapBuildingOriginMinMm.x = 0;
+        maStlMapBuildingOriginMinMm.y = 0;
+        if (window.Desing2MapBuildingImport && typeof window.Desing2MapBuildingImport.close === 'function') {
+            window.Desing2MapBuildingImport.close();
+        }
+        maStlSyncMapBuildingToolToggleBtnUi();
+        maStlSyncMapBuildingToolHud();
+        maStlClearGridIntersectionPickHighlight();
+        maStlClearLineToolVertexSnapHighlight();
+        maStlLineToolPickCursorSync();
+        syncMaStlRulerAnchorPickCursor();
+        maStlUnlockOrbitForRulerAnchorPick(true);
+    }
+
+    function maStlMapBuildingReadHeightMFromDatos(datos) {
+        if (!datos) return null;
+        let h = Number(datos.HeightM != null ? datos.HeightM : datos.heightM);
+        if (Number.isFinite(h) && h > 0.5) return h;
+        const boceto = datos.Boceto || datos.boceto;
+        if (boceto) {
+            const mm = Number(boceto.AlturaMm != null ? boceto.AlturaMm : boceto.alturaMm);
+            if (Number.isFinite(mm) && mm > 500) return mm / 1000;
+        }
+        const levels = Number(datos.Levels != null ? datos.Levels : datos.levels);
+        if (Number.isFinite(levels) && levels > 0) return Math.max(levels * 3, 4);
+        return null;
+    }
+
+    function maStlMapBuildingReadThicknessMFromDatos(datos) {
+        if (!datos) return null;
+        const t = Number(datos.ThicknessM != null ? datos.ThicknessM : datos.thicknessM);
+        if (Number.isFinite(t) && t >= 0.1) return t;
+        return null;
+    }
+
+    function maStlMapBuildingBeginPickPlacement(datos) {
+        const facade =
+            datos && (datos.FacadeSketch || datos.facadeSketch)
+                ? datos.FacadeSketch || datos.facadeSketch
+                : null;
+        const segs = maStlMapBuildingExtractLinesFromDatos(datos);
+        if (!facade && !segs.length) return false;
+        maStlMapBuildingPendingFacadeSketch = facade;
+        maStlMapBuildingPendingLines = facade ? null : segs;
+        maStlMapBuildingPendingHeightM = maStlMapBuildingReadHeightMFromDatos(datos);
+        maStlMapBuildingPendingThicknessM = maStlMapBuildingReadThicknessMFromDatos(datos);
+        const openings = facade ? facade.Openings || facade.openings || [] : [];
+        const protrusions = facade ? facade.Protrusions || facade.protrusions || [] : [];
+        maStlMapBuildingPendingMeta = {
+            cadastralRef: String(datos.CadastralRef || datos.cadastralRef || '').trim() || null,
+            cadastralAddress: String(datos.CadastralAddress || datos.cadastralAddress || '').trim() || null,
+            levels:
+                Number.isFinite(Number(datos.Levels != null ? datos.Levels : datos.levels)) &&
+                Number(datos.Levels != null ? datos.Levels : datos.levels) > 0
+                    ? Math.round(Number(datos.Levels != null ? datos.Levels : datos.levels))
+                    : null,
+            heightM: maStlMapBuildingPendingHeightM,
+            thicknessM: maStlMapBuildingPendingThicknessM,
+            source: String(datos.Source || datos.source || '').trim() || null,
+            openings: openings.length,
+            protrusions: protrusions.length,
+        };
+        if (segs.length) {
+            const origin = maStlMapBuildingComputeOriginMinMm(segs);
+            maStlMapBuildingOriginMinMm.x = origin.x;
+            maStlMapBuildingOriginMinMm.y = origin.y;
+        } else {
+            maStlMapBuildingOriginMinMm.x = 0;
+            maStlMapBuildingOriginMinMm.y = 0;
+        }
+        maStlMapBuildingToolState = 'picking';
+        maStlMapBuildingToolBusy = false;
+        maStlMapBuildingToolLastPointerClientXY.set(Number.NaN, Number.NaN);
+        maStlSyncMapBuildingToolToggleBtnUi();
+        maStlLockOrbitForRulerAnchorPick();
+        maStlLineToolPickCursorSync();
+        maStlSyncMapBuildingToolHud();
+        return true;
+    }
+
+    function maStlOpenMapBuildingModal() {
+        if (maStlIsMapBuildingToolPlacementActive()) return;
+        if (!maStlIsMapBuildingToolActive()) {
+            maStlStartMapBuildingToolModesToolbar();
+        }
+        if (!window.Desing2MapBuildingImport || typeof window.Desing2MapBuildingImport.open !== 'function') {
+            maStlDesing2ShowSaveViewToast('Mapa OSM no disponible');
+            maStlStopMapBuildingToolModesToolbar(false);
+            return;
+        }
+        window.Desing2MapBuildingImport.open({
+            shell: viewerShell,
+            onToast: function (msg) {
+                if (msg) maStlDesing2ShowSaveViewToast(msg);
+            },
+            onImported: function (datos) {
+                if (!maStlMapBuildingBeginPickPlacement(datos)) {
+                    const errTpl =
+                        (maStlMapBuildingAcceptBtn &&
+                            maStlMapBuildingAcceptBtn.getAttribute('data-ma-stl-map-building-error')) ||
+                        '';
+                    maStlDesing2ShowSaveViewToast(
+                        maStlWall3dFormatToast(errTpl, 'Sin líneas detectadas')
+                    );
+                    maStlStopMapBuildingToolModesToolbar(false);
+                }
+            },
+        });
+    }
+
+    function maStlOpenFacadeCaptureModal(place) {
+        if (maStlIsMapBuildingToolPlacementActive()) return;
+        if (!window.Desing2FacadeCapture || typeof window.Desing2FacadeCapture.open !== 'function') {
+            maStlDesing2ShowSaveViewToast('Captura fachada no disponible');
+            return;
+        }
+        if (!maStlIsMapBuildingToolActive()) {
+            maStlStartMapBuildingToolModesToolbar();
+        } else {
+            maStlMapBuildingToolState = 'form';
+            maStlSyncMapBuildingToolHud();
+        }
+        window.Desing2FacadeCapture.open({
+            shell: viewerShell,
+            place: place || null,
+            onToast: function (msg) {
+                if (msg) maStlDesing2ShowSaveViewToast(msg);
+            },
+            onReadyToInsert: function (datos) {
+                if (!maStlMapBuildingBeginPickPlacement(datos)) {
+                    maStlDesing2ShowSaveViewToast('No se pudo preparar el sólido de fachada');
+                    maStlStopMapBuildingToolModesToolbar(false);
+                    return;
+                }
+                maStlDesing2ShowSaveViewToast(
+                    'Clic en el plano para insertar la fachada (como con Capturar BIM)'
+                );
+            },
+        });
+    }
+    window.Desing2OpenFacadeCapture = maStlOpenFacadeCaptureModal;
+
+    function maStlStartMapBuildingToolModesToolbar() {
+        if (maStlIsMapBuildingToolActive()) return;
+        if (maStlIsImageSketchToolActive()) maStlStopImageSketchToolModesToolbar(false);
+        if (maStlIsLineToolPlacementActive()) maStlStopLineToolModesToolbar(false);
+        if (maStlIsOffsetToolActive()) maStlStopOffsetToolModesToolbar(false);
+        if (maStlIsDeleteToolActive()) maStlStopDeleteToolModesToolbar(false);
+        if (maStlIsDupMoveToolActive()) maStlStopCopyToolModesToolbar(false);
+        if (maStlIsWall3dToolActive()) maStlStopWall3dToolModesToolbar(false);
+        if (maStlIsInsertCornerToolActive()) maStlStopInsertCornerToolModesToolbar(false);
+        if (maStlIsInsertEnclosureToolActive()) maStlStopInsertEnclosureToolModesToolbar(false);
+        maStlStopWallDimToolModesToolbar();
+        maStlStopRulerAnchorPickModesToolbar();
+        maStlTeardownPickHighlightsOnly();
+        maStlDisposeUserFloorLineDimEdit(false);
+        maStlClearUserFloorLineSelection();
+        maStlHideUserFloorLineDimHud(true);
+        maStlMapBuildingToolActive = true;
+        maStlMapBuildingToolState = 'form';
+        maStlMapBuildingToolBusy = false;
+        maStlMapBuildingPendingLines = null;
+        maStlMapBuildingPendingHeightM = null;
+        maStlMapBuildingPendingThicknessM = null;
+        maStlMapBuildingPendingFacadeSketch = null;
+        maStlMapBuildingPendingMeta = null;
+        maStlMapBuildingToolLastPointerClientXY.set(Number.NaN, Number.NaN);
+        maStlSyncLineToolToggleBtnUi();
+        maStlSyncMapBuildingToolToggleBtnUi();
+        maStlSyncMapBuildingToolHud();
+        if (maStlMapBuildingToolToggleBtn && document.activeElement === maStlMapBuildingToolToggleBtn) {
+            maStlMapBuildingToolToggleBtn.blur();
+        }
+    }
+
+    function maStlUpdateMapBuildingToolFloorHover(clientX, clientY) {
+        if (!maStlIsMapBuildingToolPlacementActive() || !maStlDesingV2Viewer || !renderer) {
+            return false;
+        }
+        maStlMapBuildingToolLastPointerClientXY.set(clientX, clientY);
+        const canvas = renderer.domElement;
+        const cam = activeCamera();
+        const floorHit = maStlClientRayToWorkspaceFloor(
+            clientX,
+            clientY,
+            canvas,
+            cam,
+            orbitPivotNdc,
+            orbitPivotRaycaster,
+            _maStlInsertionFloorProbe
+        );
+        if (!floorHit) {
+            maStlClearGridIntersectionPickHighlight();
+            maStlClearLineToolVertexSnapHighlight();
+            maStlSyncMapBuildingToolHud();
+            return false;
+        }
+        const floorHitObj = { x: _maStlInsertionFloorProbe.x, z: _maStlInsertionFloorProbe.z };
+        const lineSnap = maStlFindFloorLineVertexSnapAtPointer(
+            clientX,
+            clientY,
+            MA_STL_LINE_TOOL_GRID_PICK_SCREEN_PX_BOOST
+        );
+        if (lineSnap) {
+            const onMajor = maStlIsOnDisplayedMajorGridLineAtMm(lineSnap.x, lineSnap.z);
+            maStlSetLineToolVertexSnapHighlight(lineSnap, true, onMajor);
+            maStlClearGridIntersectionPickHighlight();
+            maStlSyncMapBuildingToolHud();
+            return true;
+        }
+        maStlClearLineToolVertexSnapHighlight();
+        const proximity = {
+            clientX: clientX,
+            clientY: clientY,
+            camera: cam,
+            canvas: canvas,
+            maxDim: lastMaxDim,
+            pickScreenPxBoost: MA_STL_LINE_TOOL_GRID_PICK_SCREEN_PX_BOOST,
+        };
+        const gridSnap = maStlSnapFloorToGridFeatures(floorHitObj, proximity, desing2EnvGridSnapMm);
+        const onMajor = maStlIsOnDisplayedMajorGridLineAtMm(gridSnap.x, gridSnap.z);
+        maStlSetGridIntersectionPickHighlight(
+            gridSnap.active ? 'connected' : 'idle',
+            gridSnap,
+            onMajor
+        );
+        maStlSyncMapBuildingToolHud();
+        return true;
+    }
+
     /** Activa insertar esquina Desing_2 → `picking1`; segundo clic fija orientación (orto 15° opcional). */
     function maStlStartInsertCornerToolModesToolbar() {
         if (maStlIsInsertCornerToolActive()) return;
@@ -26183,6 +26780,7 @@ let maStlWallApplyAllHeightMm = 0;
         if (maStlIsWall3dToolActive()) maStlStopWall3dToolModesToolbar(false);
         if (maStlIsInsertEnclosureToolActive()) maStlStopInsertEnclosureToolModesToolbar(false);
         if (maStlIsImageSketchToolActive()) maStlStopImageSketchToolModesToolbar(false);
+        if (maStlIsMapBuildingToolActive()) maStlStopMapBuildingToolModesToolbar(false);
         maStlStopWallDimToolModesToolbar();
         maStlDesing2SetLastToolbarCommandId('ma-stl-tool-insert-corner');
         maStlStopRulerAnchorPickModesToolbar();
@@ -26898,6 +27496,7 @@ let maStlWallApplyAllHeightMm = 0;
         if (maStlIsDupMoveToolActive()) maStlStopCopyToolModesToolbar(false);
         if (maStlIsWall3dToolActive()) maStlStopWall3dToolModesToolbar(false);
         if (maStlIsImageSketchToolActive()) maStlStopImageSketchToolModesToolbar(false);
+        if (maStlIsMapBuildingToolActive()) maStlStopMapBuildingToolModesToolbar(false);
         if (maStlIsInsertCornerToolActive()) maStlStopInsertCornerToolModesToolbar(false);
         maStlStopWallDimToolModesToolbar();
         maStlDesing2SetLastToolbarCommandId('ma-stl-tool-insert-enclosure');
@@ -30786,6 +31385,7 @@ let maStlWallApplyAllHeightMm = 0;
         if (maStlIsDupMoveToolActive()) maStlStopCopyToolModesToolbar(false);
         if (maStlIsWall3dToolActive()) maStlStopWall3dToolModesToolbar(false);
         if (maStlIsImageSketchToolActive()) maStlStopImageSketchToolModesToolbar(false);
+        if (maStlIsMapBuildingToolActive()) maStlStopMapBuildingToolModesToolbar(false);
         if (maStlIsInsertCornerToolActive()) maStlStopInsertCornerToolModesToolbar(false);
         if (maStlIsInsertEnclosureToolActive()) maStlStopInsertEnclosureToolModesToolbar(false);
         maStlStopRulerAnchorPickModesToolbar();
@@ -30826,6 +31426,7 @@ let maStlWallApplyAllHeightMm = 0;
         maStlStopCopyToolModesToolbar(false);
         maStlStopWall3dToolModesToolbar(false);
         maStlStopImageSketchToolModesToolbar(false);
+        maStlStopMapBuildingToolModesToolbar(false);
         maStlStopInsertCornerToolModesToolbar(false);
         maStlStopInsertEnclosureToolModesToolbar(false);
         maStlStopWorkerTool();
@@ -30850,6 +31451,7 @@ let maStlWallApplyAllHeightMm = 0;
         maStlCopyToolSyncHud();
         maStlSyncWall3dToolHud();
         maStlSyncImageSketchToolHud();
+        maStlSyncMapBuildingToolHud();
         maStlSyncRulerAnchorCoordsHud();
         syncMaStlRulerAnchorPickCursor();
         maStlLineToolPickCursorSync();
@@ -35906,6 +36508,80 @@ let maStlWallApplyAllHeightMm = 0;
         maStlUpdateImageSketchToolFloorHover(ev.clientX, ev.clientY);
     }
 
+    function onCanvasPointerDownMapBuildingTool(ev) {
+        if (!maStlIsMapBuildingToolPlacementActive() || !maStlDesingV2Viewer) return;
+        if (ev.button !== 0) return;
+        const canvas = renderer.domElement;
+        if (ev.currentTarget !== canvas) return;
+        const rawTarget = ev.target;
+        if (rawTarget && typeof rawTarget.closest === 'function') {
+            if (rawTarget.closest('button, input, select, textarea, [role="button"], label')) return;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+    }
+
+    function onCanvasClickMapBuildingTool(ev) {
+        if (!maStlIsMapBuildingToolPlacementActive() || !maStlDesingV2Viewer || maStlMapBuildingToolBusy) return;
+        if (ev.button !== 0) return;
+        const canvas = renderer.domElement;
+        if (ev.currentTarget !== canvas) return;
+        const rawTarget = ev.target;
+        if (rawTarget && typeof rawTarget.closest === 'function') {
+            if (rawTarget.closest('button, input, select, textarea, [role="button"], label')) return;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        const p = maStlResolveLineToolFloorPointMm(ev.clientX, ev.clientY);
+        if (!p) {
+            maStlStopMapBuildingToolModesToolbar(false);
+            return;
+        }
+        const pSnap = maStlApplyLineToolVertexSnapOnClickMm(ev.clientX, ev.clientY, p);
+        maStlQuantizeUserFloorPlanPointToGridMm(pSnap);
+        const count = maStlMapBuildingCommitAtPointMm(pSnap);
+        const okTpl =
+            (maStlMapBuildingAcceptBtn &&
+                maStlMapBuildingAcceptBtn.getAttribute('data-ma-stl-map-building-success')) ||
+            '';
+        if (count > 0) {
+            const meta = maStlMapBuildingPendingMeta;
+            let msg;
+            if (meta && meta.source === 'StreetViewFacade') {
+                msg =
+                    'Boceto de fachada insertado' +
+                    (meta.openings != null ? ' · ' + meta.openings + ' hueco(s)' : '') +
+                    (meta.protrusions != null ? ' · ' + meta.protrusions + ' saliente(s)' : '');
+            } else {
+                msg = okTpl ? maStlWall3dFormatToast(okTpl, count) : 'Insertado';
+                if (meta) {
+                    const bits = [];
+                    if (meta.cadastralRef) bits.push('RC ' + meta.cadastralRef);
+                    if (meta.heightM != null && Number.isFinite(meta.heightM)) {
+                        bits.push(
+                            'h ' +
+                                String(maStlRoundMeters3(meta.heightM)).replace('.', ',') +
+                                ' m'
+                        );
+                    }
+                    if (meta.levels != null) {
+                        bits.push(meta.levels + (meta.levels === 1 ? ' planta' : ' plantas'));
+                    }
+                    if (bits.length) msg += ' · ' + bits.join(' · ');
+                }
+            }
+            maStlDesing2ShowSaveViewToast(msg);
+        }
+        maStlStopMapBuildingToolModesToolbar(false);
+    }
+
+    function onCanvasPointerMoveMapBuildingToolSync(ev) {
+        if (!maStlIsMapBuildingToolPlacementActive()) return;
+        maStlUpdateMapBuildingToolFloorHover(ev.clientX, ev.clientY);
+    }
+
     function onCanvasPointerDownInsertEnclosureTool(ev) {
         if (!maStlIsInsertEnclosureToolPlacementActive() || !maStlDesingV2Viewer) return;
         if (ev.button !== 0) return;
@@ -38346,6 +39022,39 @@ let maStlWallApplyAllHeightMm = 0;
         maStlImageSketchToolToggleBtn.addEventListener('click', (ev) => {
             ev.stopPropagation();
             maStlOpenImageSketchModal();
+        });
+    }
+    const maStlFacadeCaptureBtn = document.getElementById('desing2-stl-right-panel-facade-capture');
+    if (maStlDesingV2Viewer && maStlFacadeCaptureBtn) {
+        maStlFacadeCaptureBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            maStlOpenFacadeCaptureModal();
+        });
+    }
+    if (maStlDesingV2Viewer && maStlMapBuildingToolToggleBtn) {
+        maStlMapBuildingToolToggleBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            maStlOpenMapBuildingModal();
+        });
+    }
+    if (maStlMapBuildingModalEl) {
+        maStlMapBuildingModalEl.addEventListener('hidden.bs.modal', function () {
+            if (
+                window.Desing2MapBuildingImport &&
+                typeof window.Desing2MapBuildingImport.consumeSuppressClose === 'function' &&
+                window.Desing2MapBuildingImport.consumeSuppressClose()
+            ) {
+                return;
+            }
+            if (maStlIsMapBuildingToolActive() && maStlMapBuildingToolState === 'form') {
+                maStlStopMapBuildingToolModesToolbar(false);
+            }
+        });
+    }
+    if (maStlMapBuildingCancelBtn) {
+        maStlMapBuildingCancelBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            maStlStopMapBuildingToolModesToolbar(false);
         });
     }
     if (maStlImageSketchModalEl) {
@@ -40860,6 +41569,7 @@ let maStlWallApplyAllHeightMm = 0;
     renderer.domElement.addEventListener('pointerdown', onCanvasPointerDownLineTool, true);
     renderer.domElement.addEventListener('pointerdown', onCanvasPointerDownInsertCornerTool, true);
     renderer.domElement.addEventListener('pointerdown', onCanvasPointerDownImageSketchTool, true);
+    renderer.domElement.addEventListener('pointerdown', onCanvasPointerDownMapBuildingTool, true);
     renderer.domElement.addEventListener('pointerdown', onCanvasPointerDownInsertEnclosureTool, true);
     function maStlWorkerToolIgnoreUiTarget(ev) {
         const rawTarget = ev.target;
@@ -41311,6 +42021,7 @@ let maStlWallApplyAllHeightMm = 0;
     renderer.domElement.addEventListener('click', onCanvasClickLineTool, true);
     renderer.domElement.addEventListener('click', onCanvasClickInsertCornerTool, true);
     renderer.domElement.addEventListener('click', onCanvasClickImageSketchTool, true);
+    renderer.domElement.addEventListener('click', onCanvasClickMapBuildingTool, true);
     renderer.domElement.addEventListener('click', onCanvasClickInsertEnclosureTool, true);
     renderer.domElement.addEventListener('click', onCanvasClickOffsetTool, true);
     renderer.domElement.addEventListener('click', onCanvasClickLineEditTool, true);
@@ -41323,6 +42034,7 @@ let maStlWallApplyAllHeightMm = 0;
     renderer.domElement.addEventListener('pointermove', onCanvasPointerMoveLineToolSync);
     renderer.domElement.addEventListener('pointermove', onCanvasPointerMoveInsertCornerToolSync);
     renderer.domElement.addEventListener('pointermove', onCanvasPointerMoveImageSketchToolSync);
+    renderer.domElement.addEventListener('pointermove', onCanvasPointerMoveMapBuildingToolSync);
     renderer.domElement.addEventListener('pointermove', onCanvasPointerMoveInsertEnclosureToolSync);
     renderer.domElement.addEventListener('pointermove', onCanvasPointerMoveOffsetToolSync);
     renderer.domElement.addEventListener('pointermove', onCanvasPointerMoveLineEditToolSync);

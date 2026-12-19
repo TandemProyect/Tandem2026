@@ -86,7 +86,12 @@ namespace Desing.Models
         public long? OsmId { get; set; }
         public string TextLabel { get; set; }
         public List<OsmLatLngDTO> Ring { get; set; }
+        /// <summary>Altura del edificio (m) si OSM/Catastro la aportan; el visor la aplica a los muros.</summary>
         public double? HeightM { get; set; }
+        public int? Levels { get; set; }
+        public string CadastralRef { get; set; }
+        public string CadastralAddress { get; set; }
+        public string Source { get; set; }
     }
 
     /// <summary>

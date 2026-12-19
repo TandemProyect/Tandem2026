@@ -149,6 +149,7 @@ Cada módulo se parte en paneles de pie con `Atk60PanelWidths.Decompose` (`Repos
 ## Estado
 - Reparto por conexiones del 26 oct 2026 sustituido el 28 oct 2026.
 - El taco de 0,15 se absorbe en el módulo (0, 1 y 2 conexiones); solo queda remate &lt; 0,15.
+- Con solape en un muro suelto (19/12/2026) no hay remate. `GetWallsForCadSystems` empaqueta el largo que deja cada tape entre 0,10 y 0,15 m cuando el paso lo permite. Los tapes se miden por separado. En esquina no se usa ese margen.
 
 ## Sin paneles verticales: tumbado + resto de pie (08/12/2026)
 

@@ -3,6 +3,7 @@
 @{
     ViewBag.Title = Model.AttName;
     var color = string.IsNullOrWhiteSpace(Model.AttColor) ? "#349d7d" : Model.AttColor;
+    var labelColor = string.IsNullOrWhiteSpace(Model.AttLabelColor) ? color : Model.AttLabelColor.Trim();
     var accent = string.IsNullOrWhiteSpace(Model.AttBrandAccentColor) ? "#f29100" : Model.AttBrandAccentColor;
     var textCol = Model.AttBrandTextColor ?? "";
     var brand = string.IsNullOrWhiteSpace(Model.AttBrandText) ? "T Desing.net" : Model.AttBrandText;
@@ -42,6 +43,12 @@
                     <dd class="col-sm-8">
                         <span style="display:inline-block;width:22px;height:22px;border-radius:4px;border:1px solid #ccc;vertical-align:middle;background:@color"></span>
                         <code>@color</code>
+                    </dd>
+
+                    <dt class="col-sm-4">@Plantilla.Details_Field_LabelColor</dt>
+                    <dd class="col-sm-8">
+                        <span style="display:inline-block;width:22px;height:22px;border-radius:4px;border:1px solid #ccc;vertical-align:middle;background:@labelColor"></span>
+                        <code>@labelColor</code>
                     </dd>
 
                     <dt class="col-sm-4">@Plantilla.Details_Field_AccentColor</dt>

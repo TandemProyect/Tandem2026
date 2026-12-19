@@ -5,7 +5,7 @@
  * leyendas, logo) como marco con su nombre. Unidades: mm de papel, origen abajo a la izquierda.
  * Funciones puras salvo viewVectors (necesita THREE).
  */
-import { placedInside, stampDrawing, sheetScaleText } from './desing2-assembly-sheet.js?v=20261205c';
+import { placedInside, stampDrawing, sheetScaleText } from './desing2-assembly-sheet.js?v=20261219b';
 import { viewFrame } from './desing2-assembly-view-pdf.js?v=20261207a';
 
 const PT_PER_MM = 72 / 25.4;
@@ -289,7 +289,8 @@ function boxText(text, x, top, w, boxH, capH, align, layer) {
 /**
  * Hoja → entidades en mm de papel (origen arriba a la izquierda, como el PDF):
  * { t:'line', x1,y1,x2,y2, layer } · { t:'poly', pts, closed, layer } · { t:'text', x,y (centro vertical), h, text, align, rot, layer }.
- * model: { layout, scale, items: [{ title, x, y, width, height, noScale, scale, vectors? }], legend, texts, stamp, date }.
+ * model: { layout, scale, items: [{ title, x, y, width, height, noScale, scale, vectors? }], texts, stamp, date }.
+ * La leyenda automática de paneles no se dibuja.
  */
 export function sheetDrawing(model) {
     const L = model.layout;
@@ -319,22 +320,6 @@ export function sheetDrawing(model) {
         const caption = (t.view || 'VISTA') + ': ' + String(it.title || '') + (it.noScale ? '' : '  ·  1/' + (Number(it.scale) > 0 ? it.scale : model.scale));
         out.push(boxText(caption, it.x, it.y + it.height + 1.5, it.width, fsMm * 1.2, fsMm * CAP_K, 'left', 'TEXTOS'));
     });
-
-    const legend = model.legend || [];
-    if (legend.length) {
-        const swW = Math.min(14, L.legend.w * 0.2);
-        const rowH = fsMm * 1.6;
-        let y = L.legend.y;
-        out.push(boxText(t.legend || 'Leyenda de paneles', L.legend.x, y, L.legend.w, rowH, fsMm * CAP_K, 'left', 'TEXTOS'));
-        y += rowH;
-        legend.forEach(function (r) {
-            out.push(rectPoly(L.legend.x, y + (rowH - 4) / 2, swW, 4, 'TEXTOS'));
-            const name = (r.kind === 'panel' ? (t.panel || 'Panel') : (t.filler || 'Remate')) + ' (' + r.widthCm + 'x' + r.heightCm + ')';
-            out.push(boxText(name, L.legend.x + swW + 3, y, L.legend.w - swW - 16, rowH, fsMm * 0.9 * CAP_K, 'left', 'TEXTOS'));
-            out.push(boxText(String(r.count), L.legend.x, y, L.legend.w, rowH, fsMm * 0.9 * CAP_K, 'right', 'TEXTOS'));
-            y += rowH;
-        });
-    }
 
     const stampData = Object.assign({}, model.stamp || {});
     if (!stampData.date) stampData.date = String(model.date || '');

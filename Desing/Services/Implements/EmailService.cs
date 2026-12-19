@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace Desing.Controllers
 {
-    /// <summary>Plantillas HTML + envío vía SendGrid (<see cref="TandemMailClient"/>).</summary>
+    /// <summary>Plantillas HTML + envío SMTP (<see cref="TandemMailClient"/>).</summary>
     public class EmailService
     {
         public string GetHtml(string basePathTemplate, object data)

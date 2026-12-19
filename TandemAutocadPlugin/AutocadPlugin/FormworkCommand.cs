@@ -386,7 +386,9 @@ namespace AutocadPlugin
                     // el giro lo deja colgando de ese punto. El DWG, al tumbarlo,
                     // crece hacia arriba, así que aquí el origen va al suelo de la hilada.
                     var upMm = item.Y;
-                    if (tumbado && item.PieceHeightMm > 1)
+                    // El 1,20 y el 2,40 tumbados de la cara volteada ya traen la Y en el pie.
+                    var flippedTumbado = tumbado && Math.Abs(item.RotX) > 2.0;
+                    if (tumbado && !flippedTumbado && item.PieceHeightMm > 1)
                         upMm -= item.PieceHeightMm;
                     var at = new Point3d(
                         CadUnits.FromMillimeters(item.X),
@@ -426,6 +428,17 @@ namespace AutocadPlugin
                         placed = Matrix3d.Rotation(Math.PI, Vector3d.ZAxis, pivot)
                             * Matrix3d.Displacement(at.GetAsVector())
                             * orient;
+                        if (flippedTumbado && along.Length > 1e-9)
+                        {
+                            // Misma cara hacia fuera y mismo sentido del largo que el visor:
+                            // medio giro sobre el eje del muro, por el centro de la pieza.
+                            var heightMm = item.PieceHeightMm > 1 ? item.PieceHeightMm : 900d;
+                            var center = new Point3d(
+                                pivot.X,
+                                pivot.Y,
+                                at.Z + CadUnits.FromMillimeters(heightMm) * 0.5);
+                            placed = Matrix3d.Rotation(Math.PI, along, center) * placed;
+                        }
                         role = "PANEL";
                     }
 

@@ -9,8 +9,8 @@ Guías mantenidas en el repositorio para **desarrolladores** y **agentes Cursor*
 | [UI-Formularios-y-Estilo.md](UI-Formularios-y-Estilo.md) | Estructura MVC, tablas DataTables, formularios, plantilla de color, checkboxes, acciones, convenciones de campos |
 | [intranet-scroll-layout.md](intranet-scroll-layout.md) | Scroll único en `.tandem-layout-main-scroll`: cadena flex, `:has(...)` para DT / Jobside / Desing_2 |
 | [Google-Places-Direcciones.md](Google-Places-Direcciones.md) | Bloque reutilizable de dirección. Lista propia, sin filtro de país. Obra, cliente, empresa y delegación |
-| [../../docs/agente-ui-materio-datatables.md](agente-ui-materio-datatables.md) | Layout Materio, cookies `dt-user`, DataTables globales, menú colapsado |
-| [../../Scripts/ThreejsDesing/README.md](../../../Desing/Scripts/ThreejsDesing/README.md) | Visor STL Three.js (Master Articles) — **no** duplicar aquí |
+| [agente-ui-materio-datatables.md](agente-ui-materio-datatables.md) | Layout Materio, cookies `dt-user`, DataTables, colores de plantilla |
+| Visor Desing_2 | Área `desing2-visor`. No se documenta aquí |
 
 ## Regla Cursor para agentes
 
@@ -19,7 +19,7 @@ Guías mantenidas en el repositorio para **desarrolladores** y **agentes Cursor*
 
 ## Cómo administrar esta documentación
 
-1. **Ubicación canónica:** `Desing/Docs/Intranet/` (este índice y los `.md` enlazados).
+1. **Ubicación canónica:** `Docs/areas/intranet/`. El mapa del área es `INDEX.md`.
 2. **Al cambiar convenciones de UI o Google Places**, actualizar el `.md` correspondiente en el mismo PR que el código.
 3. **Al añadir un módulo CRUD de referencia**, mencionarlo en `UI-Formularios-y-Estilo.md` (sección «Referencias»).
 4. **Agentes:** leer este README → el doc específico → la regla `.cursor/rules/intranet-ui-forms.mdc` → si la pantalla usa tablas Materio, también `Docs/areas/intranet/agente-ui-materio-datatables.md`.
@@ -29,6 +29,11 @@ Guías mantenidas en el repositorio para **desarrolladores** y **agentes Cursor*
 - **Clientes V2:** `ClientV2Controller`, `Views/ClientV2/*` — CRUD con el bloque Google Places. La ficha tiene Editar en la tarjeta de datos.
 - **Obras (Jobside):** `JobsideController`, `Views/Jobside/*` — doble dirección (Loc/Bill) y Google Places. La ficha y la de oferta tienen Editar junto a los datos. La oferta abre el formulario en un modal.
 - **Empresa y delegación:** el mismo bloque de dirección. Editar ya está en la cabecera de la ficha.
+- **Plantilla:** `PlantillaController`, `Views/Plantilla/*`, `Scripts/Intranet/plantilla-form.js`. Colores de la intranet y del visor Desing_2. Los scripts de diciembre están en `Docs/areas/base-de-datos/sincronizar-develop-produccion.md`.
+
+## Correo
+
+El envío es SMTP (`Desing/Services/TandemMailClient.cs`). SendGrid ya no se usa. Publicado: `mail.atenko.net`, puerto 25. En local: puerto 587 con TLS. La contraseña va en `SMTP_Password` (`GoogleMaps.local.config` o el fichero de secretos del sitio). No la escribas en un documento ni en un script. Lo usan el alta de empleado, el reinicio de clave y `EmailService`.
 
 ## Configuración (intranet)
 
@@ -47,4 +52,4 @@ Patrón CRUD: igual que ClientV2 (sin Google Places). **Obligatorio:** `TextLabe
 
 ---
 
-*Última revisión: 23 oct 2026. Direcciones sin filtro de país y Editar en las fichas de obra, oferta y cliente. El relato de esa sesión está en `Docs/areas/intranet/historial/HANDOVER-SESION-2026-10-23.md`.*
+*Revisión: 19/12/2026. Plantilla, colores del visor y correo SMTP. El relato de octubre está en `historial/HANDOVER-SESION-2026-10-23.md`.*

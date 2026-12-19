@@ -1,6 +1,6 @@
 # Tapes ATK-60 en el visor Desing_2
 
-Para el siguiente agente. Hecho el **19, 20 y 21 de octubre de 2026**.
+Para el siguiente agente. Cierres de octubre de 2026. Las reglas de diciembre (TapeS14, alto del tape, solape sin remate) están en sus apartados.
 
 Los nombres para hablar de un tape (tipo 1 a 7), cuándo se usa cada uno y el PDF de prueba están en `tapes-tipos.md` y `tapes-tipos.pdf`, en esta misma carpeta.
 
@@ -47,14 +47,25 @@ El C# se ve al volver a encofrar. El JavaScript del rigidizador pide Ctrl+F5. No
 14/12/2026. Última solución de cada bloque sin solape del formulario. Es el TapeS3 sin los tablones, cerrado con rigidizadores y gancho de cierre (`ExactWidthEndTape.AddTapeS14`). Se pinta antes que el resto de cierres y ese extremo ya no pasa por ellos (`EndIsFreeForClassic`).
 
 - Fenólico naranja `wood-orange` de 22 mm en el canto, ancho = espesor + 2 × 120 (cubre los dos paneles), `offsetAcross = −120`.
-- En cada taladro del panel (`HookHeightsMm`: 550 / 1350 / 2150 en 2,70): un rigidizador horizontal que cruza el canto, pegado por fuera del fenólico (centro a 22 + 30 mm del canto). `1850162` (0,75 m) si espesor + 240 ≤ 750; si no, `1850163` (1,20 m), con su descentrado (−1,5, −50, 15). El visor gira en planta los dos códigos en junta horizontal.
+- En cada taladro del panel (`HookHeightsMm`: 550 / 1350 / 2150 en 2,70): un rigidizador horizontal que cruza el canto, pegado por fuera del fenólico (centro a 22 + 30 mm del canto). `1850162` (0,75 m) mientras su extremo, a 375 mm del eje, llega al canto exterior de la placa; si no, `1850163` (1,20 m), con su descentrado (−1,5, −50, 15). La placa va en el eje del gancho (mitad del espesor + 109) y sobresale 58,5 mm. El 0,75 vale hasta 415 mm de espesor. En 0,45 la placa se sale 17,5 mm y el gancho no apoya: entra el 1,20. Cubrir solo el espesor + 240 dejaba el 0,75 hasta 510 mm. El visor gira en planta los dos códigos en junta horizontal.
 - Placa `10443020` y gancho `1920811`, como en la esquina con panel regulable (manual NEVI). Corregido el 14/12, tercera versión:
   - **Vástago:** paralelo al muro, alojado en la **hendidura del ala de atrás** del perfil del canto (GLB: 86…127 mm de la cara del hormigón, eje a 109 mm: `TapeS14HookAxisDepthMm`), a ras de la espalda del marco, como en el boceto de Juan. Cruza el rigidizador entre sus dos perfiles.
   - **Placa:** en el mismo eje, en la cara de fuera del rigidizador (22 + 60 mm del canto).
-  - **Cabeza:** mira **al hormigón**: la hendidura está en el lado del perfil que da al hormigón (boceto de Juan, 14/12, girado 180° respecto a la versión anterior). La pata queda ~15 mm dentro del canto (origen del gancho 40 mm fuera, `TapeS14HookOutOfEndMm`).
-  - **Reflejo:** si con el giro del extremo la cabeza quedara hacia fuera, el gancho lleva `BaseRotZ = 1` y el visor lo refleja en la Y local. Como el eje del vástago está en Y local −2,5 del STL, el reflejado se corrige 5 mm para que siga centrado con la placa.
+  - **Cabeza (19/12/2026):** el pico mira **hacia fuera del panel** y agarra la pestaña exterior del perfil. El manual NEVI 3.7.1: el gancho de cierre no usa los agujeros laterales. Con la cabeza hacia el hormigón el gancho salía por ese agujero. El giro de 180° en planta es el reflejo de la Y local. La pata queda ~15 mm dentro del canto (origen del gancho 40 mm fuera, `TapeS14HookOutOfEndMm`). El vástago sigue saliendo por fuera del rigidizador. Juan lo dio por bueno.
+  - **Reflejo:** si con el giro del extremo el pico quedara hacia el hormigón, el gancho lleva `BaseRotZ = 1` y el visor lo refleja en la Y local. Como el eje del vástago está en Y local −2,5 del STL, el reflejado se corrige 5 mm para que siga centrado con la placa. El gancho de esquina, pilar y TapeS5 no usa este reflejo.
+
+![El gancho sale por fuera y agarra la pestaña, no el agujero](tapes-tipos/gancho-fuera-del-agujero.png)
+
+![Espesor 0,45 m: la placa tiene que apoyar en el rigidizador](tapes-tipos/gancho-espesor-045.png)
+
+En 0,90 m la barra de 1,20 m sigue quedando 17,5 mm corta respecto a la placa. El `1850159` de 1,60 m no se coloca.
+
 - El panel del extremo conserva su tirante del canto (`KeepsPanelEndTie`), en cualquier espesor. No quita el remate de la longitud.
 - Regresión (14/12): 113 casos sin TapeS14 (espesores 0,25–0,90, tapes S1–S13, con y sin solape) idénticos byte a byte antes y después.
+
+## El tape llega al encofrado (19/12/2026)
+
+Si el panel pasa de la altura del muro, la madera del tape llega al panel. En ese tramo no hay agujero para unir el tape al panel. Vale para todos los anchos de panel, no solo para el de 1,20. Ejemplo: muro de 0,90 y 0,90 de largo, módulo estrecho, panel de pie de 1,20: el tape mide 1,20 y los ganchos van a 350 y 1150. Si el mismo alto va en un muro de 2,70 de largo, el módulo es un tumbado de 0,90 y el tape se queda en 0,90. El alto se lee del módulo de ese extremo, no del módulo de 2,70.
 
 ## Alturas de los tapes con paneles tumbados (14/12/2026)
 
@@ -66,9 +77,18 @@ Como `FilerSEMeS01`. El origen del remate es el canto del panel: la madera va a 
 
 - Relleno naranja `0xD35400`: 22 mm a lo largo, ancho = espesor + 240 mm, a toda la altura.
 - Dos tablones marrón `0xA78344`: 75 mm a lo largo y 120 mm de ancho, uno por fuera de cada cara de hormigón.
-- Placa `10443020` (14/12/2026): aprieta contra la cara exterior del tablón (22 + 75 = 97 mm del canto), a mitad de su ancho (60 mm de la cara del hormigón), en las dos caras con la misma pose. La barra que la atraviesa es el **gancho rigidizador `1861122`** (barra roscada de 210 mm con cabeza en T, STL en metros: cabeza en X 0…12, eje de la barra en Y 37,4 y Z 22), no el gancho de cierre `1920811`. Va como unión genérica: la cabeza 20 mm dentro del perfil del canto y la barra hacia fuera, en el mismo eje que la placa. Se le pasa la normal (−out.z, out.x) para que el visor lleve su X local hacia fuera del extremo (`AddStiffenerHook`). Alta en `Tsql_Master_Articles` en todas las bases el 14/12 (`2026-12-14_insert_Tsql_Master_Articles_1861122.sql`). Sin rigidizador. Alturas: `Under300HeightsMm`, o 1/6 y 5/6 si los paneles de cara no llenan la banda.
+- Placa `10443020` (14/12/2026): aprieta contra la cara exterior del tablón (22 + 75 = 97 mm del canto), a mitad de su ancho (60 mm de la cara del hormigón), en las dos caras con la misma pose. La barra que la atraviesa es el **gancho rigidizador `1861122`** (barra roscada de 210 mm con cabeza en T, STL en metros: cabeza en X 0…12, eje de la barra en Y 37,4 y Z 22), no el gancho de cierre `1920811`. Va como unión genérica: la cabeza 20 mm dentro del perfil del canto y la barra hacia fuera, en el mismo eje que la placa. Se le pasa la normal (−out.z, out.x) para que el visor lleve su X local hacia fuera del extremo (`AddStiffenerHook`). Alta en `Tsql_Master_Articles` en todas las bases el 14/12 (`2026-12-14_insert_Tsql_Master_Articles_1861122.sql`). Sin rigidizador. Alturas: `Under300HeightsMm` (1,20 → 350 / 1150; 2,40 y 2,70 → 550 / 1350 / 2150, agujero lateral del perfil), o 1/6 y 5/6 si los paneles de cara no llenan la banda. Las cotas 250 / 1150, 550 / 1400 / 2250 y 650 / 1400 / 2200 no caían en el agujero.
 - Orden en el canto: primero el fenólico naranja (22 mm, contra el panel) y después los dos tablones (75 mm), apoyados en la cara del fenólico (`offsetOut = 22`), no en la del panel.
 - El fijador `1850164` no se dibuja en este cierre.
+- Solo con paneles de pie. Si el panel del extremo está tumbado, ese canto no tiene agujero: aunque el usuario elija TapeS3, se pinta el TapeS14 y `TapeNotes` avisa al encofrar: los paneles están tumbados y en ese canto no hay agujero para el tape sin rigidizador; se ha cambiado al tape con rigidizadores.
+
+La unión del tape cae en el agujero lateral del perfil, no en la chapa. En 2,70 esos agujeros están a 550, 1 350 y 2 150 mm.
+
+![Manual NEVI: el cierre va en los agujeros laterales del perfil](tapes-tipos/manual-nevi-agujeros-laterales.png)
+
+![Las uniones del canto tienen que caer en esos agujeros](tapes-tipos/tape-canto-uniones.png)
+
+![Paneles tumbados: en este canto no hay agujero para el TapeS3](tapes-tipos/tapes3-paneles-tumbados.png)
 
 ## TapeS4 y TapeS5
 
@@ -83,14 +103,27 @@ El panel de cierre (`AddStopPanel`, también en TapeS7 y en el mayor de 0,60) ll
 
 Aceptado el 20 oct, 15:54. Sustituye al tablón claro del canto. Puede ir solo al inicio, solo al final, o en los dos. El final es el simétrico del inicio: `outSign` es −1 al inicio y +1 al final.
 
-Suplemento de 300 mm de panel amarillo (`Atk60ModuleAssembly.Build`). El inicio ocupa [−300, 0] y el final [L, L+300]. Las barras de ese módulo que caen fuera de [30, L−30] no se pintan.
+En el muro suelto (19/12/2026) no hay suplemento fijo de 300 mm. La regla primera es no usar remate: el solape cierra el largo solo con paneles. Los tapes son individuales: el del inicio no reparte su salida con el del final. Cada tape con solape sale entre 100 y 150 mm del hormigón cuando el paso de 0,15 lo permite. Se elige el largo de paneles más corto que cumpla eso, y ese sobrante lo dan los paneles de cara, no un módulo amarillo aparte.
+
+![Boceto: cada tape sale entre 0,10 y 0,15, y no hay remate](tapes-tipos/solape-regla-010-015.png)
+
+| Muro | Tapes | Paneles | Salida |
+|------|-------|---------|--------|
+| 1,00 m | los dos | 0,90 + 0,30 | 0,10 m en cada extremo |
+| 1,05 m | los dos | 0,90 + 0,45 | 0,15 m en cada extremo |
+| 1,10 m | los dos | 0,90 + 0,45 | 0,125 m en cada extremo |
+| 1,10 m | solo el inicio | 1,20 | 0,10 m al inicio; el final queda a ras |
+
+En el boceto el muro de 1,00 m salía antes con 0,90 + 0,60 y 0,25 m en cada tape. El 0,90 + 0,45 no vale en ese largo: cada tape saldría 0,175 m. Si el paso de 0,15 no cae entre 100 y 150, no se pone remate: se deja la salida más corta que llegue al menos a 100 mm. Un solo tape en 1,00 m deja 0,20 m. Los dos tapes en 1,48 m dejan 0,16 m en cada extremo. Sin solape, el muro de 1,00 m sigue con remate de 0,10 m.
+
+`ExactWidthEndTape.TryOverlapPlan` y `Atk60WallsRepository` empaquetan ese largo y dejan el remate a 0. En esquina se sigue el suplemento de antes: 300 mm de panel amarillo (`Atk60ModuleAssembly.Build`). El inicio ocupa [−300, 0] y el final [L, L+300]. Las barras de ese módulo que caen fuera de [30, L−30] no se pintan.
 
 ### Fenólico y tablones
 
 El origen nuevo es el canto. No repetir el desplazamiento de +22 mm del Desing antiguo.
 
 - Naranja `wood-orange` `0xD35400`: ancho = espesor, 22 mm hacia fuera, `offsetOut = 0`. La cara interior va pegada al canto.
-- Dos marrones `wood-side` `0xA78344`: 75 mm de ancho, en los dos bordes del fenólico (`offsetAcross` 0 y espesor−75). Empiezan en la cara exterior del fenólico (`offsetOut = 22`) y llegan al final de los 300 mm (fondo 278 mm). No salen de los paneles amarillos.
+- Dos marrones `wood-side` `0xA78344`: 75 mm de ancho, en los dos bordes del fenólico (`offsetAcross` 0 y espesor−75). Empiezan en la cara exterior del fenólico (`offsetOut = 22`) y llegan al final de la salida de ese tape. En el muro suelto esa salida es la del solape, entre 100 y 150 mm cuando el paso lo permite: el tablón mide esa salida menos los 22 mm. En esquina siguen los 300 mm de antes (fondo 278 mm). El ancho de 75 mm no cambia.
 
 La malla `REMATE_WOOD` crece en +X a lo ancho, +Y hacia arriba y +Z a lo largo. El fondo usa `WallThicknessMm`, así que 22 mm se conserva.
 
@@ -132,7 +165,7 @@ El fijador `1850164` no se pinta. `FilerRigiSExS01` sale enseguida cuando el có
 
 ## TapeS2
 
-Aceptado el 21 oct, 10:37. Mismo suplemento de 300 mm y mismo fenólico de canto que el TapeS1. Donde el TapeS1 lleva tablón de 75 mm, aquí hay fenólico naranja de 22 mm. No lleva el rigidizador `1850162` ni el gancho `1920811`.
+Aceptado el 21 oct, 10:37. Mismo largo de solape y mismo fenólico de canto que el TapeS1. En el muro suelto ese largo es la salida de 100 a 150 mm, sin remate. En esquina sigue el suplemento de 300 mm. Donde el TapeS1 lleva tablón de 75 mm, aquí hay fenólico naranja de 22 mm. No lleva el rigidizador `1850162` ni el gancho `1920811`.
 
 Los tirantes son los del panel suplementario (`tiesBeyondWall`). El del panel anterior, a unos 44 mm por dentro del canto, no se pinta: ventana de 100 mm hacia dentro del canto y 20 mm hacia fuera. Igual si el TapeS2 está al inicio.
 
@@ -146,7 +179,7 @@ TapeS3 (08/12/2026): la madera va por fuera del canto, así que el panel de pie 
 
 ## Solape en los dos extremos
 
-Si el TapeS1 o el TapeS2 está en los dos cantos, no se pintan dos suplementos de 0,30 m. Entra un módulo de 0,60 m. El sobrante se reparte: la misma salida antes del inicio y después del final. La madera del tape mide esa mitad, no los 300 mm enteros en un solo lado.
+Si el TapeS1 o el TapeS2 está en los dos cantos de un muro suelto, los dos tapes miden lo mismo: la mitad del sobrante, entre 100 y 150 mm. No se suma un módulo de 0,60 m. La madera de cada tape mide esa salida. En esquina se mantiene el módulo de 0,60 m y el reparto de antes.
 
 ## Módulos y rigidizadores del muro
 
@@ -156,7 +189,7 @@ Aceptado el 21 oct, 10:37.
 - Panel solo (0,30, 0,45, 0,60, 0,75 o 0,90): uno, al centro.
 - Paneles de testa apilados de los tapes (TapeS4, TapeS5, TapeS7, TapeS11; p. ej. 2,70 + 1,20 en 3,00): un `1850162` vertical en la junta, en la cara de fuera y al centro de cada panel, con fijadores `1850164` a ±200 mm y placas `10443020` en la barra (25/11). Es aparte del «sin rigidizador» de cada tape, que se refiere al del TapeS1.
 - Modulación de mayor a menor: 2,70, si no 2,40, si no 1,20, y después 0,90, 0,75, 0,60, 0,45 y 0,30. No se parte un 2,70 en paneles pequeños.
-- El remate de madera, si queda, es el resto por debajo de 300 mm.
+- El remate de madera, si queda y no hay solape, mide menos de 0,15 m. Con solape en un muro suelto no queda remate.
 
 ## TapeS7 y TapeS8
 
@@ -184,8 +217,8 @@ Aceptado el 21 oct, 13:43. Ejemplo 0,67 m. En el formulario es el bloque «mayor
 
 ## Remate
 
-Si un extremo libre, o los dos, es TapeS1 o TapeS2, no se pinta el remate de madera. Esos tapes lo sustituyen. El fenólico naranja sigue en el canto del hormigón. El cierre de panel y taco no lo quita, ni el de taco en el medio: en ese muro el remate sigue.
+Si un extremo libre, o los dos, es TapeS1 o TapeS2, no se pinta el remate de madera. Esos tapes lo sustituyen. En el muro suelto el largo se cierra solo con paneles: no queda remate. Esa es la regla primera del solape. El fenólico naranja sigue en el canto del hormigón. El cierre de panel y taco no lo quita, ni el de taco en el medio: en ese muro el remate sigue.
 
 ## Fuera de este cierre
 
-No implementarlos salvo que se pida: el panel de 0,30 en un muro de 0,65 m, el panel que no entra por encima de 0,75 m, centrar las costillas, y los topes de longitud del remate (0,45 m con solape, 0,20 m sin solape, 0,29 m por debajo de 0,30 m).
+No implementarlos salvo que se pida: el panel de 0,30 en un muro de 0,65 m, el panel que no entra por encima de 0,75 m y centrar las costillas. Sin solape el remate mide menos de 0,15 m. Con solape en un muro suelto no queda remate: cada tape sale entre 0,10 y 0,15 m cuando el paso lo permite.

@@ -14,7 +14,7 @@
 
 | Si vas a… | Abre |
 |-----------|------|
-| Empezar (resumen y mapa de partes) | [`encofrado-atk-60.md`](encofrado-atk-60.md) |
+| Empezar, y las reglas que no se rompen | [`encofrado-atk-60.md`](encofrado-atk-60.md) |
 | Piezas, reglas del manual NEVI, reparto del muro recto (§1–§3) | [`encofrado-atk-60-manual.md`](encofrado-atk-60-manual.md) |
 | Dónde está en el código, historial L/T/+, regresiones (§4–§7) | [`encofrado-atk-60-codigo-historial.md`](encofrado-atk-60-codigo-historial.md) |
 | Muros curvos, un solo muro, `_PanelStock`, `_PanelReplace` (§8–§9) | [`encofrado-atk-60-curvos-un-muro.md`](encofrado-atk-60-curvos-un-muro.md) |
@@ -28,6 +28,7 @@
 | Plano de montaje: caras F-n, vistas por cara y sus tablas | [`plano-montaje.md`](plano-montaje.md) |
 | Esquinas regulables, recuento y guardado | [`ESQUINAS-REGULABLES-GUIA-IMPLEMENTACION.md`](ESQUINAS-REGULABLES-GUIA-IMPLEMENTACION.md), [`HANDOVER-2026-10-18-…-Recuento-Guardado.md`](historial/HANDOVER-2026-10-18-Desing2-ATK60-Recuento-Guardado.md) |
 | Posición de piezas y tirantes (con el visor) | [`HANDOVER-2026-10-08-ATK60-Posicion-Uniones.md`](historial/HANDOVER-2026-10-08-ATK60-Posicion-Uniones.md), [`HANDOVER-2026-10-09-ATK60-Tirantes.md`](historial/HANDOVER-2026-10-09-ATK60-Tirantes.md) |
+| Pilar: agujero de unión, placa y gancho | [`../desing2-visor/tpunto.md`](../desing2-visor/tpunto.md) |
 | Uniones T/+ en el modelo de muros | [`../desing2-muros-3d/HANDOVER-MUROS-T-CRUCE.md`](../desing2-muros-3d/HANDOVER-MUROS-T-CRUCE.md) |
 
 ## Código común
@@ -38,6 +39,7 @@ Usa código común: lee [`Docs/codigo-comun.md`](../../codigo-comun.md) antes de
 
 - El motor debe pasar la regresión del solver 74+13 byte a byte.
 - Una cota está bien solo cuando Juan Andrés la confirma mirando el visor.
+- Estas reglas son del ATK-60. Otro sistema de encofrado no las hereda.
 - Agentes de Cursor del área: `.cursor/agents/encofrado-atk-60.md`, `.cursor/agents/atk60-posicion-uniones.md`.
 
 ## Historial (no leer salvo que haga falta)

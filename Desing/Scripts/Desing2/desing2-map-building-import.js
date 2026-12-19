@@ -27,8 +27,19 @@
     modalEl: null,
     acceptBtn: null,
     selectedLabelEl: null,
+    detailsRoot: null,
+    detailsEmptyEl: null,
+    detailsBodyEl: null,
+    detailsAddressEl: null,
+    detailsRcEl: null,
+    detailsLevelsEl: null,
+    detailsSourceEl: null,
+    detailsHeightInput: null,
+    detailsHeightNoteEl: null,
     searchInput: null,
-    urls: { search: '', buildings: '', importUrl: '' },
+    /** Última dirección geocodificada o centro del mapa (Google Maps). */
+    lastPlace: null,
+    urls: { search: '', buildings: '', importUrl: '', catastro: '' },
     onImported: null,
     onToast: null,
     suppressCloseCallback: false,
@@ -60,6 +71,7 @@
   function clearSelection() {
     state.selected = null;
     setSelectedLabel('');
+    clearBuildingDetails();
     syncAcceptUi();
     refreshBuildingPaint();
   }
@@ -83,12 +95,99 @@
     return out;
   }
 
-  function buildingHeightM(bldg) {
+  /** Altura conocida (OSM height / levels / Catastro). Null si no hay dato real. */
+  function buildingKnownHeightM(bldg) {
+    if (!bldg) return null;
     var h = Number(bldg.HeightM != null ? bldg.HeightM : bldg.heightM);
-    if (isFinite(h) && h > 1) return h;
+    if (isFinite(h) && h > 0.5) return h;
+    var levels = buildingLevels(bldg);
+    if (levels != null) return Math.max(levels * 3, 4);
+    return null;
+  }
+
+  function buildingLevels(bldg) {
+    if (!bldg) return null;
     var levels = Number(bldg.Levels != null ? bldg.Levels : bldg.levels);
-    if (isFinite(levels) && levels > 0) return Math.max(levels * 3, 4);
-    return DEFAULT_HEIGHT_M;
+    if (isFinite(levels) && levels > 0) return Math.round(levels);
+    return null;
+  }
+
+  /** Extrusión 3D del mapa e importación: conocida o estimación visual. */
+  function buildingHeightM(bldg) {
+    var known = buildingKnownHeightM(bldg);
+    return known != null ? known : DEFAULT_HEIGHT_M;
+  }
+
+  function formatHeightInput(meters) {
+    if (meters == null || !isFinite(meters)) return '';
+    return String(Math.round(meters * 100) / 100);
+  }
+
+  function formatHeightLabel(meters) {
+    if (meters == null || !isFinite(meters)) return '';
+    var s = (Math.round(meters * 100) / 100).toFixed(2).replace(/\.?0+$/, '');
+    return s.replace('.', ',') + ' m';
+  }
+
+  function buildingSourceLabel(bldg) {
+    if (!bldg) return '—';
+    var src = String(bldg.Source || bldg.source || bldg.BuildingType || bldg.buildingType || '').trim();
+    if (!src) return buildingCadastralRef(bldg) ? 'Catastro' : 'OSM';
+    if (/catastro/i.test(src)) return 'Catastro';
+    if (/osm/i.test(src)) return 'OSM';
+    return src;
+  }
+
+  function readImportHeightM() {
+    if (!state.detailsHeightInput) {
+      return state.selected ? buildingHeightM(state.selected) : null;
+    }
+    var raw = String(state.detailsHeightInput.value || '').trim().replace(',', '.');
+    var h = Number(raw);
+    if (isFinite(h) && h >= 0.5 && h <= 80) return Math.round(h * 1000) / 1000;
+    return state.selected ? buildingHeightM(state.selected) : null;
+  }
+
+  function setDetailsText(el, value) {
+    if (!el) return;
+    var t = value == null || value === '' ? '—' : String(value);
+    el.textContent = t;
+  }
+
+  function clearBuildingDetails() {
+    if (state.detailsEmptyEl) state.detailsEmptyEl.classList.remove('d-none');
+    if (state.detailsBodyEl) state.detailsBodyEl.classList.add('d-none');
+    setDetailsText(state.detailsAddressEl, '—');
+    setDetailsText(state.detailsRcEl, '—');
+    setDetailsText(state.detailsLevelsEl, '—');
+    setDetailsText(state.detailsSourceEl, '—');
+    if (state.detailsHeightInput) state.detailsHeightInput.value = '';
+    if (state.detailsHeightNoteEl) state.detailsHeightNoteEl.textContent = '';
+  }
+
+  function updateBuildingDetails(bldg) {
+    if (!bldg) {
+      clearBuildingDetails();
+      return;
+    }
+    if (state.detailsEmptyEl) state.detailsEmptyEl.classList.add('d-none');
+    if (state.detailsBodyEl) state.detailsBodyEl.classList.remove('d-none');
+
+    var known = buildingKnownHeightM(bldg);
+    var height = buildingHeightM(bldg);
+    var levels = buildingLevels(bldg);
+    var estimatedTpl =
+      (state.detailsRoot && state.detailsRoot.getAttribute('data-ma-stl-map-building-details-estimated')) ||
+      '';
+
+    setDetailsText(state.detailsAddressEl, buildingDisplayName(bldg) || '—');
+    setDetailsText(state.detailsRcEl, buildingCadastralRef(bldg) || '—');
+    setDetailsText(state.detailsLevelsEl, levels != null ? String(levels) : '—');
+    setDetailsText(state.detailsSourceEl, buildingSourceLabel(bldg));
+    if (state.detailsHeightInput) state.detailsHeightInput.value = formatHeightInput(height);
+    if (state.detailsHeightNoteEl) {
+      state.detailsHeightNoteEl.textContent = known == null && estimatedTpl ? estimatedTpl : '';
+    }
   }
 
   function refreshBuildingPaint() {
@@ -201,20 +300,30 @@
     return String(bldg.CadastralRef || bldg.cadastralRef || '').trim();
   }
 
+  function buildingMetaSuffix(bldg) {
+    var parts = [];
+    var h = buildingKnownHeightM(bldg);
+    var levels = buildingLevels(bldg);
+    if (h != null) parts.push('h ' + formatHeightLabel(h));
+    if (levels != null) parts.push(levels + (levels === 1 ? ' planta' : ' plantas'));
+    return parts.length ? ' · ' + parts.join(' · ') : '';
+  }
+
   function updateSelectedLabel(bldg) {
     var name = buildingDisplayName(bldg);
     var rc = buildingCadastralRef(bldg);
+    var meta = buildingMetaSuffix(bldg);
     var catTpl = attr(state.acceptBtn, 'data-ma-stl-map-building-selected-catastro-tpl');
     var tpl = attr(state.acceptBtn, 'data-ma-stl-map-building-selected-tpl');
     if (rc && catTpl) {
       setSelectedLabel(
         String(catTpl)
           .replace(/\{0\}/g, name || rc)
-          .replace(/\{1\}/g, rc)
+          .replace(/\{1\}/g, rc) + meta
       );
       return;
     }
-    setSelectedLabel(formatTpl(tpl, name || rc || '—'));
+    setSelectedLabel(formatTpl(tpl, name || rc || '—') + meta);
   }
 
   function enrichSelectedWithCatastro(bldg) {
@@ -248,6 +357,7 @@
           bldg.TextLabel = addr;
         }
         updateSelectedLabel(bldg);
+        updateBuildingDetails(bldg);
         toast(
           (addr ? addr + ' · ' : '') +
             (rc ? 'RC ' + rc : buildingDisplayName(bldg))
@@ -261,15 +371,18 @@
   function selectBuilding(bldg) {
     state.selected = bldg;
     updateSelectedLabel(bldg);
+    updateBuildingDetails(bldg);
     syncAcceptUi();
     refreshBuildingPaint();
-    // Si ya viene RC de Catastro WFS, mostrar; si no, consultar por centroide.
+    var toastParts = [];
+    if (buildingDisplayName(bldg)) toastParts.push(buildingDisplayName(bldg));
+    if (buildingCadastralRef(bldg)) toastParts.push('RC ' + buildingCadastralRef(bldg));
+    toastParts.push('h ' + formatHeightLabel(buildingHeightM(bldg)));
+    var levels = buildingLevels(bldg);
+    if (levels != null) toastParts.push(levels + (levels === 1 ? ' planta' : ' plantas'));
+    if (toastParts.length) toast(toastParts.join(' · '));
+
     if (buildingCadastralRef(bldg)) {
-      toast(
-        (buildingDisplayName(bldg) ? buildingDisplayName(bldg) + ' · ' : '') +
-          'RC ' +
-          buildingCadastralRef(bldg)
-      );
       if (!bldg.CadastralAddress && !bldg.cadastralAddress) {
         enrichSelectedWithCatastro(bldg);
       }
@@ -720,6 +833,108 @@
     };
   }
 
+  function rememberPlace(lat, lng, label) {
+    if (!isFinite(lat) || !isFinite(lng)) return;
+    state.lastPlace = {
+      lat: lat,
+      lng: lng,
+      label: label || (state.searchInput ? String(state.searchInput.value || '').trim() : '') || '',
+    };
+  }
+
+function resolvePlaceForGoogleMaps() {
+    if (state.lastPlace && isFinite(state.lastPlace.lat) && isFinite(state.lastPlace.lng)) {
+      return state.lastPlace;
+    }
+    if (state.map && typeof state.map.getCenter === 'function') {
+      var c = state.map.getCenter();
+      if (c && isFinite(c.lat) && isFinite(c.lng)) {
+        return {
+          lat: c.lat,
+          lng: c.lng,
+          label: state.searchInput ? String(state.searchInput.value || '').trim() : '',
+        };
+      }
+    }
+    return { lat: 40.4168, lng: -3.7038, label: '' };
+  }
+
+  function googleMapsUrl(place) {
+    return (
+      'https://www.google.com/maps/@' +
+      encodeURIComponent(String(place.lat)) +
+      ',' +
+      encodeURIComponent(String(place.lng)) +
+      ',19z'
+    );
+  }
+
+  function openGoogleMapsForFacade() {
+    var place = resolvePlaceForGoogleMaps();
+    try {
+      global.open(googleMapsUrl(place), '_blank', 'noopener,noreferrer');
+    } catch (e) {
+      toast(
+        formatTpl(
+          attr(state.acceptBtn, 'data-ma-stl-map-building-error'),
+          e && e.message ? e.message : e
+        )
+      );
+    }
+  }
+
+  function applyGeocodeResult(first, queryLabel) {
+    var lat = Number(first.Lat != null ? first.Lat : first.lat);
+    var lng = Number(first.Lng != null ? first.Lng : first.lng);
+    var label =
+      first.DisplayName ||
+      first.displayName ||
+      queryLabel ||
+      (state.searchInput ? String(state.searchInput.value || '').trim() : '');
+    rememberPlace(lat, lng, label);
+    ensureMap();
+    if (!(state.map && isFinite(lat) && isFinite(lng))) return;
+    var south = first.South != null ? Number(first.South) : Number(first.south);
+    var west = first.West != null ? Number(first.West) : Number(first.west);
+    var north = first.North != null ? Number(first.North) : Number(first.north);
+    var east = first.East != null ? Number(first.East) : Number(first.east);
+    var go = function () {
+      resetToBasemapBuildingsView();
+      if (
+        isFinite(south) &&
+        isFinite(west) &&
+        isFinite(north) &&
+        isFinite(east) &&
+        south < north &&
+        west < east
+      ) {
+        state.map.fitBounds(
+          [
+            [west, south],
+            [east, north],
+          ],
+          {
+            padding: 40,
+            maxZoom: 18.5,
+            pitch: DEFAULT_PITCH,
+            bearing: DEFAULT_BEARING,
+            duration: 900,
+          }
+        );
+      } else {
+        state.map.easeTo({
+          center: [lng, lat],
+          zoom: Math.max(state.map.getZoom(), 18),
+          pitch: DEFAULT_PITCH,
+          bearing: DEFAULT_BEARING,
+          duration: 900,
+        });
+      }
+    };
+    if (state.map.isStyleLoaded()) go();
+    else state.map.once('load', go);
+  }
+
   function searchAddress() {
     var errTpl = attr(state.acceptBtn, 'data-ma-stl-map-building-error');
     if (state.busy) {
@@ -747,52 +962,7 @@
           toast(formatTpl(errTpl, (resp && resp.Mensaje) || 'Sin resultados'));
           return;
         }
-        var first = resp.Datos[0];
-        var lat = Number(first.Lat != null ? first.Lat : first.lat);
-        var lng = Number(first.Lng != null ? first.Lng : first.lng);
-        ensureMap();
-        if (state.map && isFinite(lat) && isFinite(lng)) {
-          var south = first.South != null ? Number(first.South) : Number(first.south);
-          var west = first.West != null ? Number(first.West) : Number(first.west);
-          var north = first.North != null ? Number(first.North) : Number(first.north);
-          var east = first.East != null ? Number(first.East) : Number(first.east);
-          var go = function () {
-            // "Buscar" solo centra el mapa y restaura edificios 3D del estilo base.
-            resetToBasemapBuildingsView();
-            if (
-              isFinite(south) &&
-              isFinite(west) &&
-              isFinite(north) &&
-              isFinite(east) &&
-              south < north &&
-              west < east
-            ) {
-              state.map.fitBounds(
-                [
-                  [west, south],
-                  [east, north],
-                ],
-                {
-                  padding: 40,
-                  maxZoom: 18.5,
-                  pitch: DEFAULT_PITCH,
-                  bearing: DEFAULT_BEARING,
-                  duration: 900,
-                }
-              );
-            } else {
-              state.map.easeTo({
-                center: [lng, lat],
-                zoom: Math.max(state.map.getZoom(), 18),
-                pitch: DEFAULT_PITCH,
-                bearing: DEFAULT_BEARING,
-                duration: 900,
-              });
-            }
-          };
-          if (state.map.isStyleLoaded()) go();
-          else state.map.once('load', go);
-        }
+        applyGeocodeResult(resp.Datos[0], q);
       })
       .catch(function (err) {
         state.busy = false;
@@ -886,11 +1056,23 @@
     if (processingTpl) toast(processingTpl);
     state.busy = true;
     syncAcceptUi();
+    var importH = readImportHeightM();
+    var levels = buildingLevels(state.selected);
     var payload = {
       OsmId: state.selected.OsmId != null ? state.selected.OsmId : state.selected.osmId,
-      TextLabel: state.selected.TextLabel || state.selected.textLabel || null,
+      TextLabel:
+        state.selected.CadastralAddress ||
+        state.selected.cadastralAddress ||
+        state.selected.TextLabel ||
+        state.selected.textLabel ||
+        null,
       Ring: state.selected.Ring || state.selected.ring || [],
-      HeightM: buildingHeightM(state.selected),
+      HeightM: importH,
+      Levels: levels,
+      CadastralRef: buildingCadastralRef(state.selected) || null,
+      CadastralAddress:
+        state.selected.CadastralAddress || state.selected.cadastralAddress || null,
+      Source: state.selected.Source || state.selected.source || null,
     };
     fetch(state.urls.importUrl, {
       method: 'POST',
@@ -948,9 +1130,19 @@
     state.modalEl.setAttribute('data-desing2-map-bound', '1');
     state.acceptBtn = document.getElementById('ma-stl-map-building-accept');
     state.selectedLabelEl = document.getElementById('ma-stl-map-building-selected-label');
+    state.detailsRoot = document.getElementById('ma-stl-map-building-details');
+    state.detailsEmptyEl = document.getElementById('ma-stl-map-building-details-empty');
+    state.detailsBodyEl = document.getElementById('ma-stl-map-building-details-body');
+    state.detailsAddressEl = document.getElementById('ma-stl-map-building-details-address');
+    state.detailsRcEl = document.getElementById('ma-stl-map-building-details-rc');
+    state.detailsLevelsEl = document.getElementById('ma-stl-map-building-details-levels');
+    state.detailsSourceEl = document.getElementById('ma-stl-map-building-details-source');
+    state.detailsHeightInput = document.getElementById('ma-stl-map-building-details-height');
+    state.detailsHeightNoteEl = document.getElementById('ma-stl-map-building-details-height-note');
     state.searchInput = document.getElementById('ma-stl-map-building-search-input');
     var searchBtn = document.getElementById('ma-stl-map-building-search-btn');
     var loadBtn = document.getElementById('ma-stl-map-building-load-btn');
+    clearBuildingDetails();
 
     if (searchBtn) {
       searchBtn.addEventListener('click', function (ev) {
@@ -972,6 +1164,13 @@
         loadBuildings();
       });
     }
+    var facadeBtn = document.getElementById('ma-stl-map-building-facade-btn');
+    if (facadeBtn) {
+      facadeBtn.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        openFacadeCaptureFromMap();
+      });
+    }
     if (state.acceptBtn) {
       state.acceptBtn.addEventListener('click', function (ev) {
         ev.preventDefault();
@@ -984,6 +1183,32 @@
         invalidateMapSize();
       });
     });
+  }
+
+  function openFacadeCaptureFromMap() {
+    var place = null;
+    if (state.map && typeof state.map.getCenter === 'function') {
+      var c = state.map.getCenter();
+      if (c && isFinite(c.lat) && isFinite(c.lng)) {
+        place = {
+          lat: c.lat,
+          lng: c.lng,
+          label: state.searchInput ? String(state.searchInput.value || '').trim() : '',
+        };
+      }
+    }
+    if (place && global.Desing2FacadeCapture && typeof global.Desing2FacadeCapture.setLastPlace === 'function') {
+      global.Desing2FacadeCapture.setLastPlace(place.lat, place.lng, place.label);
+    }
+    state.suppressCloseCallback = true;
+    hideModal();
+    global.setTimeout(function () {
+      if (typeof global.Desing2OpenFacadeCapture === 'function') {
+        global.Desing2OpenFacadeCapture(place);
+        return;
+      }
+      toast('Captura fachada no disponible');
+    }, 220);
   }
 
   function afterMapLibreReady() {
@@ -1028,6 +1253,7 @@
   }
 
   global.Desing2MapBuildingImport = {
+    openGoogleMapsForFacade: openGoogleMapsForFacade,
     open: open,
     close: close,
     consumeSuppressClose: consumeSuppressClose,

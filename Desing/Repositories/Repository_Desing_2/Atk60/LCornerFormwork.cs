@@ -157,6 +157,9 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             for (var r = 0; r < runs.Count; r++)
             {
                 SumRunRemates(items, runs[r]);
+                // El reparto del tramo pinta el mismo taco en las dos caras. Si una
+                // ya está cerrada por un panel, ese taco queda en medio: se quita.
+                DropRematesInsidePanels(items, runs[r]);
             }
         }
 
@@ -233,10 +236,8 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
 
             // El tablón de la esquina se queda donde está: cara interior, entre la
             // esquina interior y el panel (no en el rincón del angular).
-            // El remate del tramo se trae junto a él y va en las dos caras, enfrentado:
-            // fuera queda entre el módulo de la esquina y el primer panel del tramo,
-            // dentro junto al tablón de la esquina. Antes el de fuera acababa pegado al
-            // angular y el de dentro dentro del otro muro, sin quedar enfrentados.
+            // El remate del tramo se trae junto a él solo en la cara que lo tenía.
+            // La otra no se iguala: si no tiene hueco, no se le mete un taco.
             // Tope alineado con Atk60FaceRemateRules.MaxMm (no remate ≥ 0,15).
             const double maxWoodMm = 149d;
             var grow = 0d;
@@ -249,7 +250,7 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             }
 
             // Tope 0,15 en la cara interior (tablón de la esquina + el del tramo).
-            // Si no cabe, el remate del tramo se queda en su sitio, ya enfrentado en sus dos caras.
+            // Si no cabe, el remate del tramo se queda en su sitio, en la cara que lo tiene.
             if (grow <= 1d || grow > maxWoodMm || cornerLen + grow > maxWoodMm + 1d)
             {
                 return;
@@ -267,6 +268,10 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
 
             // La esquina está al principio del tramo si el remate del tramo queda más adelante.
             var cornerAtStart = gapAlong >= cornerFace.LocalAlongMm;
+            var boardStart = cornerAtStart ? 0d : run.LengthMm - grow;
+            var showPrimary = false;
+            var showOpposite = false;
+            var skipped = 0d;
             for (var s = 0; s < stations.Count; s++)
             {
                 if (s == corner || InCornerZone(stations[s], run))
@@ -280,13 +285,51 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                     continue;
                 }
 
-                ShiftPanelsAcrossGap(items, run, kept, stations[s], hole, cornerAtStart);
-                DropRemateStation(items, stations[s], kept);
+                var movePrimary = false;
+                var moveOpposite = false;
+                NoteRemateFaces(stations[s], ref movePrimary, ref moveOpposite);
+                // El módulo de la esquina no se corre. Si tapa el destino, esa cara
+                // no tiene hueco ahí: su taco no se mueve ni se copia.
+                if (movePrimary && CornerPanelCoversBoard(items, run, false, boardStart, grow, cornerAtStart))
+                {
+                    movePrimary = false;
+                }
+
+                if (moveOpposite && CornerPanelCoversBoard(items, run, true, boardStart, grow, cornerAtStart))
+                {
+                    moveOpposite = false;
+                }
+
+                if (!movePrimary && !moveOpposite)
+                {
+                    skipped += hole;
+                    continue;
+                }
+
+                var moving = FacePieces(stations[s], movePrimary, moveOpposite);
+                ShiftPanelsAcrossGap(items, run, kept, stations[s], hole, cornerAtStart, movePrimary, moveOpposite);
+                DropRemateStation(items, run, moving, kept);
+                if (movePrimary)
+                {
+                    showPrimary = true;
+                }
+
+                if (moveOpposite)
+                {
+                    showOpposite = true;
+                }
             }
 
-            // El hueco queda en el extremo del tramo, igual en las dos caras: ahí va el remate, enfrentado.
-            var boardStart = cornerAtStart ? 0d : run.LengthMm - grow;
-            var built = EndFiller.Build(run.Wall, run.Anchor, grow, boardStart, true, true);
+            var placed = grow - skipped;
+            if (placed <= 1d || (!showPrimary && !showOpposite))
+            {
+                return;
+            }
+
+            boardStart = cornerAtStart ? 0d : run.LengthMm - placed;
+            // Solo la cara del hueco. EndFiller con las dos caras metía el taco
+            // en medio del panel de la cara que ya estaba cerrada.
+            var built = EndFiller.Build(run.Wall, run.Anchor, placed, boardStart, showPrimary, showOpposite);
             for (var i = 0; i < built.Count; i++)
             {
                 if (built[i] != null)
@@ -321,7 +364,7 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
 
             AddMissing(items, boardRest);
             items.AddRange(boardTies);
-            StripFixedOnBoards(items, run, boardStart, boardStart, grow, grow);
+            StripFixedOnBoards(items, run, boardStart, boardStart, placed, placed);
         }
 
         /// <summary>
@@ -577,7 +620,9 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             List<Atk60ElementPaintItem> corner,
             List<Atk60ElementPaintItem> gap,
             double hole,
-            bool cornerAtStart)
+            bool cornerAtStart,
+            bool shiftPrimary,
+            bool shiftOpposite)
         {
             double cornerSide;
             double gapSide;
@@ -594,6 +639,11 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             {
                 var item = items[i];
                 if (item == null || !SameWall(item.IdWall, run.Id) || IsRemateItem(item) || IsVariableClamp(item))
+                {
+                    continue;
+                }
+
+                if (item.IsMirrored ? !shiftOpposite : !shiftPrimary)
                 {
                     continue;
                 }
@@ -717,9 +767,20 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
 
         private static void DropRemateStation(
             List<Atk60ElementPaintItem> items,
+            Run run,
             List<Atk60ElementPaintItem> station,
             List<Atk60ElementPaintItem> kept)
         {
+            // Tirantes del taco que se mueve: si no se quitan, al pintar el EndFiller
+            // nuevo en la esquina quedan dos (Juan 17/12: un remate → un tirante).
+            for (var s = 0; s < station.Count; s++)
+            {
+                if (station[s] != null && IsRemateItem(station[s]))
+                {
+                    DropBoardWithClamps(items, run, station[s]);
+                }
+            }
+
             for (var i = items.Count - 1; i >= 0; i--)
             {
                 var item = items[i];
@@ -738,7 +799,7 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                     }
                 }
 
-                if (!drop && IsVariableClamp(item) && !NearRemates(item, kept))
+                if (!drop && IsVariableClamp(item) && !NearRemates(item, kept) && StationHasFace(station, item.IsMirrored))
                 {
                     drop = NearRemates(item, station);
                 }
@@ -909,8 +970,8 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
 
         private static bool HasIndependentFaceRemates(List<Atk60ElementPaintItem> woods)
         {
-            var hasPos = false;
-            var hasNeg = false;
+            var hasPrimary = false;
+            var hasOpposite = false;
             for (var i = 0; i < woods.Count; i++)
             {
                 var item = woods[i];
@@ -925,17 +986,224 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                     continue;
                 }
 
-                if (item.FaceSign < 0d)
+                // IsMirrored distingue la cara aunque FaceSign venga a 0.
+                if (item.IsMirrored)
                 {
-                    hasNeg = true;
+                    hasOpposite = true;
                 }
                 else
                 {
-                    hasPos = true;
+                    hasPrimary = true;
                 }
             }
 
-            return Atk60FaceRemateRules.IndependentFaces(hasPos, hasNeg);
+            return Atk60FaceRemateRules.IndependentFaces(hasPrimary, hasOpposite);
+        }
+
+        private static void NoteRemateFaces(List<Atk60ElementPaintItem> station, ref bool primary, ref bool opposite)
+        {
+            if (station == null)
+            {
+                return;
+            }
+
+            for (var i = 0; i < station.Count; i++)
+            {
+                var item = station[i];
+                if (item == null)
+                {
+                    continue;
+                }
+
+                if (item.IsMirrored)
+                {
+                    opposite = true;
+                }
+                else
+                {
+                    primary = true;
+                }
+            }
+        }
+
+        private static List<Atk60ElementPaintItem> FacePieces(
+            List<Atk60ElementPaintItem> station,
+            bool primary,
+            bool opposite)
+        {
+            var list = new List<Atk60ElementPaintItem>();
+            if (station == null)
+            {
+                return list;
+            }
+
+            for (var i = 0; i < station.Count; i++)
+            {
+                var item = station[i];
+                if (item == null)
+                {
+                    continue;
+                }
+
+                if (item.IsMirrored ? opposite : primary)
+                {
+                    list.Add(item);
+                }
+            }
+
+            return list;
+        }
+
+        private static bool StationHasFace(List<Atk60ElementPaintItem> station, bool mirrored)
+        {
+            if (station == null)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < station.Count; i++)
+            {
+                if (station[i] != null && station[i].IsMirrored == mirrored)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Taco cuyo centro cae dentro de un panel de la misma cara. Esa cara no
+        /// tiene hueco: el taco se puso para igualarla con la de enfrente.
+        /// </summary>
+        private static void DropRematesInsidePanels(List<Atk60ElementPaintItem> items, Run run)
+        {
+            if (items == null || run == null)
+            {
+                return;
+            }
+
+            var drop = new List<Atk60ElementPaintItem>();
+            for (var i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                if (item == null || !SameWall(item.IdWall, run.Id) || !IsRemateItem(item) || IsTapeWood(item))
+                {
+                    continue;
+                }
+
+                var len = item.PieceWidthMm > 1d ? item.PieceWidthMm : item.ModuleLengthMm;
+                if (len <= 1d)
+                {
+                    continue;
+                }
+
+                if (RemateCenterInsidePanel(items, run.Id, item.IsMirrored, item.LocalAlongMm + (len * 0.5d)))
+                {
+                    drop.Add(item);
+                }
+            }
+
+            for (var i = 0; i < drop.Count; i++)
+            {
+                DropBoardWithClamps(items, run, drop[i]);
+            }
+        }
+
+        /// <summary>
+        /// Panel de la esquina (fuera del tramo, no se corre) que tapa el sitio
+        /// donde iría el taco movido.
+        /// </summary>
+        private static bool CornerPanelCoversBoard(
+            List<Atk60ElementPaintItem> items,
+            Run run,
+            bool mirrored,
+            double boardStart,
+            double boardLen,
+            bool cornerAtStart)
+        {
+            if (boardLen <= 1d)
+            {
+                return false;
+            }
+
+            var center = boardStart + (boardLen * 0.5d);
+            for (var i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                if (item == null || item.IsMirrored != mirrored || !SameWall(item.IdWall, run.Id))
+                {
+                    continue;
+                }
+
+                if (!string.Equals(item.ElementType, "Panel", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (!PanelInCornerZone(item, run, cornerAtStart))
+                {
+                    continue;
+                }
+
+                if (PointInsidePanel(center, item))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool PanelInCornerZone(Atk60ElementPaintItem item, Run run, bool cornerAtStart)
+        {
+            var len = item.PieceWidthMm > 1d ? item.PieceWidthMm : item.ModuleLengthMm;
+            if (cornerAtStart)
+            {
+                return item.LocalAlongMm < -1d;
+            }
+
+            return item.LocalAlongMm + len > run.LengthMm + 1d;
+        }
+
+        private static bool RemateCenterInsidePanel(
+            List<Atk60ElementPaintItem> items,
+            string wallId,
+            bool mirrored,
+            double center)
+        {
+            for (var i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                if (item == null || item.IsMirrored != mirrored || !SameWall(item.IdWall, wallId))
+                {
+                    continue;
+                }
+
+                if (!string.Equals(item.ElementType, "Panel", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (PointInsidePanel(center, item))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>20 mm por dentro del canto: un taco pegado al panel no cuenta como metido.</summary>
+        private static bool PointInsidePanel(double along, Atk60ElementPaintItem panel)
+        {
+            var len = panel.PieceWidthMm > 1d ? panel.PieceWidthMm : panel.ModuleLengthMm;
+            if (len <= 1d)
+            {
+                return false;
+            }
+
+            return along > panel.LocalAlongMm + 20d && along < panel.LocalAlongMm + len - 20d;
         }
 
         private static bool IsRemateItem(Atk60ElementPaintItem item)
@@ -3052,7 +3320,11 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             return null;
         }
 
-        /// <summary>Quita un tablón y las grapas variables de sus dos cantos, solo en su cara.</summary>
+        /// <summary>
+        /// Quita un tablón, las grapas variables de sus cantos y los tirantes
+        /// (barra + placa + tuerca) de ese hueco. Si solo se quita la madera, el
+        /// tirante viejo se queda y con el del EndFiller nuevo sale el doble.
+        /// </summary>
         private static void DropBoardWithClamps(
             List<Atk60ElementPaintItem> items,
             Run run,
@@ -3060,6 +3332,7 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
         {
             var start = board.LocalAlongMm;
             var end = start + board.PieceWidthMm;
+            const double tiePadMm = 55d;
             for (var i = items.Count - 1; i >= 0; i--)
             {
                 var item = items[i];
@@ -3074,7 +3347,25 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                     continue;
                 }
 
-                if (item.IsMirrored != board.IsMirrored || !SameWall(item.IdWall, run.Id) || !IsVariableClamp(item))
+                if (!SameWall(item.IdWall, run.Id))
+                {
+                    continue;
+                }
+
+                var code = item.ElementCode ?? string.Empty;
+                var isTie = code.StartsWith("230", StringComparison.Ordinal)
+                    || code == "10443020"
+                    || code == "7238001"
+                    || code == "1920894";
+                if (isTie
+                    && item.LocalAlongMm >= start - tiePadMm
+                    && item.LocalAlongMm <= end + tiePadMm)
+                {
+                    items.RemoveAt(i);
+                    continue;
+                }
+
+                if (item.IsMirrored != board.IsMirrored || !IsVariableClamp(item))
                 {
                     continue;
                 }

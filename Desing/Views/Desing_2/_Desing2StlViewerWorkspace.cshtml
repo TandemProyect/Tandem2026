@@ -1,7 +1,9 @@
-@model Desing.Models.Desing2ViewerPageModel
+﻿@model Desing.Models.Desing2ViewerPageModel
 @using System.Web
+@using Desing.Helpers
 @using Desing.Resources
 @{
+    var googleMapsApiKey = GoogleMapsConfigHelper.GetApiKey() ?? string.Empty;
     var textColor1Hex = string.IsNullOrWhiteSpace(Model.TextColor1Hex) ? "#000000" : Model.TextColor1Hex.Trim();
     var textColor2Hex = string.IsNullOrWhiteSpace(Model.TextColor2Hex) ? "#000000" : Model.TextColor2Hex.Trim();
     var stlUrlAttr = HttpUtility.HtmlAttributeEncode(Model.InitialStlUrl ?? string.Empty);
@@ -91,7 +93,7 @@
    data-ma-stl-source-units: vértices STL → m → mm escena (×1000; reglas/rejilla en mm).
     Persistencia vista: #ma-stl-save-viewer-state → servidor + cookie por diseño; restauración tras primer refit. *@
 @* Opcional desarrollo en #ma-stl-viewer-shell: data-ma-stl-dev-auto-load="true", data-ma-stl-dev-default-stl="~/Files/.../3120270090P.stl" (URL resuelta con @Url.Content), data-ma-stl-dev-default-label="..." *@
-<div id="ma-stl-viewer-shell" class="desing2-stl-view-scope border rounded overflow-hidden bg-white h-100 d-flex flex-column border-secondary" data-ma-text-color1="@HttpUtility.HtmlAttributeEncode(textColor1Hex)" data-ma-text-color2="@HttpUtility.HtmlAttributeEncode(textColor2Hex)" data-ma-stl-show-rulers-toggle="true" data-ma-stl-desing2-persist-view="true" data-ma-stl-source-units="@HttpUtility.HtmlAttributeEncode(stlSrcUnits)" data-ma-stl-wall3d-api-url="@Url.Action("ProcesarLineasZwcad", "DesignToolsAutocad")" data-ma-stl-image-sketch-api-url="@Url.Action("DetectarEsquinasImagen", "DesignToolsAutocad")" data-ma-stl-image-sketch-resolve-api-url="@Url.Action("ResolverBocetoImagen", "DesignToolsAutocad")" data-ma-stl-map-building-search-url="@Url.Action("BuscarDireccionOsm", "DesignToolsAutocad")" data-ma-stl-map-building-buildings-url="@Url.Action("BuscarEdificiosOsm", "DesignToolsAutocad")" data-ma-stl-map-building-import-url="@Url.Action("ImportarEdificioOsm", "DesignToolsAutocad")" data-ma-stl-map-building-catastro-url="@Url.Action("ConsultarCatastroPorCoordenadas", "DesignToolsAutocad")" data-ma-stl-wall-connections-api-url="@Url.Action("SaveWallConnections", "Desing_2")" data-ma-stl-wall-diagnostics-api-url="@Url.Action("SaveWallDiagnostics", "Desing_2")" data-ma-stl-save-design-walls-api-url="@Url.Action("SaveDesignWalls", "Desing_2")" data-ma-stl-save-design-photo-api-url="@Url.Action("SaveDesignPhoto", "Desing_2")" data-ma-stl-save-client-offer-capture-api-url="@Url.Action("SaveCaptureFromViewer", "ClientOffer")" data-ma-stl-load-design-walls-api-url="@Url.Action("GetDesignWalls", "Desing_2")" data-ma-stl-material-count-url="@Url.Action("ListDesignMaterialCount", "Desing_2")" data-ma-stl-material-count-preview-url="@Url.Action("PreviewMaterialCount", "Desing_2")" data-ma-stl-material-count-clear-url="@Url.Action("ClearDesignMaterialCount", "Desing_2")" data-ma-stl-ai-commands-url="@Url.Action("AiCommands", "Desing_2")" data-ma-stl-ai-settings-url="@Url.Action("SaveAiUserSettings", "Desing_2")" data-ma-stl-design-id="@(Model.DesignId.HasValue ? Model.DesignId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "")" data-ma-stl-client-offer-id="@(Model.ClientOfferId.HasValue ? Model.ClientOfferId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "")" data-ma-stl-client-offer-capture-mode="@(Model.CaptureForClientOffer ? "1" : "0")" data-ma-stl-prop-spacing-mm="@Model.PropSpacingMm.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-ma-stl-save-prop-spacing-api-url="@Url.Action("SavePropSpacing", "Desing_2")" data-ma-stl-wall3d-mat-wall="@Url.Content("~/Content/DesignTools/Material/concrete.png")" data-ma-stl-escape-cancel-toast="@MasterArticles.StlPreview_EscapeCancelToolsToast" data-ma-stl-user-floor-line-dim-edit-aria="@MasterArticles.StlPreview_UserFloorLineDimEditAria" data-ma-stl-user-floor-line-dim-edit-x-aria="@MasterArticles.StlPreview_UserFloorLineDimEditDeltaXAria" data-ma-stl-user-floor-line-dim-edit-z-aria="@MasterArticles.StlPreview_UserFloorLineDimEditDeltaZAria" data-ma-stl-user-floor-line-dim-edit-thickness-aria="@MasterArticles.StlPreview_UserFloorLineDimEditThicknessAria" data-ma-stl-user-floor-line-drag-handle-aria="@MasterArticles.StlPreview_UserFloorLineDragHandleAria" data-ma-stl-user-floor-line-p1-handle-aria="@MasterArticles.StlPreview_UserFloorLineP1HandleAria" data-ma-stl-user-floor-line-p2-handle-aria="@MasterArticles.StlPreview_UserFloorLineP2HandleAria">
+<div id="ma-stl-viewer-shell" class="desing2-stl-view-scope border rounded overflow-hidden bg-white h-100 d-flex flex-column border-secondary" data-ma-text-color1="@HttpUtility.HtmlAttributeEncode(textColor1Hex)" data-ma-text-color2="@HttpUtility.HtmlAttributeEncode(textColor2Hex)" data-ma-stl-show-rulers-toggle="true" data-ma-stl-desing2-persist-view="true" data-ma-stl-source-units="@HttpUtility.HtmlAttributeEncode(stlSrcUnits)" data-ma-stl-wall3d-api-url="@Url.Action("ProcesarLineasZwcad", "DesignToolsAutocad")" data-ma-stl-image-sketch-api-url="@Url.Action("DetectarEsquinasImagen", "DesignToolsAutocad")" data-ma-stl-image-sketch-resolve-api-url="@Url.Action("ResolverBocetoImagen", "DesignToolsAutocad")" data-ma-stl-map-building-search-url="@Url.Action("BuscarDireccionOsm", "DesignToolsAutocad")" data-ma-stl-map-building-buildings-url="@Url.Action("BuscarEdificiosOsm", "DesignToolsAutocad")" data-ma-stl-map-building-import-url="@Url.Action("ImportarEdificioOsm", "DesignToolsAutocad")" data-ma-stl-map-building-catastro-url="@Url.Action("ConsultarCatastroPorCoordenadas", "DesignToolsAutocad")" data-ma-stl-map-building-facade-analyze-url="@Url.Action("AnalizarFachadaStreetView", "DesignToolsAutocad")" data-ma-stl-wall-connections-api-url="@Url.Action("SaveWallConnections", "Desing_2")" data-ma-stl-wall-diagnostics-api-url="@Url.Action("SaveWallDiagnostics", "Desing_2")" data-ma-stl-save-design-walls-api-url="@Url.Action("SaveDesignWalls", "Desing_2")" data-ma-stl-save-design-photo-api-url="@Url.Action("SaveDesignPhoto", "Desing_2")" data-ma-stl-save-client-offer-capture-api-url="@Url.Action("SaveCaptureFromViewer", "ClientOffer")" data-ma-stl-load-design-walls-api-url="@Url.Action("GetDesignWalls", "Desing_2")" data-ma-stl-material-count-url="@Url.Action("ListDesignMaterialCount", "Desing_2")" data-ma-stl-material-count-preview-url="@Url.Action("PreviewMaterialCount", "Desing_2")" data-ma-stl-material-count-clear-url="@Url.Action("ClearDesignMaterialCount", "Desing_2")" data-ma-stl-ai-commands-url="@Url.Action("AiCommands", "Desing_2")" data-ma-stl-ai-settings-url="@Url.Action("SaveAiUserSettings", "Desing_2")" data-ma-stl-design-id="@(Model.DesignId.HasValue ? Model.DesignId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "")" data-ma-stl-client-offer-id="@(Model.ClientOfferId.HasValue ? Model.ClientOfferId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "")" data-ma-stl-client-offer-capture-mode="@(Model.CaptureForClientOffer ? "1" : "0")" data-ma-stl-prop-spacing-mm="@Model.PropSpacingMm.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-ma-stl-save-prop-spacing-api-url="@Url.Action("SavePropSpacing", "Desing_2")" data-ma-stl-wall3d-mat-wall="@Url.Content("~/Content/DesignTools/Material/concrete.png")" data-ma-stl-escape-cancel-toast="@MasterArticles.StlPreview_EscapeCancelToolsToast" data-ma-stl-user-floor-line-dim-edit-aria="@MasterArticles.StlPreview_UserFloorLineDimEditAria" data-ma-stl-user-floor-line-dim-edit-x-aria="@MasterArticles.StlPreview_UserFloorLineDimEditDeltaXAria" data-ma-stl-user-floor-line-dim-edit-z-aria="@MasterArticles.StlPreview_UserFloorLineDimEditDeltaZAria" data-ma-stl-user-floor-line-dim-edit-thickness-aria="@MasterArticles.StlPreview_UserFloorLineDimEditThicknessAria" data-ma-stl-user-floor-line-drag-handle-aria="@MasterArticles.StlPreview_UserFloorLineDragHandleAria" data-ma-stl-user-floor-line-p1-handle-aria="@MasterArticles.StlPreview_UserFloorLineP1HandleAria" data-ma-stl-user-floor-line-p2-handle-aria="@MasterArticles.StlPreview_UserFloorLineP2HandleAria">
     <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap px-2 py-2 border-bottom desing2-stl-actions-toolbar" id="master-article-stl-viewer-toolbar">
         <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1 desing2-stl-toolbar-leading">
             <span class="app-brand-logo demo flex-shrink-0">
@@ -1386,12 +1388,51 @@
                                aria-label="@MasterArticles.StlPreview_MapBuildingSearchPlaceholder" />
                         <button type="button" class="btn btn-sm btn-outline-secondary" id="ma-stl-map-building-search-btn">@MasterArticles.StlPreview_MapBuildingSearchButton</button>
                         <button type="button" class="btn btn-sm btn-outline-primary" id="ma-stl-map-building-load-btn">@MasterArticles.StlPreview_MapBuildingLoadBuildings</button>
+                        <button type="button" class="btn btn-sm btn-outline-success" id="ma-stl-map-building-facade-btn"
+                                title="@MasterArticles.StlPreview_Desing2RightMenuFacadeCaptureAria">
+                            <i class="icon-base ri ri-camera-line" aria-hidden="true"></i>
+                            @MasterArticles.StlPreview_MapBuildingFacadeButton
+                        </button>
                     </div>
                     <div class="desing2-stl-map-building-form__map-wrap position-relative border rounded overflow-hidden">
                         <div id="ma-stl-map-building-map" class="desing2-stl-map-building-form__map" role="application" aria-label="@MasterArticles.StlPreview_MapBuildingFormTitle"></div>
                         <div id="ma-stl-map-building-loading" class="desing2-stl-map-building-loading d-none" aria-live="polite" aria-busy="true" hidden>
                             <div class="spinner-border text-primary" role="status" aria-hidden="true"></div>
                             <div class="small fw-semibold mt-2 text-center px-3" id="ma-stl-map-building-loading-text">@MasterArticles.StlPreview_MapBuildingLoadingBuildings</div>
+                        </div>
+                    </div>
+                    <div class="desing2-stl-map-building-details border rounded mt-3 p-3" id="ma-stl-map-building-details"
+                         data-ma-stl-map-building-details-estimated="@MasterArticles.StlPreview_MapBuildingDetailsHeightEstimated">
+                        <div class="fw-semibold mb-2">@MasterArticles.StlPreview_MapBuildingDetailsTitle</div>
+                        <p class="small text-body-secondary mb-0" id="ma-stl-map-building-details-empty">@MasterArticles.StlPreview_MapBuildingDetailsEmpty</p>
+                        <div id="ma-stl-map-building-details-body" class="d-none">
+                            <div class="row g-2 small">
+                                <div class="col-12 col-md-6">
+                                    <div class="text-body-secondary">@MasterArticles.StlPreview_MapBuildingDetailsAddress</div>
+                                    <div class="fw-medium text-break" id="ma-stl-map-building-details-address">—</div>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <div class="text-body-secondary">@MasterArticles.StlPreview_MapBuildingDetailsRc</div>
+                                    <div class="fw-medium text-break" id="ma-stl-map-building-details-rc">—</div>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <div class="text-body-secondary">@MasterArticles.StlPreview_MapBuildingDetailsLevels</div>
+                                    <div class="fw-medium" id="ma-stl-map-building-details-levels">—</div>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <div class="text-body-secondary">@MasterArticles.StlPreview_MapBuildingDetailsSource</div>
+                                    <div class="fw-medium" id="ma-stl-map-building-details-source">—</div>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label class="text-body-secondary mb-1" for="ma-stl-map-building-details-height">@MasterArticles.StlPreview_MapBuildingDetailsHeight</label>
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <input type="number" class="form-control form-control-sm" id="ma-stl-map-building-details-height"
+                                               min="0.5" max="80" step="0.01" inputmode="decimal" style="max-width:7.5rem" />
+                                        <span class="small text-body-secondary" id="ma-stl-map-building-details-height-note"></span>
+                                    </div>
+                                    <div class="form-text mb-0">@MasterArticles.StlPreview_MapBuildingDetailsHeightHint</div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
@@ -1416,6 +1457,130 @@
                             data-ma-stl-map-building-none-loaded="@MasterArticles.StlPreview_MapBuildingNoneLoaded">
                         @MasterArticles.StlPreview_MapBuildingFormAccept
                     </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade" id="ma-stl-facade-capture-modal" tabindex="-1" aria-labelledby="ma-stl-facade-capture-modal-title" aria-hidden="true"
+         data-ma-stl-google-maps-key="@HttpUtility.HtmlAttributeEncode(googleMapsApiKey)"
+         data-ma-stl-facade-need-captures="@MasterArticles.StlPreview_MapBuildingFacadeNeedCaptures"
+         data-ma-stl-facade-need-measures="@MasterArticles.StlPreview_MapBuildingFacadeNeedMeasures"
+         data-ma-stl-facade-analyzing="@MasterArticles.StlPreview_MapBuildingFacadeAnalyzing"
+         data-ma-stl-facade-need-more="@MasterArticles.StlPreview_MapBuildingFacadeNeedMore"
+         data-ma-stl-facade-ready-import="@MasterArticles.StlPreview_MapBuildingFacadeReadyImport"
+         data-ma-stl-facade-result-ready="@MasterArticles.StlPreview_MapBuildingFacadeResultReady"
+         data-ma-stl-facade-more-toast="@MasterArticles.StlPreview_MapBuildingFacadeMoreToast"
+         data-ma-stl-facade-need-preview="@MasterArticles.StlPreview_MapBuildingFacadeNeedPreview"
+         data-ma-stl-facade-step-capture="@MasterArticles.StlPreview_MapBuildingFacadeStepCapture"
+         data-ma-stl-facade-pasted="@MasterArticles.StlPreview_MapBuildingFacadePasted"
+         data-ma-stl-facade-need-address="@MasterArticles.StlPreview_MapBuildingFacadeNeedAddress"
+         data-ma-stl-facade-searching="@MasterArticles.StlPreview_MapBuildingSearching"
+         data-ma-stl-facade-measure-click1="@maStr("StlPreview_MapBuildingFacadeMeasureClick1", "Cota en la foto: clic 1")"
+         data-ma-stl-facade-measure-click2="@maStr("StlPreview_MapBuildingFacadeMeasureClick2", "Clic 2 en la foto: fin de la cota")"
+         data-ma-stl-facade-measure-hint="@maStr("StlPreview_MapBuildingFacadeMeasureHint", "Cotas en la foto activas: 2 clics sobre la fachada")"
+         data-ma-stl-facade-measured="@MasterArticles.StlPreview_MapBuildingFacadeMeasured"
+         data-ma-stl-facade-measure-short="@MasterArticles.StlPreview_MapBuildingFacadeMeasureShort"
+         data-ma-stl-facade-measure-go-photo="@maStr("StlPreview_MapBuildingFacadeMeasureGoPhoto", "cota aplicada a Largo")"
+         data-ma-stl-facade-measure-use-capture="@maStr("StlPreview_MapBuildingFacadeMeasureUseCapture", "Alto: orienta la fachada y pulsa Capturar foto")"
+         data-ma-stl-facade-capture-measures-need-map="@maStr("StlPreview_MapBuildingFacadeCaptureMeasuresNeedMap", "Activando cotas Google en el mapa…")"
+         data-ma-stl-facade-capture-measures-ok="@maStr("StlPreview_MapBuildingFacadeCaptureMeasuresOk", "Medidas Google aplicadas")"
+         data-ma-stl-facade-dims-applied="@maStr("StlPreview_MapBuildingFacadeDimsApplied", "Cotas reconocidas y aplicadas")"
+         data-ma-stl-facade-measure-type-m="@maStr("StlPreview_MapBuildingFacadeMeasureTypeM", "Escribe los metros de esta cota y pulsa Aplicar")"
+         data-ma-stl-facade-sv-ready="@maStr("StlPreview_MapBuildingFacadeSvReady", "Street View listo: orienta la fachada y pulsa Capturar foto")"
+         data-ma-stl-facade-sv-missing="@maStr("StlPreview_MapBuildingFacadeSvMissing", "No hay Street View cerca. Prueba otra dirección.")"
+         data-ma-stl-facade-map-hint="@maStr("StlPreview_MapBuildingFacadeMapHint", "Mapa: navega o haz clic para elegir el punto, luego pulsa Foto")"
+         data-ma-stl-facade-map-picked="@maStr("StlPreview_MapBuildingFacadeMapPicked", "Punto marcado. Pulsa Foto para ver la fachada")"
+         data-ma-stl-facade-measure-need-photo="@maStr("StlPreview_MapBuildingFacadeMeasureNeedPhoto", "Pasa a Foto, orienta la fachada y entonces pulsa Medir")"
+         data-ma-stl-facade-measure-bad-m="@maStr("StlPreview_MapBuildingFacadeMeasureBadM", "Indica los metros de la referencia (número válido)")"
+         data-ma-stl-facade-need-cotas="@maStr("StlPreview_MapBuildingFacadeNeedCotas", "Pulsa Medir, marca dos puntos y escribe los metros antes de Capturar foto")">
+        <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="ma-stl-facade-capture-modal-title">@MasterArticles.StlPreview_MapBuildingFacadeTitle</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@MasterArticles.StlPreview_MapBuildingFormCancel"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-body-secondary mb-2">@MasterArticles.StlPreview_MapBuildingFacadeHint</p>
+                    <ol class="small mb-3 ps-3">
+                        <li>@MasterArticles.StlPreview_MapBuildingFacadeStep1</li>
+                        <li>@MasterArticles.StlPreview_MapBuildingFacadeStep2</li>
+                        <li>@MasterArticles.StlPreview_MapBuildingFacadeStep3</li>
+                        <li>@MasterArticles.StlPreview_MapBuildingFacadeStep4</li>
+                    </ol>
+                    <div class="d-flex flex-wrap gap-2 align-items-stretch mb-2">
+                        <input type="text" class="form-control form-control-sm flex-grow-1" id="ma-stl-facade-address" maxlength="200" autocomplete="street-address"
+                               placeholder="@MasterArticles.StlPreview_MapBuildingSearchPlaceholder"
+                               aria-label="@MasterArticles.StlPreview_MapBuildingDetailsAddress" />
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="ma-stl-facade-search-btn">@MasterArticles.StlPreview_MapBuildingSearchButton</button>
+                        <div class="btn-group btn-group-sm" role="group" aria-label="@maStr("StlPreview_MapBuildingFacadeViewToggle", "Vista mapa o foto")">
+                            <button type="button" class="btn btn-primary" id="ma-stl-facade-view-map">@maStr("StlPreview_MapBuildingFacadeViewMap", "Mapa")</button>
+                            <button type="button" class="btn btn-outline-primary" id="ma-stl-facade-view-photo">@maStr("StlPreview_MapBuildingFacadeViewPhoto", "Foto")</button>
+                        </div>
+                    </div>
+                    <div class="desing2-stl-facade-sv-wrap border rounded overflow-hidden mb-2 position-relative" id="ma-stl-facade-view-host">
+                        <div id="ma-stl-facade-map" class="desing2-stl-facade-map" role="application" aria-label="@maStr("StlPreview_MapBuildingFacadeViewMap", "Mapa")"></div>
+                        <div id="ma-stl-facade-streetview" class="desing2-stl-facade-streetview d-none" role="application" aria-label="Google Street View"></div>
+                        <button type="button" class="btn btn-sm btn-light desing2-stl-facade-goto-map d-none" id="ma-stl-facade-goto-map">
+                            ← @maStr("StlPreview_MapBuildingFacadeViewMap", "Mapa")
+                        </button>
+                        <button type="button" class="btn btn-sm btn-light desing2-stl-facade-goto-photo d-none" id="ma-stl-facade-goto-photo">
+                            @maStr("StlPreview_MapBuildingFacadeViewPhoto", "Foto") →
+                        </button>
+                        <div id="ma-stl-facade-measure-layer" class="desing2-stl-facade-measure-layer d-none" aria-hidden="true">
+                            <canvas id="ma-stl-facade-measure-canvas" aria-label="@maStr("StlPreview_MapBuildingFacadeMeasurePhotoHint", "Dos clics en la foto para marcar la cota")"></canvas>
+                            <div class="desing2-stl-facade-measure-layer__bar">
+                                <span class="small text-white" id="ma-stl-facade-measure-banner">@maStr("StlPreview_MapBuildingFacadeMeasureHint", "Dos clics en la foto y escribe los metros")</span>
+                                <div id="ma-stl-facade-measure-meters-wrap" class="desing2-stl-facade-measure-meters d-none">
+                                    <input type="text" class="form-control form-control-sm" id="ma-stl-facade-measure-meters"
+                                           inputmode="decimal" autocomplete="off" placeholder="m"
+                                           aria-label="@maStr("StlPreview_MapBuildingFacadeMeasureMetersAria", "Metros de la cota")" />
+                                    <button type="button" class="btn btn-sm btn-warning" id="ma-stl-facade-measure-apply">
+                                        @maStr("StlPreview_MapBuildingFacadeMeasureApply", "Aplicar")
+                                    </button>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-light" id="ma-stl-facade-measure-undo">
+                                    @maStr("StlPreview_MapBuildingFacadeMeasureUndo", "Quitar última")
+                                </button>
+                                <button type="button" class="btn btn-sm btn-light" id="ma-stl-facade-measure-back">
+                                    @maStr("StlPreview_MapBuildingFacadeMeasureBack", "Listo")
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="small text-body-secondary mb-2">@maStr("StlPreview_MapBuildingFacadeMetersFromGoogle", "Medir: dos clics en la foto, escribe los metros; la cota queda entre los puntos. Repite las que quieras. Luego Capturar foto.")</p>
+                    <input type="file" class="d-none" id="ma-stl-facade-files"
+                           accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple
+                           capture="environment" />
+                    <div id="ma-stl-facade-thumbs" class="desing2-stl-map-building-facade__thumbs d-flex flex-wrap gap-2 mb-3"></div>
+                    <div class="d-flex flex-wrap gap-2 mb-2" id="ma-stl-facade-actions-capture">
+                        <button type="button" class="btn btn-sm btn-warning" id="ma-stl-facade-measure-btn">
+                            <i class="icon-base ri ri-ruler-line" aria-hidden="true"></i>
+                            @maStr("StlPreview_MapBuildingFacadeMeasureBtn", "Medir")
+                        </button>
+                        <button type="button" class="btn btn-sm btn-primary" id="ma-stl-facade-capture-btn">
+                            <i class="icon-base ri ri-camera-line" aria-hidden="true"></i>
+                            @MasterArticles.StlPreview_MapBuildingFacadeCaptureAction
+                        </button>
+                        <button type="button" class="btn btn-sm btn-success" id="ma-stl-facade-import-btn" disabled>
+                            @MasterArticles.StlPreview_MapBuildingFacadeImport
+                        </button>
+                    </div>
+                    <span class="small text-body-secondary" id="ma-stl-facade-status"></span>
+                    <ul class="small mb-0 mt-1" id="ma-stl-facade-preview"></ul>
+                    <div id="ma-stl-facade-result" class="desing2-stl-facade-result border rounded p-3 mt-3 d-none">
+                        <div class="fw-semibold mb-2">@MasterArticles.StlPreview_MapBuildingFacadeResultTitle</div>
+                        <p class="small text-body-secondary mb-2">@MasterArticles.StlPreview_MapBuildingFacadeResultHint</p>
+                        <div id="ma-stl-facade-result-three" class="desing2-stl-facade-result__three border rounded mb-2" role="img" aria-label="@MasterArticles.StlPreview_MapBuildingFacadeResultTitle"></div>
+                        <ul class="small mb-2" id="ma-stl-facade-result-summary"></ul>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="ma-stl-facade-more-btn">
+                                @MasterArticles.StlPreview_MapBuildingFacadeMoreCaptures
+                            </button>
+                            <button type="button" class="btn btn-sm btn-success" id="ma-stl-facade-insert-btn">
+                                @MasterArticles.StlPreview_MapBuildingFacadeInsertDesign
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

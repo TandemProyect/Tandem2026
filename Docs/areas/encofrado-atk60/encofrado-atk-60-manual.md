@@ -69,7 +69,7 @@ En Desing el hueco se cierra con un tablón de madera: ≤ 0,15 m a lo largo, 0,
 
 - Con rigidizador: atado con gancho cierre y tuerca placa fija por la parte exterior del perfil. Rigidizadores 4 / 3 / 2. La junta contigua lleva una grapa más.
 - Con panel universal: gancho cierre y tuerca placa campana.
-- Desing usa los tipos 1 a 7 (`tapes-tipos.md`):
+- Desing usa los tipos 1 a 7 (`tapes-tipos.md`). Además, sin solape, `TapeS14` cierra cualquier espesor con rigidizador y gancho (`agente-tapes-atk60.md`). Con solape en un muro suelto no hay remate: cada tape sale entre 0,10 y 0,15 m cuando el paso lo permite.
 
 | Espesor | Sin solape | Con solape |
 |---------|------------|------------|
@@ -93,6 +93,7 @@ En Desing el hueco se cierra con un tablón de madera: ≤ 0,15 m a lo largo, 0,
 `PackAtk60LengthMm` (`Atk60WallsRepository.cs`):
 
 - n paneles de 2,70 + el mayor módulo final que quepa + el remate.
-- El remate no pasa de 0,15. Si sobra más, el módulo final sube un paso.
+- El remate mide menos de 0,15. El de 0,15 se absorbe subiendo el módulo final un paso (17/12/2026).
+- Con tape de solape en un muro suelto se empaqueta el largo de paneles ya alargado y el remate queda a 0 (`ExactWidthEndTape.TryOverlapPlan`). En esquina sigue el suplemento de antes.
 - Si el sobrante está entre 0,16 y 0,29, un 2,70 se abre en 2,55 + 0,30.
 - Extremo conectado: se recorta 450 mm (`ConnectedEndTrimMm`). La L usa `LCornerFormwork.AxisTrimMm`, la T `TryTCornerTrimMm` y la X `TryPlusCornerTrimMm`.

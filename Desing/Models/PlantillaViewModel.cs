@@ -48,6 +48,12 @@ namespace Desing.Models
         public string AttColor { get; set; } = "#349d7d";
 
         [StringLength(20)]
+        [RegularExpression(@"^$|^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$",
+            ErrorMessageResourceType = typeof(Desing.Resources.Plantilla),
+            ErrorMessageResourceName = "Val_LabelColorHexFormat")]
+        public string AttLabelColor { get; set; }
+
+        [StringLength(20)]
         public string AttLinkColor { get; set; }
 
         [StringLength(20)]

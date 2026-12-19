@@ -1561,8 +1561,11 @@
   <data name="StlPreview_Desing2RightMenuImageSketchAria" xml:space="preserve">
     <value>Import sketch from image — analyze and convert into walls</value>
   </data>
+  <data name="StlPreview_Desing2RightMenuFacadeCaptureAria" xml:space="preserve">
+    <value>Capture facade — map in the panel, measure, paste photos and insert solid</value>
+  </data>
   <data name="StlPreview_Desing2RightMenuMapBuildingAria" xml:space="preserve">
-    <value>Import building from 3D map — search address, select a building and insert walls with faces</value>
+    <value>Capture BIM — search address on 3D map, select a building and insert walls with faces</value>
   </data>
   <data name="StlPreview_Desing2RightMenuPlaceholder" xml:space="preserve">
     <value>Import a sketch or a map building, or toggle concrete mapping.</value>
@@ -2096,7 +2099,7 @@
     <value>Cancel</value>
   </data>
   <data name="StlPreview_MapBuildingFormHint" xml:space="preserve">
-    <value>Search centers the map. Search buildings loads selectable footprints (Cadastre/OSM). Then select one and import.</value>
+    <value>Search centers the map. Search buildings loads footprints (Cadastre/OSM). If none: Capture facade (measure, photo, solid).</value>
   </data>
   <data name="StlPreview_MapBuildingFormTitle" xml:space="preserve">
     <value>Building from map</value>
@@ -2136,6 +2139,267 @@
   </data>
   <data name="StlPreview_MapBuildingSelectedLabel" xml:space="preserve">
     <value>Selected: {0}</value>
+  </data>
+  <data name="StlPreview_MapBuildingDetailsTitle" xml:space="preserve">
+    <value>Building details</value>
+  </data>
+  <data name="StlPreview_MapBuildingDetailsEmpty" xml:space="preserve">
+    <value>Click a building on the map to see cadastre, height and floors.</value>
+  </data>
+  <data name="StlPreview_MapBuildingDetailsAddress" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="StlPreview_MapBuildingDetailsRc" xml:space="preserve">
+    <value>Cadastral ref.</value>
+  </data>
+  <data name="StlPreview_MapBuildingDetailsLevels" xml:space="preserve">
+    <value>Floors</value>
+  </data>
+  <data name="StlPreview_MapBuildingDetailsHeight" xml:space="preserve">
+    <value>Height (m)</value>
+  </data>
+  <data name="StlPreview_MapBuildingDetailsSource" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="StlPreview_MapBuildingDetailsHeightHint" xml:space="preserve">
+    <value>This height is applied to walls on import. You can edit it.</value>
+  </data>
+  <data name="StlPreview_MapBuildingDetailsHeightEstimated" xml:space="preserve">
+    <value>estimated (no OSM/Cadastre data)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeButton" xml:space="preserve">
+    <value>Capture facade</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeDimsButton" xml:space="preserve">
+    <value>Add dimensions</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeDimsHint" xml:space="preserve">
+    <value>Opens Google and explains how to measure there (real metres). Then type length / height / window here.</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeDimsGuide" xml:space="preserve">
+    <value>In Google: right-click → Measure distance. Note the metres and type them in Length or Window width. The photo has no scale.</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeGoogleHow" xml:space="preserve">
+    <value>How to measure in Google (real metres)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeGoogleHowBody" xml:space="preserve">
+    <value>1) Right-click an end → “Measure distance”. 2) Click the other end: Google shows metres. 3) Type that number in Length (facade) or Window width. Street View/Maps know the scale; our capture does not.</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeOpenMeasure" xml:space="preserve">
+    <value>Open Google to measure</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeStep1" xml:space="preserve">
+    <value>1. Search the address and navigate on Map; then switch to Photo (Street View)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeStep2" xml:space="preserve">
+    <value>2. On Photo: Measure → two clicks → type metres (dimension stays between the points). Repeat</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeViewMap" xml:space="preserve">
+    <value>Map</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeViewPhoto" xml:space="preserve">
+    <value>Photo</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMapHint" xml:space="preserve">
+    <value>Map: pan or click to pick the point, then press Photo</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMapPicked" xml:space="preserve">
+    <value>Point marked. Press Photo to see the facade</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeStep3" xml:space="preserve">
+    <value>3. Capture photo: takes the Street View shot, analyses it with your dimensions and builds the solid</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeStep4" xml:space="preserve">
+    <value>4. Import → review the result; if you dislike it, more captures; if OK, Insert into the design</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureMapLabel" xml:space="preserve">
+    <value>Map for measuring (2 clicks)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeSvReady" xml:space="preserve">
+    <value>Street View ready: aim at the facade and press Capture photo</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeSvMissing" xml:space="preserve">
+    <value>No Street View nearby. Try another address.</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeImport" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeResultTitle" xml:space="preserve">
+    <value>Solid result</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeResultHint" xml:space="preserve">
+    <value>3D viewer: orbit with the mouse. If it is not right, More captures; if OK, Insert into the design.</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMoreCaptures" xml:space="preserve">
+    <value>More captures</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeTitle" xml:space="preserve">
+    <value>Capture facade</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeHint" xml:space="preserve">
+    <value>Map and Photo. Measure: two points and metres, as many dimensions as you want. Capture photo analyses and builds the solid. Then Import.</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCaptureAction" xml:space="preserve">
+    <value>Capture photo</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeNeedAddress" xml:space="preserve">
+    <value>Type an address</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureLength" xml:space="preserve">
+    <value>Measure length</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureWindow" xml:space="preserve">
+    <value>Measure window</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureHint" xml:space="preserve">
+    <value>Two clicks on the facade photo</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureClick1" xml:space="preserve">
+    <value>Click 1 on the photo: start of measure</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureClick2" xml:space="preserve">
+    <value>Click 2 on the photo: end of measure</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureGoPhoto" xml:space="preserve">
+    <value>press Photo to capture the facade</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureTypeM" xml:space="preserve">
+    <value>Type the metres of this dimension and press Apply</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureHeight" xml:space="preserve">
+    <value>Measure height</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureWindowHeight" xml:space="preserve">
+    <value>Measure window height</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeWindowHeight" xml:space="preserve">
+    <value>Window height (m)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMetersFromGoogle" xml:space="preserve">
+    <value>Measure: two clicks on the photo, type metres; the dimension stays between the points. Repeat as needed. Then Capture photo.</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureBack" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeLocateMapLabel" xml:space="preserve">
+    <value>Location map</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasured" xml:space="preserve">
+    <value>Measured</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureShort" xml:space="preserve">
+    <value>Distance too short</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeInsertDesign" xml:space="preserve">
+    <value>Insert into design</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeNeedMore" xml:space="preserve">
+    <value>Not enough data: Capture photo again from another point</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeReadyInsert" xml:space="preserve">
+    <value>you can Insert into the design (click the plan like with BIM)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeReadyImport" xml:space="preserve">
+    <value>press Import to review the result</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeResultReady" xml:space="preserve">
+    <value>Review the result before inserting</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMoreToast" xml:space="preserve">
+    <value>Continue with more captures</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeNeedPreview" xml:space="preserve">
+    <value>Import first and review the result</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeStepCapture" xml:space="preserve">
+    <value>Aim Street View and press Capture photo</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadePasted" xml:space="preserve">
+    <value>Capture pasted</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCalibTitle" xml:space="preserve">
+    <value>Optional: check on the photo</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCalibHint" xml:space="preserve">
+    <value>Only if you already measured in Google: mark the same distance on the capture to double-check. The photo alone has no metres.</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMarkWindow" xml:space="preserve">
+    <value>Mark window</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMarkLength" xml:space="preserve">
+    <value>Mark length</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCalibClear" xml:space="preserve">
+    <value>Clear marks</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCalibPreset" xml:space="preserve">
+    <value>That distance is</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCalibMeters" xml:space="preserve">
+    <value>Metres for the mark</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCalibApply" xml:space="preserve">
+    <value>Apply dimension</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCalibNeedPoints" xml:space="preserve">
+    <value>Click twice on the photo (start and end of the measure)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCalibClick1" xml:space="preserve">
+    <value>Click 1: start of measure</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCalibClick2" xml:space="preserve">
+    <value>Click 2: end of measure</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCalibDone" xml:space="preserve">
+    <value>Dimension applied</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCaptures" xml:space="preserve">
+    <value>Facade captures</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCapturesHint" xml:space="preserve">
+    <value>Paste (Ctrl+V) or choose several photos of the same front. More photos help detect windows, doors and balconies.</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeAnalyze" xml:space="preserve">
+    <value>Analyze facade</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeAnalyzing" xml:space="preserve">
+    <value>Capturing facade (openings and protrusions)…</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeNeedCaptures" xml:space="preserve">
+    <value>Add at least one facade capture</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeNeedAnalyze" xml:space="preserve">
+    <value>Run Analyze facade first to detect openings</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeLength" xml:space="preserve">
+    <value>Length (m)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeHeight" xml:space="preserve">
+    <value>Height (m)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeThickness" xml:space="preserve">
+    <value>Thickness (m)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeWindow" xml:space="preserve">
+    <value>Window width (m)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeBays" xml:space="preserve">
+    <value>Bays along length</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeExtrapolate" xml:space="preserve">
+    <value>Extrapolate length</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeInsert" xml:space="preserve">
+    <value>Insert solid</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeNeedPlace" xml:space="preserve">
+    <value>Search an address first or pan the map to the facade location</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeOpened" xml:space="preserve">
+    <value>Google Maps opened — measure with Measure distance and paste the capture here</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeNeedMeasures" xml:space="preserve">
+    <value>Measure on the map (2 clicks) or type length / window width</value>
   </data>
   <data name="StlPreview_MapBuildingSuccess" xml:space="preserve">
     <value>Inserted {0} wall(s) with faces from building</value>

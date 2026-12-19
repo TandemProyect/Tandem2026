@@ -1561,8 +1561,11 @@
   <data name="StlPreview_Desing2RightMenuImageSketchAria" xml:space="preserve">
     <value>Importar boceto desde imagen — analizar y convertir en muros</value>
   </data>
+  <data name="StlPreview_Desing2RightMenuFacadeCaptureAria" xml:space="preserve">
+    <value>Captura fachada — mapa en el panel, medir, pegar fotos e insertar sólido</value>
+  </data>
   <data name="StlPreview_Desing2RightMenuMapBuildingAria" xml:space="preserve">
-    <value>Importar edificio desde mapa 3D — buscar dirección, seleccionar edificio e insertar muros con caras</value>
+    <value>Capturar BIM — buscar dirección en mapa 3D, seleccionar edificio e insertar muros con caras</value>
   </data>
   <data name="StlPreview_Desing2RightMenuPlaceholder" xml:space="preserve">
     <value>Importe un boceto o un edificio del mapa, o active el mapeo de hormigón.</value>
@@ -2096,7 +2099,7 @@
     <value>Cancelar</value>
   </data>
   <data name="StlPreview_MapBuildingFormHint" xml:space="preserve">
-    <value>Buscar centra el mapa. Buscar edificios carga huellas seleccionables (Catastro/OSM). Luego seleccione uno e importe.</value>
+    <value>Buscar centra el mapa. Buscar edificios carga huellas (Catastro/OSM). Si no hay huella: Capturar fachada (medir, foto, sólido).</value>
   </data>
   <data name="StlPreview_MapBuildingFormTitle" xml:space="preserve">
     <value>Edificio desde mapa</value>
@@ -2136,6 +2139,282 @@
   </data>
   <data name="StlPreview_MapBuildingSelectedLabel" xml:space="preserve">
     <value>Seleccionado: {0}</value>
+  </data>
+  <data name="StlPreview_MapBuildingDetailsTitle" xml:space="preserve">
+    <value>Datos del edificio</value>
+  </data>
+  <data name="StlPreview_MapBuildingDetailsEmpty" xml:space="preserve">
+    <value>Pulsa un edificio en el mapa para ver catastro, altura y plantas.</value>
+  </data>
+  <data name="StlPreview_MapBuildingDetailsAddress" xml:space="preserve">
+    <value>Dirección</value>
+  </data>
+  <data name="StlPreview_MapBuildingDetailsRc" xml:space="preserve">
+    <value>Ref. catastral</value>
+  </data>
+  <data name="StlPreview_MapBuildingDetailsLevels" xml:space="preserve">
+    <value>Plantas</value>
+  </data>
+  <data name="StlPreview_MapBuildingDetailsHeight" xml:space="preserve">
+    <value>Altura (m)</value>
+  </data>
+  <data name="StlPreview_MapBuildingDetailsSource" xml:space="preserve">
+    <value>Origen</value>
+  </data>
+  <data name="StlPreview_MapBuildingDetailsHeightHint" xml:space="preserve">
+    <value>Esta altura se aplica a los muros al importar. Puedes editarla.</value>
+  </data>
+  <data name="StlPreview_MapBuildingDetailsHeightEstimated" xml:space="preserve">
+    <value>estimada (sin dato OSM/Catastro)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeButton" xml:space="preserve">
+    <value>Capturar fachada</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeDimsButton" xml:space="preserve">
+    <value>Hacer cotas</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeDimsHint" xml:space="preserve">
+    <value>Te abre Google y te explica cómo medir allí (metros reales). Luego escribes largo / alto / ventana aquí.</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeDimsGuide" xml:space="preserve">
+    <value>En Google: clic derecho → Medir distancias. Anota los metros y escríbelos en Largo o Ancho ventana. La foto no tiene escala.</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeGoogleHow" xml:space="preserve">
+    <value>Cómo medir en Google (metros reales)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeGoogleHowBody" xml:space="preserve">
+    <value>1) Clic derecho en un extremo → «Medir distancias». 2) Clic en el otro extremo: Google muestra los metros. 3) Copia ese número en Largo (fachada) o Ancho ventana. Street View/Maps sí saben la escala; nuestra captura no.</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeOpenMeasure" xml:space="preserve">
+    <value>Abrir Google para medir</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeStep1" xml:space="preserve">
+    <value>1. Busca la dirección y navega en Mapa; luego pasa a Foto (Street View)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeStep2" xml:space="preserve">
+    <value>2. En Foto: Medir → dos clics → escribe metros (la cota queda entre los puntos). Repite</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeViewMap" xml:space="preserve">
+    <value>Mapa</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeViewPhoto" xml:space="preserve">
+    <value>Foto</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMapHint" xml:space="preserve">
+    <value>Mapa: navega o haz clic para elegir el punto, luego pulsa Foto</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMapPicked" xml:space="preserve">
+    <value>Punto marcado. Pulsa Foto para ver la fachada</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeStep3" xml:space="preserve">
+    <value>3. Capturar foto: toma Street View, analiza con tus cotas y arma el sólido</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeStep4" xml:space="preserve">
+    <value>4. Importar → ves el resultado; si no te gusta, más capturas; si sí, Insertar en el diseño</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureMapLabel" xml:space="preserve">
+    <value>Mapa para medir (2 clics)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeSvReady" xml:space="preserve">
+    <value>Street View listo: orienta la fachada y pulsa Capturar foto</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeSvMissing" xml:space="preserve">
+    <value>No hay Street View cerca. Prueba otra dirección.</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeImport" xml:space="preserve">
+    <value>Importar</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeResultTitle" xml:space="preserve">
+    <value>Resultado del sólido</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeResultHint" xml:space="preserve">
+    <value>Visor 3D: gira con el ratón. Si no te convence, Más capturas; si está bien, Insertar en el diseño.</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMoreCaptures" xml:space="preserve">
+    <value>Más capturas</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeTitle" xml:space="preserve">
+    <value>Captura fachada</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeHint" xml:space="preserve">
+    <value>Mapa y Foto. Medir: dos puntos y metros, tantas cotas como quieras. Capturar foto analiza y hace el sólido. Luego Importar.</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCaptureAction" xml:space="preserve">
+    <value>Capturar foto</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeNeedAddress" xml:space="preserve">
+    <value>Escribe una dirección</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureLength" xml:space="preserve">
+    <value>Medir largo</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureWindow" xml:space="preserve">
+    <value>Medir ventana</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureHint" xml:space="preserve">
+    <value>Dos clics en la foto de la fachada</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureClick1" xml:space="preserve">
+    <value>Clic 1 en la foto: inicio de la medida</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureClick2" xml:space="preserve">
+    <value>Clic 2 en la foto: fin de la medida</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureGoPhoto" xml:space="preserve">
+    <value>pulsa Foto para capturar la fachada</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureMapStrip" xml:space="preserve">
+    <value>Regla Google: 2 clics en el mapa (la foto no se va)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureTypeM" xml:space="preserve">
+    <value>Escribe los metros de esta cota y pulsa Aplicar</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureHeight" xml:space="preserve">
+    <value>Medir alto</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureWindowHeight" xml:space="preserve">
+    <value>Medir alto ventana</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeWindowHeight" xml:space="preserve">
+    <value>Alto ventana (m)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMetersFromGoogle" xml:space="preserve">
+    <value>Medir: dos clics en la foto, escribe los metros; la cota queda entre los puntos. Repite las que quieras. Luego Capturar foto.</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureUseCapture" xml:space="preserve">
+    <value>Alto edificio y alto ventana: orienta la fachada y pulsa Capturar foto</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeDimsApplied" xml:space="preserve">
+    <value>Cotas reconocidas y aplicadas</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureApply" xml:space="preserve">
+    <value>Aplicar</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureBadM" xml:space="preserve">
+    <value>Indica los metros de la referencia (número válido)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureBack" xml:space="preserve">
+    <value>Listo</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeLocateMapLabel" xml:space="preserve">
+    <value>Mapa de ubicación</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasured" xml:space="preserve">
+    <value>Medido</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMeasureShort" xml:space="preserve">
+    <value>Distancia demasiado corta</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeInsertDesign" xml:space="preserve">
+    <value>Insertar en el diseño</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeNeedMore" xml:space="preserve">
+    <value>Faltan datos: Capturar foto otra vez desde otro punto</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeReadyInsert" xml:space="preserve">
+    <value>puedes Insertar en el diseño (clic en el plano como con BIM)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeReadyImport" xml:space="preserve">
+    <value>pulsa Importar para ver el resultado</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeResultReady" xml:space="preserve">
+    <value>Revisa el resultado antes de insertar</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMoreToast" xml:space="preserve">
+    <value>Sigue con más capturas</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeNeedPreview" xml:space="preserve">
+    <value>Primero Importar y revisa el resultado</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeStepCapture" xml:space="preserve">
+    <value>Orienta Street View y pulsa Capturar foto</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadePasted" xml:space="preserve">
+    <value>Captura pegada</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCalibTitle" xml:space="preserve">
+    <value>Opcional: comprobar en la foto</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCalibHint" xml:space="preserve">
+    <value>Solo si ya mediste en Google: marca la misma distancia en la captura para revisar. La foto sola no da metros.</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMarkWindow" xml:space="preserve">
+    <value>Marcar ventana</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeMarkLength" xml:space="preserve">
+    <value>Marcar largo</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCalibClear" xml:space="preserve">
+    <value>Borrar marcas</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCalibPreset" xml:space="preserve">
+    <value>Esa distancia es</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCalibMeters" xml:space="preserve">
+    <value>Metros de la marca</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCalibApply" xml:space="preserve">
+    <value>Aplicar cota</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCalibNeedPoints" xml:space="preserve">
+    <value>Haz dos clics en la foto (inicio y fin de la medida)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCalibClick1" xml:space="preserve">
+    <value>Clic 1: inicio de la medida</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCalibClick2" xml:space="preserve">
+    <value>Clic 2: final de la medida</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCalibDone" xml:space="preserve">
+    <value>Cota aplicada</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCaptures" xml:space="preserve">
+    <value>Capturas de la fachada</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeCapturesHint" xml:space="preserve">
+    <value>Puedes pegar (Ctrl+V) o elegir varias fotos del mismo frente. Cuantas más, mejor detecta ventanas, puertas y balcones.</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeAnalyze" xml:space="preserve">
+    <value>Analizar fachada</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeNeedCaptures" xml:space="preserve">
+    <value>Añade al menos una captura de la fachada</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeNeedAnalyze" xml:space="preserve">
+    <value>Primero Analizar fachada para detectar huecos</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeLength" xml:space="preserve">
+    <value>Largo (m)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeHeight" xml:space="preserve">
+    <value>Alto (m)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeThickness" xml:space="preserve">
+    <value>Espesor (m)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeWindow" xml:space="preserve">
+    <value>Ancho ventana (m)</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeBays" xml:space="preserve">
+    <value>Nº vanos en el largo</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeExtrapolate" xml:space="preserve">
+    <value>Extrapolar largo</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeInsert" xml:space="preserve">
+    <value>Insertar sólido</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeNeedPlace" xml:space="preserve">
+    <value>Busca primero una dirección o mueve el mapa al lugar de la fachada</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeOpened" xml:space="preserve">
+    <value>Google Maps abierto — mide con Medir distancias y pega la captura aquí</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeNeedMeasures" xml:space="preserve">
+    <value>Mide en el mapa (2 clics) o escribe largo / ancho ventana</value>
+  </data>
+  <data name="StlPreview_MapBuildingFacadeAnalyzing" xml:space="preserve">
+    <value>Capturando fachada (huecos y salientes)…</value>
   </data>
   <data name="StlPreview_MapBuildingSuccess" xml:space="preserve">
     <value>Se insertaron {0} muro(s) con caras desde el edificio</value>

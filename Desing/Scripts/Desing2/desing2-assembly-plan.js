@@ -11,7 +11,7 @@ import { STLLoader } from '@masterarticles/STLLoader';
 import { assemblyFaceMatrix } from './desing2-assembly-view-frame.js?v=20261125a';
 import { assemblyDimChains, buildAssemblyDims } from './desing2-assembly-view-dims.js?v=20261126a';
 import { pieceKey, designSignature } from './desing2-assembly-sheet.js?v=20261202c';
-import { openSheetEditor } from './desing2-assembly-sheet-editor.js?v=20261216b';
+import { openSheetEditor } from './desing2-assembly-sheet-editor.js?v=20261219b';
 import { listCaptures, addCapture, deleteCapture, nextCaptureName, imageSize, windowCropRect, captureLongFor, cropDataUrl, capturedMmPerPx } from './desing2-assembly-captures.js?v=20261202b';
 
 const FRAME_HEX = 0xefb608;

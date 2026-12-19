@@ -368,7 +368,7 @@ check('hoja: aristas de la vista a mm de papel', has(function (e) { return e.t =
 check('hoja: cota como texto girado en su capa', has(function (e) { return e.t === 'text' && e.layer === 'COTAS' && e.text === '2,40' && e.rot === 90 && near(e.h, 5); }));
 check('hoja: imagen = marco + su nombre como texto', has(function (e) { return e.t === 'poly' && e.layer === 'IMAGENES' && e.pts[0][0] === 150; }) && has(function (e) { return e.t === 'text' && e.text === 'Captura'; }));
 check('borde: vista fuera de la hoja no sale', !has(function (e) { return e.t === 'text' && /Fuera/.test(e.text); }));
-check('hoja: sello y leyenda como texto (logo = texto)', has(function (e) { return e.text === 'Cliente Ñ' && e.layer === 'SELLO'; }) && has(function (e) { return e.text === 'LOGO'; }) && has(function (e) { return e.text === '4'; }));
+check('hoja: sello como texto (logo = texto), sin leyenda automática', has(function (e) { return e.text === 'Cliente Ñ' && e.layer === 'SELLO'; }) && has(function (e) { return e.text === 'LOGO'; }) && !has(function (e) { return e.text === 'Leyenda de paneles' || e.text === '4'; }));
 const dxf = X.toDxf(dr);
 check('dxf: R12 sin bloques', /AC1009/.test(dxf) && !/\r\nBLOCKS\r\n/.test(dxf) && !/\r\nINSERT\r\n/.test(dxf) && /\r\nEOF\r\n$/.test(dxf));
 check('dxf: Y invertida (origen abajo)', dxf.indexOf('LINE\r\n8\r\nVISTAS\r\n10\r\n20\r\n20\r\n' + (297 - 20) + '\r\n') >= 0);

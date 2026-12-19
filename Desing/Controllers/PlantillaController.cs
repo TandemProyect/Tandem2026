@@ -200,6 +200,7 @@ namespace Desing.Controllers
             var model = new PlantillaViewModel
             {
                 AttColor = "#349d7d",
+                AttLabelColor = "#349d7d",
                 AttLogo = PluginCadDeviceHelper.DefaultWordmarkVirtualPath,
                 AttFavicon = PluginCadDeviceHelper.DefaultMarkVirtualPath,
                 AttIsDefault = false,
@@ -274,6 +275,7 @@ namespace Desing.Controllers
                 AttBrandTextColor = string.IsNullOrWhiteSpace(model.AttBrandTextColor) ? null : model.AttBrandTextColor.Trim(),
                 AttBrandAccentColor = string.IsNullOrWhiteSpace(model.AttBrandAccentColor) ? "#f29100" : model.AttBrandAccentColor.Trim(),
                 AttColor = model.AttColor,
+                AttLabelColor = string.IsNullOrWhiteSpace(model.AttLabelColor) ? model.AttColor : model.AttLabelColor.Trim(),
                 AttLinkColor = string.IsNullOrWhiteSpace(model.AttLinkColor) ? null : model.AttLinkColor.Trim(),
                 AttLinkHoverColor = string.IsNullOrWhiteSpace(model.AttLinkHoverColor) ? "#6c757d" : model.AttLinkHoverColor.Trim(),
                 AttActiveLinkTextColor = string.IsNullOrWhiteSpace(model.AttActiveLinkTextColor) ? "#ffffff" : model.AttActiveLinkTextColor.Trim(),
@@ -338,6 +340,7 @@ namespace Desing.Controllers
                 AttBrandTextColor = entity.AttBrandTextColor ?? "",
                 AttBrandAccentColor = string.IsNullOrWhiteSpace(entity.AttBrandAccentColor) ? "#f29100" : entity.AttBrandAccentColor,
                 AttColor = entity.AttColor,
+                AttLabelColor = string.IsNullOrWhiteSpace(entity.AttLabelColor) ? (entity.AttColor ?? "") : entity.AttLabelColor,
                 AttLinkColor = entity.AttLinkColor ?? "",
                 AttLinkHoverColor = entity.AttLinkHoverColor ?? "#6c757d",
                 AttActiveLinkTextColor = entity.AttActiveLinkTextColor ?? "#ffffff",
@@ -431,6 +434,7 @@ namespace Desing.Controllers
             entity.AttBrandTextColor = string.IsNullOrWhiteSpace(model.AttBrandTextColor) ? null : model.AttBrandTextColor.Trim();
             entity.AttBrandAccentColor = string.IsNullOrWhiteSpace(model.AttBrandAccentColor) ? "#f29100" : model.AttBrandAccentColor.Trim();
             entity.AttColor = model.AttColor;
+            entity.AttLabelColor = string.IsNullOrWhiteSpace(model.AttLabelColor) ? model.AttColor : model.AttLabelColor.Trim();
             entity.AttLinkColor = string.IsNullOrWhiteSpace(model.AttLinkColor) ? null : model.AttLinkColor.Trim();
             entity.AttLinkHoverColor = string.IsNullOrWhiteSpace(model.AttLinkHoverColor) ? "#6c757d" : model.AttLinkHoverColor.Trim();
             entity.AttActiveLinkTextColor = string.IsNullOrWhiteSpace(model.AttActiveLinkTextColor) ? "#ffffff" : model.AttActiveLinkTextColor.Trim();
@@ -596,6 +600,13 @@ namespace Desing.Controllers
                 ModelState.AddModelError("AttColor", Plantilla.Val_MainColorHexFormat);
             }
 
+            ClearFieldErrors("AttLabelColor");
+            if (!string.IsNullOrWhiteSpace(model.AttLabelColor) &&
+                !HexColorRegex.IsMatch(model.AttLabelColor.Trim()))
+            {
+                ModelState.AddModelError("AttLabelColor", Plantilla.Val_LabelColorHexFormat);
+            }
+
             ClearFieldErrors("AttBrandAccentColor");
             if (string.IsNullOrWhiteSpace(model.AttBrandAccentColor))
             {
@@ -718,7 +729,8 @@ namespace Desing.Controllers
                 if (dump.IndexOf("Invalid column name", StringComparison.OrdinalIgnoreCase) >= 0 &&
                     (dump.IndexOf("AttBrand", StringComparison.OrdinalIgnoreCase) >= 0 ||
                      dump.IndexOf("AttLink", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                     dump.IndexOf("AttDesing2", StringComparison.OrdinalIgnoreCase) >= 0))
+                     dump.IndexOf("AttDesing2", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     dump.IndexOf("AttLabelColor", StringComparison.OrdinalIgnoreCase) >= 0))
                     return true;
             }
             catch { /* ignorar */ }
@@ -729,11 +741,13 @@ namespace Desing.Controllers
                 if (m.IndexOf("Invalid column name", StringComparison.OrdinalIgnoreCase) >= 0 &&
                     (m.IndexOf("AttBrand", StringComparison.OrdinalIgnoreCase) >= 0 ||
                      m.IndexOf("AttLink", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                     m.IndexOf("AttDesing2", StringComparison.OrdinalIgnoreCase) >= 0))
+                     m.IndexOf("AttDesing2", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     m.IndexOf("AttLabelColor", StringComparison.OrdinalIgnoreCase) >= 0))
                     return true;
                 if ((m.IndexOf("AttBrand", StringComparison.OrdinalIgnoreCase) >= 0 ||
                      m.IndexOf("AttLink", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                     m.IndexOf("AttDesing2", StringComparison.OrdinalIgnoreCase) >= 0) &&
+                     m.IndexOf("AttDesing2", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     m.IndexOf("AttLabelColor", StringComparison.OrdinalIgnoreCase) >= 0) &&
                     m.IndexOf("columna", StringComparison.OrdinalIgnoreCase) >= 0 &&
                     (m.IndexOf("válid", StringComparison.OrdinalIgnoreCase) >= 0 || m.IndexOf("valido", StringComparison.OrdinalIgnoreCase) >= 0))
                     return true;
@@ -745,13 +759,15 @@ namespace Desing.Controllers
                         var em = sql.Errors[i].Message ?? "";
                         if (em.IndexOf("AttBrand", StringComparison.OrdinalIgnoreCase) >= 0 ||
                             em.IndexOf("AttLink", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                            em.IndexOf("AttDesing2", StringComparison.OrdinalIgnoreCase) >= 0)
+                            em.IndexOf("AttDesing2", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            em.IndexOf("AttLabelColor", StringComparison.OrdinalIgnoreCase) >= 0)
                             return true;
                     }
                 }
                 if ((m.IndexOf("AttBrand", StringComparison.OrdinalIgnoreCase) >= 0 ||
                      m.IndexOf("AttLink", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                     m.IndexOf("AttDesing2", StringComparison.OrdinalIgnoreCase) >= 0) &&
+                     m.IndexOf("AttDesing2", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     m.IndexOf("AttLabelColor", StringComparison.OrdinalIgnoreCase) >= 0) &&
                     m.IndexOf("could not be set", StringComparison.OrdinalIgnoreCase) >= 0)
                     return true;
             }

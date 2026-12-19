@@ -1,152 +1,292 @@
 # -*- coding: utf-8 -*-
 """
-Alinea el fenólico con la cara del hormigón (Y≈0, como el 0,90 bueno) y
-regenera el GLB que usa el visor (frame + fenólico).
+Alinea paneles ATK-60 al punto de inserción del 0,90 (27904209).
+
+El 0,90 (GLB Y-up, espesor=Z):
+  marco   Z[≈15..135]
+  fenólico Z[0..15]
+Cara de hormigón en Z=0; el marco está 15 mm detrás.
+
+El 0,75 traía el marco en Z[0..120] (punto de inserción mal):
+  al ponerlos juntos el amarillo queda desplazado y el fenólico
+  parece hacia adentro respecto al vecino.
+
+Estrategia:
+  1) Separar por material si hace falta
+  2) Trasladar MARCO + FENÓLICO para que frame_zmin = 15 mm
+  3) Ajustar solo el fenólico a Z[0..15] e insets XY como el 0,90
+  4) Bakear transforms al exportar
 
   blender -b -P atk60_align_phenolic.py -- --measure
   blender -b -P atk60_align_phenolic.py -- --fix
 """
 from __future__ import print_function
 import os
-import sys
 import shutil
+import sys
 
 import bpy
 from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DESING = os.path.abspath(os.path.join(HERE, "..", ".."))
+GLB_DIR = os.path.join(DESING, "Content", "DesignTools", "Atk-60NewGeneration", "GLB")
 STL_DIR = os.path.join(DESING, "Content", "DesignTools", "Stl", "ATK60")
 NEW_STL = os.path.join(DESING, "Content", "DesignTools", "Atk-60NewGeneration", "STL")
-NEW_GLB = os.path.join(DESING, "Content", "DesignTools", "Atk-60NewGeneration", "GLB")
 
-# Cara del hormigón objetivo del fenólico (metros), como 27904209_F (max Y = 0).
-TARGET_FACE_M = 0.0
-TOL_MM = 1.5
+REF = "27904209"
+PHENOLIC_THICK_M = 0.015
+TOL_MM = 1.2
+BAK_SUFFIX = ".bak_before_align4"
 
-# Paneles planos (eje corto = espesor ~120 mm). Esquinas L aparte.
-FLAT_CODES = [
-    "27904209",  # 0,90 ref
-    "27754219",  # 0,75
-    "27104219",  # 0,75 regulable
-    "27604207",  # 0,60
-    "27454206",  # 0,45
-    "27304205",  # 0,30
-    "24904240",
+FLAT = [
+    "27754219",
+    "27104219",
     "24754224",
+    "12754120",
+    "27304205",
+    "24304244",
+    "12304211",
+    "27604207",
+    "27454206",
+    "24904240",
     "24604242",
     "24454243",
-    "24304244",
     "12904215",
-    "12754120",
     "12604213",
     "12454212",
-    "12304211",
-    # Variantes T (STL; el GLB del visor es el código sin T)
-    "27904209T",
-    "27604207T",
-    "27454206T",
-    "27304205T",
-    "24904240T",
-    "24604242T",
-    "24454243T",
-    "24304244T",
-    "12904215T",
-    "12604213T",
-    "12454212T",
-    "12304211T",
-]
-
-# Esquinas: fenólico en dos caras; alinear max X e Y a 0 si están cerca.
-CORNER_CODES = [
-    "E27004210",
-    "E24004217",
-    "E12004216",
 ]
 
 
-def resolve_stl(code, phenolic=False):
-    name = code + ("_F.stl" if phenolic else ".stl")
-    for d in (STL_DIR, NEW_STL):
-        p = os.path.join(d, name)
-        if os.path.isfile(p):
-            return p
-    return None
-
-
-def clear_scene():
+def clear():
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
-    for block in (bpy.data.meshes, bpy.data.materials, bpy.data.images):
-        for b in list(block):
-            block.remove(b)
+    for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.images):
+        for b in list(coll):
+            try:
+                coll.remove(b)
+            except Exception:
+                pass
 
 
-def import_stl(path):
-    before = set(bpy.data.objects)
-    if hasattr(bpy.ops.wm, "stl_import"):
-        bpy.ops.wm.stl_import(filepath=path)
-    else:
-        bpy.ops.import_mesh.stl(filepath=path)
-    added = [o for o in bpy.data.objects if o not in before]
-    if not added:
-        raise RuntimeError("No se importó " + path)
-    obj = added[0]
-    bpy.context.view_layer.objects.active = obj
-    obj.select_set(True)
-    return obj
-
-
-def world_bbox(obj):
-    corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
-    mn = Vector((min(c.x for c in corners), min(c.y for c in corners), min(c.z for c in corners)))
-    mx = Vector((max(c.x for c in corners), max(c.y for c in corners), max(c.z for c in corners)))
+def bb(obj):
+    cs = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+    mn = Vector((min(c.x for c in cs), min(c.y for c in cs), min(c.z for c in cs)))
+    mx = Vector((max(c.x for c in cs), max(c.y for c in cs), max(c.z for c in cs)))
     return mn, mx
 
 
-def short_axis(mn, mx):
-    size = mx - mn
-    return min(range(3), key=lambda i: size[i])
+def tag_of(obj):
+    t = (obj.name or "").lower()
+    if obj.data:
+        t += " " + (obj.data.name or "").lower()
+    for s in obj.material_slots:
+        if s.material and s.material.name:
+            t += " " + s.material.name.lower()
+    return t
 
 
-def export_stl(obj, path):
+def mat_is_phenolic(name):
+    t = (name or "").lower()
+    return any(k in t for k in ("fenol", "phenol", "fondo", "tablero", "ply", "madera", "infill"))
+
+
+def mat_is_frame(name):
+    t = (name or "").lower()
+    return any(k in t for k in ("estruct", "struct", "frame", "marco", "bastidor", "perfil"))
+
+
+def is_phenolic_obj(obj):
+    t = tag_of(obj)
+    return any(k in t for k in ("fenol", "phenol", "fondo", "tablero", "ply", "madera", "infill"))
+
+
+def is_frame_obj(obj):
+    t = tag_of(obj)
+    return any(k in t for k in ("estruct", "struct", "frame", "marco", "bastidor", "perfil"))
+
+
+def import_glb(path):
+    clear()
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path)
+    return [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
+
+
+def separate_by_material(meshes):
+    out = list(meshes)
+    for obj in list(meshes):
+        if not obj.data or len(obj.material_slots) < 2:
+            continue
+        names = [(s.material.name if s.material else "") for s in obj.material_slots]
+        if not (any(mat_is_phenolic(n) for n in names) and any(mat_is_frame(n) for n in names)):
+            continue
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.separate(type="MATERIAL")
+        bpy.ops.object.mode_set(mode="OBJECT")
+        out = [o for o in bpy.data.objects if o.type == "MESH"]
+    return out
+
+
+def split_parts(meshes):
+    meshes = separate_by_material(meshes)
+    ph = [o for o in meshes if is_phenolic_obj(o)]
+    fr = [o for o in meshes if is_frame_obj(o) and o not in ph]
+    if ph and fr:
+        return ph, fr, meshes
+    scored = []
+    for o in meshes:
+        mn, mx = bb(o)
+        thin = min(mx.x - mn.x, mx.y - mn.y, mx.z - mn.z)
+        scored.append((thin, o))
+    scored.sort(key=lambda t: t[0])
+    if len(scored) >= 2 and scored[0][0] < 0.04:
+        return [scored[0][1]], [scored[-1][1]], meshes
+    return [], [], meshes
+
+
+def union_bb(objs):
+    mns, mxs = [], []
+    for o in objs:
+        mn, mx = bb(o)
+        mns.append(mn)
+        mxs.append(mx)
+    mn = Vector((min(v.x for v in mns), min(v.y for v in mns), min(v.z for v in mns)))
+    mx = Vector((max(v.x for v in mxs), max(v.y for v in mxs), max(v.z for v in mxs)))
+    return mn, mx
+
+
+def detect_thick_axis(fr, ph):
+    fmn, fmx = union_bb(fr)
+    pmn, pmx = union_bb(ph)
+    fex = (fmx.x - fmn.x, fmx.y - fmn.y, fmx.z - fmn.z)
+    pex = (pmx.x - pmn.x, pmx.y - pmn.y, pmx.z - pmn.z)
+    best = None
+    for axis in range(3):
+        if pex[axis] < 0.05 and fex[axis] > 0.06:
+            score = abs(pex[axis] - 0.015) + abs(fex[axis] - 0.120)
+            if best is None or score < best[0]:
+                best = (score, axis)
+    if best:
+        return best[1]
+    return min(range(3), key=lambda i: pex[i])
+
+
+def load_parts(path):
+    return split_parts(import_glb(path))
+
+
+def measure_glb(code):
+    path = os.path.join(GLB_DIR, code + ".glb")
+    if not os.path.isfile(path):
+        return None
+    ph, fr, allm = load_parts(path)
+    if not ph or not fr:
+        return {"code": code, "error": "no-split", "n": len(allm)}
+    axis = detect_thick_axis(fr, ph)
+    fmn, fmx = union_bb(fr)
+    pmn, pmx = union_bb(ph)
+    # Tras import Blender: hormigón hacia +eje (fen_max / frame_max del 0,90)
+    # 0,90: fen[-15..0] frame[-135..-15] → frame_max≈-15, fen_max≈0, over≈+15
+    over = (pmx[axis] - fmx[axis]) * 1000.0
+    # Punto de inserción: frame_max debe ser ≈ -15 mm (como 0,90)
+    frame_face = fmx[axis] * 1000.0
+    fen_face = pmx[axis] * 1000.0
+    other = [i for i in range(3) if i != axis]
+    a, b = other
+    ok = (
+        abs(over - 15.0) < TOL_MM
+        and abs(frame_face - (-15.0)) < TOL_MM
+        and abs(fen_face) < TOL_MM
+    )
+    return {
+        "code": code,
+        "ok": ok,
+        "axis": "XYZ"[axis],
+        "thick_axis": axis,
+        "over_mm": over,
+        "frame_face_mm": frame_face,
+        "fen_face_mm": fen_face,
+        "fen": (pmn[axis] * 1000, pmx[axis] * 1000),
+        "frame": (fmn[axis] * 1000, fmx[axis] * 1000),
+        "inset_amin": (pmn[a] - fmn[a]) * 1000,
+        "inset_amax": (fmx[a] - pmx[a]) * 1000,
+        "inset_bmin": (pmn[b] - fmn[b]) * 1000,
+        "inset_bmax": (fmx[b] - pmx[b]) * 1000,
+        "fmn": fmn,
+        "fmx": fmx,
+        "pmn": pmn,
+        "pmx": pmx,
+    }
+
+
+def print_m(r):
+    if not r:
+        print("MISSING")
+        return
+    if r.get("error"):
+        print(r["code"], r["error"])
+        return
+    flag = "OK" if r["ok"] else "MAL"
+    print(
+        "%s %s axis=%s over=%.1f frameFace=%.1f fenFace=%.1f fen[%.1f..%.1f] frame[%.1f..%.1f] insetA[%.1f..%.1f] insetB[%.1f..%.1f]"
+        % (
+            r["code"],
+            flag,
+            r["axis"],
+            r["over_mm"],
+            r["frame_face_mm"],
+            r["fen_face_mm"],
+            r["fen"][0],
+            r["fen"][1],
+            r["frame"][0],
+            r["frame"][1],
+            r["inset_amin"],
+            r["inset_amax"],
+            r["inset_bmin"],
+            r["inset_bmax"],
+        )
+    )
+
+
+def ensure_bak(path, suffix=BAK_SUFFIX):
+    bak = path + suffix
+    if os.path.isfile(path) and not os.path.isfile(bak):
+        shutil.copy2(path, bak)
+    return bak
+
+
+def rename_parts(ph, fr):
+    for o in fr:
+        o.name = "estructura"
+        if o.data:
+            o.data.name = "estructura"
+        for s in o.material_slots:
+            if s.material:
+                s.material.name = "estructura"
+    for o in ph:
+        o.name = "fenolico"
+        if o.data:
+            o.data.name = "fenolico"
+        for s in o.material_slots:
+            if s.material:
+                s.material.name = "fenolico"
+
+
+def export_glb(path, objs):
+    # Bake location into mesh
     bpy.ops.object.select_all(action="DESELECT")
-    obj.select_set(True)
-    bpy.context.view_layer.objects.active = obj
-    if hasattr(bpy.ops.wm, "stl_export"):
-        bpy.ops.wm.stl_export(filepath=path, export_selected_objects=True, ascii_format=False)
-    else:
-        bpy.ops.export_mesh.stl(filepath=path, use_selection=True, ascii=False)
-
-
-def ensure_material(name, color):
-    mat = bpy.data.materials.get(name)
-    if mat is None:
-        mat = bpy.data.materials.new(name=name)
-    mat.use_nodes = True
-    bsdf = mat.node_tree.nodes.get("Principled BSDF")
-    if bsdf:
-        bsdf.inputs["Base Color"].default_value = (color[0], color[1], color[2], 1.0)
-    return mat
-
-
-def export_glb(frame_obj, fen_obj, path):
+    for o in objs:
+        o.select_set(True)
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     bpy.ops.object.select_all(action="DESELECT")
-    frame_obj.select_set(True)
-    fen_obj.select_set(True)
-    bpy.context.view_layer.objects.active = frame_obj
-    # Nombres que reconoce el visor
-    frame_obj.name = "estructura"
-    fen_obj.name = "fenolico"
-    if frame_obj.data:
-        frame_obj.data.name = "estructura"
-    if fen_obj.data:
-        fen_obj.data.name = "fenolico"
-    frame_obj.data.materials.clear()
-    fen_obj.data.materials.clear()
-    frame_obj.data.materials.append(ensure_material("estructura", (0.94, 0.71, 0.03)))
-    fen_obj.data.materials.append(ensure_material("fenolico", (0.10, 0.09, 0.09)))
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
     bpy.ops.export_scene.gltf(
         filepath=path,
         export_format="GLB",
@@ -155,219 +295,242 @@ def export_glb(frame_obj, fen_obj, path):
     )
 
 
-def measure_flat(code):
-    frame_p = resolve_stl(code, False)
-    fen_p = resolve_stl(code, True)
-    if not frame_p or not fen_p:
-        return None
-    clear_scene()
-    frame = import_stl(frame_p)
-    fmn, fmx = world_bbox(frame)
-    clear_scene()
-    fen = import_stl(fen_p)
-    pmn, pmx = world_bbox(fen)
-    axis = short_axis(fmn, fmx)
-    return {
-        "code": code,
-        "frame": frame_p,
-        "fen": fen_p,
-        "axis": axis,
-        "frame_max": fmx[axis],
-        "fen_max": pmx[axis],
-        "delta_mm": (TARGET_FACE_M - pmx[axis]) * 1000.0,  # >0 = hay que sacar el fenólico
-        "recess_mm": (TARGET_FACE_M - pmx[axis]) * 1000.0,
-    }
+def restore_prefer_bak3(code):
+    """Si existe bak_before_align3 (estado previo al fix relativo), usarlo de base."""
+    path = os.path.join(GLB_DIR, code + ".glb")
+    bak3 = path + ".bak_before_align3"
+    if os.path.isfile(bak3):
+        ensure_bak(path)  # guarda el actual como align4
+        shutil.copy2(bak3, path)
+        print("RESTORE", code, "from bak_before_align3")
+        return True
+    return False
 
 
-def print_flat(r):
-    if not r:
-        return
-    ax = "XYZ"[r["axis"]]
-    d = r["recess_mm"]
-    tag = "OK"
-    if d > TOL_MM:
-        tag = "MAL (hacia adentro %.1f mm)" % d
-    elif d < -TOL_MM:
-        tag = "MAL (hacia fuera %.1f mm)" % (-d)
+def fix_glb(code):
+    path = os.path.join(GLB_DIR, code + ".glb")
+    if not os.path.isfile(path):
+        print("MISSING", code)
+        return False
+
+    # Partir del bak3 si existe (geometría original / pre-vuelo relativo)
+    restore_prefer_bak3(code)
+
+    r = measure_glb(code)
+    if not r or r.get("error"):
+        print("SKIP", code, r.get("error") if r else "missing")
+        return False
+
+    axis = r["thick_axis"]
+    fmn, fmx = r["fmn"], r["fmx"]
+    pmn, pmx = r["pmn"], r["pmx"]
+
+    # 1) Desplazar TODO (marco+fenólico) para frame_max = -15 mm (inserción como 0,90)
+    target_frame_max = -PHENOLIC_THICK_M
+    shift_all = Vector((0.0, 0.0, 0.0))
+    shift_all[axis] = target_frame_max - fmx[axis]
+
+    # 2) Tras el shift_all, el fenólico aún puede estar mal relativo.
+    #    Target final: fen_max = 0, fen atrás en frame_max (= -15)
+    #    Aplicamos shift_all a los números virtuales:
+    pmx_after = pmx[axis] + shift_all[axis]
+    pmn_after = pmn[axis] + shift_all[axis]
+    fmn_after_x = {i: fmn[i] + (shift_all[i] if i == axis else 0.0) for i in range(3)}
+    # shift solo fenólico en espesor
+    shift_ph = Vector((0.0, 0.0, 0.0))
+    shift_ph[axis] = 0.0 - pmx_after  # fen_max -> 0
+
+    # 3) Insets en planta: pmn = fmn en los otros ejes (como 0,90)
+    for a in range(3):
+        if a == axis:
+            continue
+        # fmn no cambia en ejes no-espesor con shift_all solo en axis
+        shift_ph[a] = fmn[a] - (pmn[a] + 0.0)
+
+    total_ph = shift_all + shift_ph
+    total_fr = shift_all
+
+    need = max(
+        abs(total_ph.x), abs(total_ph.y), abs(total_ph.z),
+        abs(total_fr.x), abs(total_fr.y), abs(total_fr.z),
+    ) * 1000.0
+    if need < TOL_MM and r["ok"]:
+        print("OK", code, "ya como 0,90")
+        return False
+
+    ph, fr, _ = load_parts(path)
+    if not ph or not fr:
+        print("SKIP", code, "no-split fix")
+        return False
+
+    ensure_bak(path)
+    for o in fr:
+        o.location += total_fr
+    for o in ph:
+        o.location += total_ph
+    bpy.context.view_layer.update()
+    rename_parts(ph, fr)
+    export_glb(path, fr + ph)
     print(
-        "%s  eje=%s  fen_max=%.2f mm  %s"
-        % (r["code"], ax, r["fen_max"] * 1000.0, tag)
+        "FIXED GLB",
+        code,
+        "frame_shift_mm (%.2f, %.2f, %.2f) fen_shift_mm (%.2f, %.2f, %.2f) was frameFace=%.1f over=%.1f"
+        % (
+            total_fr.x * 1000,
+            total_fr.y * 1000,
+            total_fr.z * 1000,
+            total_ph.x * 1000,
+            total_ph.y * 1000,
+            total_ph.z * 1000,
+            r["frame_face_mm"],
+            r["over_mm"],
+        ),
     )
+    return True
 
 
-def fix_flat(code):
-    frame_p = resolve_stl(code, False)
-    fen_p = resolve_stl(code, True)
-    if not frame_p or not fen_p:
-        print("SKIP", code)
+def resolve_fen_stl(code):
+    for d in (NEW_STL, STL_DIR):
+        p = os.path.join(d, code + "_F.stl")
+        if os.path.isfile(p):
+            yield p
+
+
+def resolve_frame_stl(code):
+    paths = []
+    for d in (NEW_STL, STL_DIR):
+        p = os.path.join(d, code + ".stl")
+        if os.path.isfile(p):
+            paths.append(p)
+    return paths
+
+
+def restore_stl_bak3(path):
+    bak3 = path + ".bak_before_align3"
+    if os.path.isfile(bak3):
+        ensure_bak(path)
+        shutil.copy2(bak3, path)
+        return True
+    return False
+
+
+def fix_stl(code):
+    """STL espesor=Y. Target como 0,90: frame_maxY=-15, fen Y[-15..0]."""
+    frame_paths = resolve_frame_stl(code)
+    fen_paths = list(resolve_fen_stl(code))
+    if not frame_paths or not fen_paths:
         return False
 
-    clear_scene()
-    frame = import_stl(frame_p)
-    fmn, fmx = world_bbox(frame)
-    axis = short_axis(fmn, fmx)
+    # Restaurar bak3 de fenólicos si existen
+    for fp in fen_paths:
+        restore_stl_bak3(fp)
 
-    clear_scene()
-    fen = import_stl(fen_p)
-    pmn, pmx = world_bbox(fen)
-    delta = TARGET_FACE_M - pmx[axis]
-    if abs(delta) * 1000.0 < TOL_MM:
-        print("OK", code, "fen_max=%.2f mm" % (pmx[axis] * 1000.0))
-        # Aun así regenerar GLB si falta
-        rebuild_glb = True
-    else:
-        shift = Vector((0, 0, 0))
-        shift[axis] = delta
-        fen.location += shift
-        bpy.context.view_layer.update()
-        bak = fen_p + ".bak_before_align"
-        if not os.path.isfile(bak):
-            shutil.copy2(fen_p, bak)
-        # Si el _F está solo en NewGeneration, también copiar al Stl/ATK60 si hay marco allí
-        export_stl(fen, fen_p)
-        # Si hay copia en la otra carpeta, actualizarla
-        other = None
-        if fen_p.startswith(STL_DIR):
-            other = os.path.join(NEW_STL, os.path.basename(fen_p))
+    # Usar el primer frame como referencia de cotas
+    clear()
+    before = set(bpy.data.objects)
+    bpy.ops.wm.stl_import(filepath=frame_paths[0])
+    fr0 = [o for o in bpy.data.objects if o not in before][0]
+    fmn0, fmx0 = bb(fr0)
+
+    # shift del marco: frame_max -> -15
+    frame_dy = -PHENOLIC_THICK_M - fmx0.y
+
+    changed = False
+    # Mover todos los .stl de marco
+    for fpath in frame_paths:
+        clear()
+        before = set(bpy.data.objects)
+        bpy.ops.wm.stl_import(filepath=fpath)
+        fr = [o for o in bpy.data.objects if o not in before][0]
+        _, fmx = bb(fr)
+        dy = -PHENOLIC_THICK_M - fmx.y
+        if abs(dy) * 1000 < TOL_MM:
+            print("OK STL frame", os.path.basename(fpath))
         else:
-            other = os.path.join(STL_DIR, os.path.basename(fen_p))
-        if other and os.path.isdir(os.path.dirname(other)):
-            export_stl(fen, other)
-        print("FIXED STL", code, "shift %.2f mm en %s -> fen_max=0" % (delta * 1000.0, "XYZ"[axis]))
-        rebuild_glb = True
-
-    if rebuild_glb:
-        clear_scene()
-        frame = import_stl(frame_p)
-        fen = import_stl(fen_p)
-        # Reaplicar el mismo shift si acabamos de exportar (ya está en el fichero)
-        pmn, pmx = world_bbox(fen)
-        delta2 = TARGET_FACE_M - pmx[axis]
-        if abs(delta2) * 1000.0 >= 0.5:
-            shift = Vector((0, 0, 0))
-            shift[axis] = delta2
-            fen.location += shift
+            ensure_bak(fpath)
+            fr.location.y += dy
             bpy.context.view_layer.update()
-        glb_path = os.path.join(NEW_GLB, code + ".glb")
-        bak_glb = glb_path + ".bak_before_align"
-        if os.path.isfile(glb_path) and not os.path.isfile(bak_glb):
-            shutil.copy2(glb_path, bak_glb)
-        export_glb(frame, fen, glb_path)
-        print("FIXED GLB", code, "->", glb_path)
-    return True
+            bpy.ops.object.select_all(action="DESELECT")
+            fr.select_set(True)
+            bpy.context.view_layer.objects.active = fr
+            if hasattr(bpy.ops.wm, "stl_export"):
+                bpy.ops.wm.stl_export(filepath=fpath, export_selected_objects=True, ascii_format=False)
+            else:
+                bpy.ops.export_mesh.stl(filepath=fpath, use_selection=True, ascii=False)
+            print("FIXED STL frame", os.path.basename(fpath), "dy_mm=%.2f" % (dy * 1000))
+            changed = True
 
+    # Fenólicos: tras shift de marco, target fen_max=0, insets X/Z a fmn
+    # Recalcular fmn del frame ya objetivo
+    target_fmn = Vector((fmn0.x, fmn0.y + frame_dy, fmn0.z))
+    target_fmx_y = -PHENOLIC_THICK_M
 
-def fix_corner(code):
-    """Esquina L: fenólico en X≈0 e Y≈0. Acerca max X e Y a 0 si están metidos."""
-    frame_p = resolve_stl(code, False)
-    fen_p = resolve_stl(code, True)
-    if not frame_p or not fen_p:
-        print("SKIP corner", code)
-        return False
-    clear_scene()
-    fen = import_stl(fen_p)
-    pmn, pmx = world_bbox(fen)
-    # Caras del hormigón de la L: X=0 e Y=0 (docs esquina-L)
-    sx = -pmn.x if abs(pmn.x) < abs(pmx.x) else -pmx.x  # no: queremos pmin o pmax cerca de 0
-    # Si min X está cerca de 0, esa es la cara; si max X cerca de 300, la cara es min X=0.
-    shift = Vector((0, 0, 0))
-    # Cara X=0: usar el extremo más cercano a 0
-    if abs(pmn.x) < abs(pmx.x):
-        # min es la cara
-        if abs(pmn.x) > 0.0005:
-            shift.x = -pmn.x
-    else:
-        if abs(pmx.x) > 0.0005:
-            shift.x = -pmx.x
-    if abs(pmn.y) < abs(pmx.y):
-        if abs(pmn.y) > 0.0005:
-            shift.y = -pmn.y
-    else:
-        if abs(pmx.y) > 0.0005:
-            shift.y = -pmx.y
-
-    # Para E270: phenolic max X=291.8, frame 300 — la cara exterior de la pata no es Y.
-    # Docs: fenólico en X=0 e Y=0. Alinear min X y min Y a 0.
-    shift = Vector((-pmn.x, -pmn.y, 0))
-    if abs(shift.x) * 1000 < TOL_MM and abs(shift.y) * 1000 < TOL_MM:
-        print("OK corner", code, "minXY=%.2f,%.2f mm" % (pmn.x * 1000, pmn.y * 1000))
-    else:
-        fen.location += shift
+    for fen_path in fen_paths:
+        clear()
+        before = set(bpy.data.objects)
+        bpy.ops.wm.stl_import(filepath=fen_path)
+        ph = [o for o in bpy.data.objects if o not in before][0]
+        pmn, pmx = bb(ph)
+        dx = target_fmn.x - pmn.x
+        dy = 0.0 - pmx.y  # fen_max -> 0
+        dz = target_fmn.z - pmn.z
+        shift = Vector((dx, dy, dz))
+        if max(abs(shift.x), abs(shift.y), abs(shift.z)) * 1000 < TOL_MM:
+            print("OK STL fen", os.path.basename(fen_path))
+            continue
+        ensure_bak(fen_path)
+        ph.location += shift
         bpy.context.view_layer.update()
-        bak = fen_p + ".bak_before_align"
-        if not os.path.isfile(bak):
-            shutil.copy2(fen_p, bak)
-        export_stl(fen, fen_p)
-        other = os.path.join(NEW_STL if fen_p.startswith(STL_DIR) else STL_DIR, os.path.basename(fen_p))
-        if os.path.isdir(os.path.dirname(other)):
-            export_stl(fen, other)
+        bpy.ops.object.select_all(action="DESELECT")
+        ph.select_set(True)
+        bpy.context.view_layer.objects.active = ph
+        if hasattr(bpy.ops.wm, "stl_export"):
+            bpy.ops.wm.stl_export(filepath=fen_path, export_selected_objects=True, ascii_format=False)
+        else:
+            bpy.ops.export_mesh.stl(filepath=fen_path, use_selection=True, ascii=False)
         print(
-            "FIXED corner STL",
-            code,
-            "shiftXY %.2f,%.2f mm" % (shift.x * 1000, shift.y * 1000),
+            "FIXED STL fen",
+            os.path.basename(fen_path),
+            "shift_mm (%.2f, %.2f, %.2f)" % (dx * 1000, dy * 1000, dz * 1000),
         )
-
-    clear_scene()
-    frame = import_stl(frame_p)
-    fen = import_stl(fen_p)
-    # Reaplicar si el fichero aún no está en 0
-    pmn, pmx = world_bbox(fen)
-    shift2 = Vector((-pmn.x, -pmn.y, 0))
-    if abs(shift2.x) * 1000 >= 0.5 or abs(shift2.y) * 1000 >= 0.5:
-        fen.location += shift2
-        bpy.context.view_layer.update()
-    glb_path = os.path.join(NEW_GLB, code + ".glb")
-    bak_glb = glb_path + ".bak_before_align"
-    if os.path.isfile(glb_path) and not os.path.isfile(bak_glb):
-        shutil.copy2(glb_path, bak_glb)
-    if os.path.isfile(glb_path) or True:
-        export_glb(frame, fen, glb_path)
-        print("FIXED corner GLB", code, "->", glb_path)
-    return True
+        changed = True
+    return changed
 
 
 def parse_args():
     argv = sys.argv
     if "--" in argv:
-        argv = argv[argv.index("--") + 1 :]
-    else:
-        argv = []
-    return argv
+        return argv[argv.index("--") + 1 :]
+    return []
 
 
 def main():
     args = parse_args()
     mode = "fix" if "--fix" in args else "measure"
-    print("STL_DIR", STL_DIR)
+    print("GLB_DIR", GLB_DIR)
     print("mode", mode)
-    print("TARGET fen_max = 0 mm (cara hormigón)")
 
-    print("--- PLANOS ---")
-    for code in FLAT_CODES:
-        r = measure_flat(code)
-        if not r:
-            print("MISSING", code)
-            continue
-        print_flat(r)
+    print("--- REF ---")
+    print_m(measure_glb(REF))
+    print("--- FLAT ---")
+    for code in FLAT:
+        print_m(measure_glb(code))
 
-    if mode == "fix":
-        print("--- FIX PLANOS ---")
-        for code in FLAT_CODES:
-            if not resolve_stl(code, True):
-                print("MISSING", code)
-                continue
-            fix_flat(code)
-        print("--- FIX ESQUINAS ---")
-        for code in CORNER_CODES:
-            if not resolve_stl(code, True):
-                print("MISSING corner", code)
-                continue
-            fix_corner(code)
-        print("--- RECHECK ---")
-        for code in FLAT_CODES:
-            r = measure_flat(code)
-            if r:
-                print_flat(r)
+    if mode != "fix":
+        return
+
+    print("--- FIX GLB (inserción = 0,90; no tocar REF) ---")
+    for code in FLAT:
+        fix_glb(code)
+
+    print("--- FIX STL ---")
+    for code in FLAT:
+        fix_stl(code)
+
+    print("--- RECHECK ---")
+    print_m(measure_glb(REF))
+    for code in FLAT:
+        print_m(measure_glb(code))
 
 
 if __name__ == "__main__":

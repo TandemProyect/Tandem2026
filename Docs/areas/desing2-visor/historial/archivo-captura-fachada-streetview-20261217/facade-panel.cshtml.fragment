@@ -1,0 +1,106 @@
+﻿                        <button type="button" class="btn btn-sm btn-outline-success" id="ma-stl-map-building-facade-btn"
+                                title="@MasterArticles.StlPreview_MapBuildingFacadeHint">
+                            <i class="icon-base ri ri-street-view-line" aria-hidden="true"></i>
+                            @MasterArticles.StlPreview_MapBuildingFacadeButton
+                        </button>
+                        <button type="button" class="btn btn-sm btn-warning" id="ma-stl-map-building-facade-dims-btn"
+                                title="@MasterArticles.StlPreview_MapBuildingFacadeDimsHint">
+                            <i class="icon-base ri ri-ruler-2-line" aria-hidden="true"></i>
+                            @MasterArticles.StlPreview_MapBuildingFacadeDimsButton
+                        </button>
+                    </div>
+                    <div id="ma-stl-map-building-facade-panel" class="desing2-stl-map-building-facade border rounded p-3 mb-3 d-none"
+                         data-ma-stl-map-building-facade-need-place="@MasterArticles.StlPreview_MapBuildingFacadeNeedPlace"
+                         data-ma-stl-map-building-facade-opened="@MasterArticles.StlPreview_MapBuildingFacadeOpened"
+                         data-ma-stl-map-building-facade-need-measures="@MasterArticles.StlPreview_MapBuildingFacadeNeedMeasures"
+                         data-ma-stl-map-building-facade-need-captures="@MasterArticles.StlPreview_MapBuildingFacadeNeedCaptures"
+                         data-ma-stl-map-building-facade-need-analyze="@MasterArticles.StlPreview_MapBuildingFacadeNeedAnalyze"
+                         data-ma-stl-map-building-facade-analyzing="@MasterArticles.StlPreview_MapBuildingFacadeAnalyzing"
+                         data-ma-stl-map-building-facade-calib-need-points="@MasterArticles.StlPreview_MapBuildingFacadeCalibNeedPoints"
+                         data-ma-stl-map-building-facade-calib-click1="@MasterArticles.StlPreview_MapBuildingFacadeCalibClick1"
+                         data-ma-stl-map-building-facade-calib-click2="@MasterArticles.StlPreview_MapBuildingFacadeCalibClick2"
+                         data-ma-stl-map-building-facade-calib-done="@MasterArticles.StlPreview_MapBuildingFacadeCalibDone"
+                         data-ma-stl-map-building-facade-step1="@MasterArticles.StlPreview_MapBuildingFacadeStep1"
+                         data-ma-stl-map-building-facade-step2="@MasterArticles.StlPreview_MapBuildingFacadeStep2"
+                         data-ma-stl-map-building-facade-step3="@MasterArticles.StlPreview_MapBuildingFacadeStep3"
+                         data-ma-stl-map-building-facade-dims-guide="@MasterArticles.StlPreview_MapBuildingFacadeDimsGuide">
+                        <div class="fw-semibold mb-1">@MasterArticles.StlPreview_MapBuildingFacadeTitle</div>
+                        <p class="small text-body-secondary mb-2">@MasterArticles.StlPreview_MapBuildingFacadeHint</p>
+                        <ol class="desing2-stl-map-building-facade__steps small mb-3" id="ma-stl-map-building-facade-steps" aria-label="@MasterArticles.StlPreview_MapBuildingFacadeDimsButton">
+                            <li data-step="1" class="is-active">@MasterArticles.StlPreview_MapBuildingFacadeStep1</li>
+                            <li data-step="2">@MasterArticles.StlPreview_MapBuildingFacadeStep2</li>
+                            <li data-step="3">@MasterArticles.StlPreview_MapBuildingFacadeStep3</li>
+                            <li data-step="4">@MasterArticles.StlPreview_MapBuildingFacadeAnalyze</li>
+                        </ol>
+                        <div class="desing2-stl-map-building-facade__google border rounded p-2 mb-3" id="ma-stl-map-building-facade-google-help">
+                            <div class="fw-semibold small mb-1">@MasterArticles.StlPreview_MapBuildingFacadeGoogleHow</div>
+                            <p class="small text-body-secondary mb-2">@MasterArticles.StlPreview_MapBuildingFacadeGoogleHowBody</p>
+                            <button type="button" class="btn btn-sm btn-warning" id="ma-stl-map-building-facade-open-measure">
+                                <i class="icon-base ri ri-ruler-2-line" aria-hidden="true"></i>
+                                @MasterArticles.StlPreview_MapBuildingFacadeOpenMeasure
+                            </button>
+                        </div>
+                        <div class="row g-2 align-items-end mb-2">
+                            <div class="col-6 col-md-3">
+                                <label class="form-label small mb-1" for="ma-stl-map-building-facade-length">@MasterArticles.StlPreview_MapBuildingFacadeLength</label>
+                                <input type="number" class="form-control form-control-sm" id="ma-stl-map-building-facade-length"
+                                       min="0.5" max="200" step="0.01" inputmode="decimal" placeholder="de Google" />
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label class="form-label small mb-1" for="ma-stl-map-building-facade-height">@MasterArticles.StlPreview_MapBuildingFacadeHeight</label>
+                                <input type="number" class="form-control form-control-sm" id="ma-stl-map-building-facade-height"
+                                       min="0.5" max="80" step="0.01" inputmode="decimal" placeholder="de Google" />
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label class="form-label small mb-1" for="ma-stl-map-building-facade-window">@MasterArticles.StlPreview_MapBuildingFacadeWindow</label>
+                                <input type="number" class="form-control form-control-sm" id="ma-stl-map-building-facade-window"
+                                       min="0.3" max="5" step="0.01" inputmode="decimal" placeholder="de Google" />
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label class="form-label small mb-1" for="ma-stl-map-building-facade-thickness">@MasterArticles.StlPreview_MapBuildingFacadeThickness</label>
+                                <input type="number" class="form-control form-control-sm" id="ma-stl-map-building-facade-thickness"
+                                       min="0.1" max="2" step="0.01" inputmode="decimal" value="0.30" />
+                            </div>
+                        </div>
+                        <div class="row g-2 align-items-end">
+                            <div class="col-12">
+                                <label class="form-label small mb-1" for="ma-stl-map-building-facade-files">@MasterArticles.StlPreview_MapBuildingFacadeCaptures</label>
+                                <input type="file" class="form-control form-control-sm" id="ma-stl-map-building-facade-files"
+                                       accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple />
+                                <div class="form-text">@MasterArticles.StlPreview_MapBuildingFacadeCapturesHint</div>
+                                <div id="ma-stl-map-building-facade-thumbs" class="desing2-stl-map-building-facade__thumbs d-flex flex-wrap gap-2 mt-2"></div>
+                            </div>
+                            <div class="col-12" id="ma-stl-map-building-facade-calib-wrap">
+                                <div class="fw-semibold small mb-1">@MasterArticles.StlPreview_MapBuildingFacadeCalibTitle</div>
+                                <p class="small text-body-secondary mb-2" id="ma-stl-map-building-facade-calib-hint">@MasterArticles.StlPreview_MapBuildingFacadeCalibHint</p>
+                                <div class="d-flex flex-wrap gap-2 mb-2">
+                                    <button type="button" class="btn btn-sm btn-outline-primary" id="ma-stl-map-building-facade-mark-window">@MasterArticles.StlPreview_MapBuildingFacadeMarkWindow</button>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" id="ma-stl-map-building-facade-mark-length">@MasterArticles.StlPreview_MapBuildingFacadeMarkLength</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="ma-stl-map-building-facade-calib-clear">@MasterArticles.StlPreview_MapBuildingFacadeCalibClear</button>
+                                </div>
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                    <span class="small text-body-secondary">@MasterArticles.StlPreview_MapBuildingFacadeCalibPreset</span>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0" data-ma-stl-facade-preset="1.00">1,00 m</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0" data-ma-stl-facade-preset="1.20">1,20 m</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0" data-ma-stl-facade-preset="1.40">1,40 m</button>
+                                    <input type="number" class="form-control form-control-sm" id="ma-stl-map-building-facade-calib-meters"
+                                           min="0.3" max="200" step="0.01" inputmode="decimal" value="1.20" style="max-width:6.5rem"
+                                           aria-label="@MasterArticles.StlPreview_MapBuildingFacadeCalibMeters" />
+                                    <button type="button" class="btn btn-sm btn-primary" id="ma-stl-map-building-facade-calib-apply">@MasterArticles.StlPreview_MapBuildingFacadeCalibApply</button>
+                                </div>
+                                <div class="desing2-stl-map-building-facade__calib position-relative border rounded overflow-hidden bg-dark">
+                                    <canvas id="ma-stl-map-building-facade-calib-canvas" class="desing2-stl-map-building-facade__calib-canvas w-100"></canvas>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <button type="button" class="btn btn-sm btn-primary w-100" id="ma-stl-map-building-facade-analyze">@MasterArticles.StlPreview_MapBuildingFacadeAnalyze</button>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <button type="button" class="btn btn-sm btn-success w-100" id="ma-stl-map-building-facade-insert" disabled>@MasterArticles.StlPreview_MapBuildingFacadeInsert</button>
+                            </div>
+                            <div class="col-12">
+                                <span class="small text-body-secondary" id="ma-stl-map-building-facade-status"></span>
+                                <ul class="small mb-0 mt-1" id="ma-stl-map-building-facade-preview"></ul>
+                            </div>
+                        </div>
+                    </div>

@@ -16,7 +16,8 @@
 | Visión general de la intranet | [`intranet-documentacion.md`](intranet-documentacion.md) |
 | Formularios y estilo | [`UI-Formularios-y-Estilo.md`](UI-Formularios-y-Estilo.md) |
 | Dirección con mapa | [`Google-Places-Direcciones.md`](Google-Places-Direcciones.md) |
-| Layout Materio, DataTables, cookies | [`agente-ui-materio-datatables.md`](agente-ui-materio-datatables.md), [`intranet-scroll-layout.md`](intranet-scroll-layout.md) |
+| Layout Materio, DataTables, cookies, colores de plantilla | [`agente-ui-materio-datatables.md`](agente-ui-materio-datatables.md), [`intranet-scroll-layout.md`](intranet-scroll-layout.md) |
+| Enviar un correo | [`intranet-documentacion.md`](intranet-documentacion.md) («Correo») |
 | Traducciones | [`agente-traducciones-modulos.md`](agente-traducciones-modulos.md) |
 | Foto del diseño y «Últimos diseños» | [`agente-foto-diseno-y-menu.md`](agente-foto-diseno-y-menu.md) |
 | US y Bugs: valorar o arreglar «la id N» (acceso del agente por token) | [`us-bugs-agente.md`](us-bugs-agente.md) |

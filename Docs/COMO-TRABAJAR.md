@@ -24,7 +24,7 @@ Si la tarea cruza áreas, nómbralas: «trabaja en **encofrado ATK-60** y **plug
 
 ## 2. Cómo añadir un tema nuevo
 
-1. Decide el área. Si no encaja en ninguna, crea `Docs/areas/<area-nueva>/INDEX.md` copiando la forma de otro INDEX, y añade una fila en la tabla de `AGENTS.md`.
+1. Decide el área. Si no encaja en ninguna, crea `Docs/areas/<area-nueva>/INDEX.md` copiando la forma de otro INDEX, y añade una fila en la tabla de `AGENTS.md`. Un sistema de encofrado nuevo es un área nueva: no se mete en `encofrado-atk60` ni se copian sus reglas.
 2. Escribe la ficha en `Docs/areas/<area>/<tema>.md`. Un tema por ficha.
 3. Añade una línea en la tabla «Si vas a…» del `INDEX.md` del área.
 4. Si el tema usa código común, enlázalo en la sección «Código común» del INDEX y, si es código nuevo compartido, añádelo a `Docs/codigo-comun.md`.

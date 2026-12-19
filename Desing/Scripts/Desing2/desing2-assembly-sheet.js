@@ -1,7 +1,8 @@
 /**
  * Plano general del montaje (US «Generar plano de montaje»): hojas A0–A4 apaisadas con las vistas a escala.
- * Todo en mm de papel con origen arriba a la izquierda. A la derecha, columna con leyenda de paneles y cajetín,
- * como el plano de referencia. Funciones puras: el editor (desing2-assembly-sheet-editor.js) las usa.
+ * Todo en mm de papel con origen arriba a la izquierda. A la derecha, columna con el cajetín abajo.
+ * La leyenda de paneles no se pinta: la pone el usuario desde la pestaña Leyendas.
+ * Funciones puras: el editor (desing2-assembly-sheet-editor.js) las usa.
  */
 
 export const SHEET_SIZES = {
@@ -345,7 +346,8 @@ function pt(mm) {
 
 /**
  * Documento pdfmake de la hoja a tamaño real. model: { layout, scale (por defecto), items: [{ title, dataUrl, x, y, width, height, noScale, scale }],
- * legend, texts, context, designId, date, logoDataUrl }. Solo entran las vistas dentro de la zona de dibujo.
+ * texts, context, designId, date, logoDataUrl }. Solo entran las vistas dentro de la zona de dibujo.
+ * La leyenda automática de paneles no se dibuja.
  */
 export function sheetPdfDefinition(model) {
     const L = model.layout;
@@ -369,24 +371,6 @@ export function sheetPdfDefinition(model) {
             absolutePosition: { x: pt(it.x), y: pt(it.y + it.height + 1.5) },
             text: [{ text: (t.view || 'VISTA') + ': ', bold: true }, String(it.title || '') + (it.noScale ? '' : '  ·  1/' + (Number(it.scale) > 0 ? it.scale : model.scale))],
             fontSize: fs,
-        });
-    }
-    const legend = model.legend || [];
-    if (legend.length) {
-        const swW = Math.min(14, L.legend.w * 0.2);
-        const body = [[{ text: t.legend || 'Leyenda de paneles', bold: true, colSpan: 3, fontSize: fs }, {}, {}]];
-        for (let i = 0; i < legend.length; i++) {
-            const r = legend[i];
-            body.push([
-                { canvas: [{ type: 'rect', x: 0, y: 1, w: pt(swW), h: pt(4), color: r.color || '#efb608', lineColor: '#1f2933' }] },
-                { text: (r.kind === 'panel' ? (t.panel || 'Panel') : (t.filler || 'Remate')) + ' (' + r.widthCm + 'x' + r.heightCm + ')', fontSize: fs * 0.9 },
-                { text: String(r.count), fontSize: fs * 0.9, alignment: 'right', bold: true },
-            ]);
-        }
-        content.push({
-            absolutePosition: { x: pt(L.legend.x), y: pt(L.legend.y) },
-            table: { widths: [pt(swW) + 2, pt(L.legend.w - swW - 16) - 30, 24], body: body },
-            layout: 'noBorders',
         });
     }
     const stampData = Object.assign({}, model.stamp || {});

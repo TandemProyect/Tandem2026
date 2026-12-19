@@ -30,6 +30,10 @@ Múltiplo de 0,050 quiere decir que el espesor en milímetros es múltiplo de 50
 
 Franja naranja en el canto. El encofrado sale del muro. Va **siempre que hay solape**, en el inicio, en el final o en los dos, sea cual sea el espesor.
 
+El solape cierra el largo **sin remate**. Cada tape sale entre 0,10 m y 0,15 m cuando el paso de 0,15 m lo permite, y los dos tapes se miden por separado. Los ejemplos están en [`agente-tapes-atk60.md`](agente-tapes-atk60.md).
+
+![Boceto del solape entre 0,10 y 0,15](tapes-tipos/solape-regla-010-015.png)
+
 | | Solución 1 | Solución 2 |
 |--|------------|------------|
 | Id | TapeS1 | TapeS2 |
@@ -110,14 +114,14 @@ Las notas naranjas de las ayudas. No están cerradas en el visor. Sirven para an
 
 ![Bugs anotados en las ayudas](tapes-tipos/ayuda-bugs.png)
 
-1. Con solape, el solape no debe pasar de **0,45 m**.
-2. Sin solape, el remate de la longitud no debe pasar de **0,20 m**.
-3. Con espesor menor de 0,30 m, el remate no debe quedar en **0,29 m**.
+1. Con solape no debe quedar remate. Cada tape debe salir entre **0,10 m** y **0,15 m** cuando el paso de 0,15 m lo permite (Juan, 19/12/2026). Antes el tope era 0,45 m.
+2. Sin solape, el remate de la longitud mide menos de **0,15 m** (17/12/2026). El de 0,15 se absorbe en el módulo.
+3. Sin solape, el remate mide menos de **0,15 m**, también con espesor menor de 0,30 m. El de 0,29 m ya no vale.
 4. En **0,65 m**, mirar si la solución tiene que meter un panel de 0,30. Es el bloque del tipo 3, 6 y 7 (TapeS9, TapeS10, TapeS11). Esos tres aún no pintan.
 5. Por encima de **0,75 m** no entra el panel que tocaría. Hay que comprobarlo en 0,80 y 0,85 (múltiplos) y en un no múltiplo, por ejemplo 0,82.
 6. Centrar los constillones y cambiar las uniones para que queden como en la solución del dibujo.
 
-El remate de madera de la longitud del muro sigue, salvo que haya solape en un extremo o en los dos. El taco del tipo 5 o del tipo 7 no lo quita.
+El remate de madera de la longitud del muro sigue, salvo que haya solape en un extremo o en los dos. Con solape no se pone remate: el panel sale del muro. El taco del tipo 5 o del tipo 7 no lo quita.
 
 ## Para no liarnos con el nombre
 

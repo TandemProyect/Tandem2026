@@ -924,6 +924,7 @@
           <Property Name="AttDesing2IconColor" Type="nvarchar" MaxLength="20" />
           <Property Name="AttDesing2ButtonTextColor" Type="nvarchar" MaxLength="20" />
           <Property Name="AttDesing2LinkColor" Type="nvarchar" MaxLength="20" />
+          <Property Name="AttLabelColor" Type="nvarchar" MaxLength="20" />
         </EntityType>
         <EntityType Name="TSql_PluginDeviceAuth">
           <Key>
@@ -5629,6 +5630,7 @@
           <Property Name="AttDesing2IconColor" Type="String" MaxLength="20" FixedLength="false" Unicode="true" />
           <Property Name="AttDesing2ButtonTextColor" Type="String" MaxLength="20" FixedLength="false" Unicode="true" />
           <Property Name="AttDesing2LinkColor" Type="String" MaxLength="20" FixedLength="false" Unicode="true" />
+          <Property Name="AttLabelColor" Type="String" MaxLength="20" FixedLength="false" Unicode="true" />
           <Property Name="AttLogo" Type="String" Nullable="false" MaxLength="500" FixedLength="false" Unicode="true" />
           <Property Name="AttFavicon" Type="String" MaxLength="500" FixedLength="false" Unicode="true" />
           <Property Name="AttIsDefault" Type="Boolean" Nullable="false" />
@@ -7866,6 +7868,7 @@
                 <ScalarProperty Name="AttDesing2IconColor" ColumnName="AttDesing2IconColor" />
                 <ScalarProperty Name="AttDesing2ButtonTextColor" ColumnName="AttDesing2ButtonTextColor" />
                 <ScalarProperty Name="AttDesing2LinkColor" ColumnName="AttDesing2LinkColor" />
+                <ScalarProperty Name="AttLabelColor" ColumnName="AttLabelColor" />
                 <ScalarProperty Name="AttBrandTextColor" ColumnName="AttBrandTextColor" />
                 <ScalarProperty Name="AttBrandText" ColumnName="AttBrandText" />
                 <ScalarProperty Name="AttName" ColumnName="AttName" />

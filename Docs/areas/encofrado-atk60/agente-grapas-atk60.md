@@ -146,6 +146,18 @@ Cada panel lleva su columna de tirantes (NEVI p. 23: cuatro pletinas de tirante,
 
 El panel de pie de 1,20 lleva los taladros a 350 mm del pie y a 50 mm de la cabeza (1 150), no a 350 / 850 (catálogo NEVI p. 12-14, cota 50 · 800 · 350; corregido el 08/12/2026 en `FormTie.VerticalHeights`). El 2,70 (550 / 2 150) y el 2,40 (550 / 1 850) sí son simétricos (p. 9-11). Ver `agente-tapes-atk60.md`, «Tirante del canto».
 
+## Tumbado de 1,20 y de 2,40: las dos caras miran igual (18/12/2026)
+
+El 2,70 tumbado tiene taladros simétricos: girarlo 180° en la cara opuesta los deja enfrente. El 1,20 y el 2,40 tumbados no. Ese giro manda el taladro del 1,20 de 550 a 650, y el tirante no cruza las dos caras.
+
+`PanelFormwork` conserva el sentido del largo en las dos caras cuando el tumbado no mide 2,70. La cara cuyo espesor no sale hacia fuera se voltea sobre ese eje y queda cabeza abajo. El tirante del 1,20 tumbado va a 350 mm del pie y a 50 mm de la cabeza, arriba y abajo (`FormTie`). No volver a girar la cara opuesta «para que quede simétrica».
+
+El plugin no recalcula esa pose. AutoCAD y ZWCAD (`FormworkCommand`) insertan el tumbado volteado (`RotX` ≈ π) por la cabeza y le dan medio giro sobre el eje del muro. Si se cambia la pose en C#, hay que revisar los dos plugins.
+
+## Fenólico del GLB (17/12/2026)
+
+Los paneles se alinean al 0,90 (`27904209`): cara de hormigón en Z = 0, fenólico de 0 a 15 mm y marco desde 15 mm. Script: `Desing/Scripts/TemporalScript/atk60_align_phenolic.py`. Si un GLB cambia de canto, hay que actualizar `FormTie.PanelBackMm`: la placa del tirante apoya en ese canto, no en 120 mm fijos.
+
 ## Paneles de 2,40 o dos de 1,20 (08/12/2026)
 
 Como en el Desing antiguo (`TSql_DefaultDesign.ExitingPanel2400`, `Modulo900.cs`): si no se usan paneles de 2,40, cada 2,40 de pie se pone como dos de 1,20 apilados, y cada tumbado de 2,40 de largo como dos tumbados de 1,20 seguidos. Tirantes (350 / 1 150 en cada 1,20), grapas y rigidizador de la junta horizontal salen solos.

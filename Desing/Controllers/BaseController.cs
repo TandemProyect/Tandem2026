@@ -19,6 +19,7 @@ namespace Desing.Controllers
         /// </summary>
         public const string PlantillaCookieName = "tandem_plantilla";
         public const string PlantillaColorCookieName = "tandem_plantilla_color";
+        public const string PlantillaLabelColorCookieName = "tandem_plantilla_label";
         public const string PlantillaTextColorCookieName = "tandem_plantilla_text";
         public const string PlantillaLinkHoverColorCookieName = "tandem_plantilla_link_hover";
         public const string PlantillaActiveLinkTextColorCookieName = "tandem_plantilla_active_link_text";
@@ -46,6 +47,7 @@ namespace Desing.Controllers
         {
             public long Id { get; set; }
             public string Color { get; set; }
+            public string LabelColor { get; set; }
             public string Logo { get; set; }
             public string Favicon { get; set; }
             public string BrandText { get; set; }
@@ -99,6 +101,7 @@ namespace Desing.Controllers
             // Plantilla por defecto del sitio (color + logo + favicon) - fallback si no hay usuario.
             var pluginCadChrome = IsPluginCadRequest();
             ViewBag.PlantillaColor = pluginCadChrome ? MaterioDefaultColor : TdesingDefaultColor;
+            ViewBag.PlantillaLabelColor = ViewBag.PlantillaColor;
             ViewBag.PlantillaLogo = PluginCadDeviceHelper.DefaultWordmarkVirtualPath;
             ViewBag.PlantillaMark = PluginCadDeviceHelper.DefaultMarkVirtualPath;
             ViewBag.PlantillaFavicon = TdesingFaviconVirtualPath;
@@ -272,6 +275,7 @@ namespace Desing.Controllers
                 {
                     Id = p.SysObjectID,
                     Color = p.AttColor,
+                    LabelColor = p.AttLabelColor,
                     Logo = p.AttLogo,
                     Favicon = p.AttFavicon,
                     BrandText = p.AttBrandText,
@@ -308,6 +312,7 @@ namespace Desing.Controllers
                 {
                     Id = p.SysObjectID,
                     Color = p.AttColor,
+                    LabelColor = p.AttLabelColor,
                     Logo = p.AttLogo,
                     Favicon = p.AttFavicon,
                     BrandText = p.AttBrandText,
@@ -578,6 +583,10 @@ namespace Desing.Controllers
             if (!string.IsNullOrWhiteSpace(plantilla.Color))
                 ViewBag.PlantillaColor = plantilla.Color;
 
+            ViewBag.PlantillaLabelColor = string.IsNullOrWhiteSpace(plantilla.LabelColor)
+                ? (ViewBag.PlantillaColor as string)
+                : plantilla.LabelColor.Trim();
+
             if (plantilla.IsDefault)
             {
                 ViewBag.PlantillaLogo = PluginCadDeviceHelper.DefaultWordmarkVirtualPath;
@@ -644,11 +653,16 @@ namespace Desing.Controllers
             var currentId = ReadCookieValue(PlantillaCookieName);
             var currentLogo = ReadCookieValue(PlantillaLogoCookieName);
             var currentColor = ReadCookieValue(PlantillaColorCookieName);
+            var expectedLabel = NormalizeHexCookie(
+                string.IsNullOrWhiteSpace(row.LabelColor) ? row.Color : row.LabelColor,
+                expectedColor);
+            var currentLabel = ReadCookieValue(PlantillaLabelColorCookieName);
 
             var idOk = string.Equals(currentId, row.Id.ToString(), StringComparison.Ordinal);
             var logoOk = string.Equals(currentLogo, expectedLogo, StringComparison.OrdinalIgnoreCase);
             var colorOk = string.Equals(currentColor, expectedColor, StringComparison.OrdinalIgnoreCase);
-            if (idOk && logoOk && colorOk) return;
+            var labelOk = string.Equals(currentLabel, expectedLabel, StringComparison.OrdinalIgnoreCase);
+            if (idOk && logoOk && colorOk && labelOk) return;
 
             var cookie = new HttpCookie(PlantillaCookieName, row.Id.ToString())
             {
@@ -674,6 +688,7 @@ namespace Desing.Controllers
             WritePlainCookie(PlantillaFaviconCookieName, favicon);
             WritePlantillaColorCookies(
                 row != null ? row.Color : null,
+                row != null ? row.LabelColor : null,
                 row != null ? row.BrandTextColor : null,
                 row != null ? row.LinkHoverColor : null,
                 row != null ? row.ActiveLinkTextColor : null,
@@ -686,6 +701,7 @@ namespace Desing.Controllers
 
         private void WritePlantillaColorCookies(
             string color,
+            string labelColor,
             string textColor,
             string linkHoverColor,
             string activeLinkTextColor,
@@ -696,6 +712,11 @@ namespace Desing.Controllers
             string desing2LinkColor)
         {
             WritePlainCookie(PlantillaColorCookieName, NormalizeHexCookie(color, MaterioDefaultColor));
+            var label = NormalizeHexCookie(
+                string.IsNullOrWhiteSpace(labelColor) ? color : labelColor,
+                NormalizeHexCookie(color, MaterioDefaultColor));
+            if (!string.IsNullOrWhiteSpace(label))
+                WritePlainCookie(PlantillaLabelColorCookieName, label);
             var text = NormalizeHexCookie(textColor, "");
             if (!string.IsNullOrWhiteSpace(text))
                 WritePlainCookie(PlantillaTextColorCookieName, text);
@@ -725,6 +746,7 @@ namespace Desing.Controllers
         private void ApplyPlantillaCookiesWithoutDb()
         {
             var color = ReadCookieValue(PlantillaColorCookieName);
+            var label = ReadCookieValue(PlantillaLabelColorCookieName);
             var text = ReadCookieValue(PlantillaTextColorCookieName);
             var linkHover = ReadCookieValue(PlantillaLinkHoverColorCookieName);
             var activeLinkText = ReadCookieValue(PlantillaActiveLinkTextColorCookieName);
@@ -735,6 +757,10 @@ namespace Desing.Controllers
             var desing2LinkColor = ReadCookieValue(PlantillaDesing2LinkColorCookieName);
             if (LooksLikeHex(color))
                 ViewBag.PlantillaColor = color;
+            if (LooksLikeHex(label))
+                ViewBag.PlantillaLabelColor = label;
+            else if (LooksLikeHex(color))
+                ViewBag.PlantillaLabelColor = color;
             if (LooksLikeHex(text))
                 ViewBag.PlantillaBrandTextColor = text;
             if (LooksLikeHex(linkHover))

@@ -149,7 +149,14 @@
 
             </button>
 
-            @* Importar edificio del mapa e importar boceto desde imagen (14/11/2026: venían del panel flotante derecho). Se conservan los id: el visor engancha el boceto por id (maStlImageSketchToolToggleBtn) y marca .active/aria-pressed. *@
+            @* Captura fachada: ya está dentro de Capturar BIM. El id sigue para el JS. *@
+            <button type="button" class="btn btn-sm btn-outline-secondary waves-effect ma-stl-viewer-toolbar-btn desing2-stl-floating-toolbar__tool-btn d-none" id="desing2-stl-right-panel-facade-capture" title="@MasterArticles.StlPreview_Desing2RightMenuFacadeCaptureAria" aria-label="@MasterArticles.StlPreview_Desing2RightMenuFacadeCaptureAria" tabindex="-1" aria-hidden="true">
+
+                <i class="icon-base ri ri-street-view-line" aria-hidden="true"></i>
+
+            </button>
+
+            @* Capturar BIM: modal OSM/Catastro; dentro está también Captura fachada. *@
             <button type="button" class="btn btn-sm btn-outline-secondary waves-effect ma-stl-viewer-toolbar-btn desing2-stl-floating-toolbar__tool-btn desing2-stl-top-toolbar__mapbuilding-btn" id="desing2-stl-right-panel-map-building" title="@MasterArticles.StlPreview_Desing2RightMenuMapBuildingAria" aria-label="@MasterArticles.StlPreview_Desing2RightMenuMapBuildingAria" aria-pressed="false">
 
                 <i class="icon-base ri ri-map-pin-line" aria-hidden="true"></i>

@@ -24,6 +24,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Text;
 using System.Threading.Tasks;
@@ -1751,7 +1752,8 @@ namespace Desing.Controllers
                         ? elementsForThreeJs.Elements.Count
                         : 0,
                     ElementsForThreeJs = elementsForThreeJs,
-                    Walls = walls
+                    Walls = walls,
+                    TapeNotes = solved.TapeNotes
                 });
                 result.MaxJsonLength = int.MaxValue;
                 return result;
@@ -2240,6 +2242,172 @@ namespace Desing.Controllers
                     Mensaje = "Error al importar edificio: " + ex.Message,
                     Datos = null
                 });
+            }
+        }
+
+        /// <summary>
+        /// Boceto de fachada para andamio: 1..N capturas (Street View / foto) + medidas opcionales →
+        /// huecos (ventanas/puertas) y salientes detectados por visión.
+        /// Form: images[], lengthM, heightM, windowM, address,
+        /// y/o svLat,svLng,heading,pitch,fov (el servidor descarga Street View Static).
+        /// </summary>
+        [HttpPost]
+        [Authorize]
+        public async Task<ActionResult> AnalizarFachadaStreetView()
+        {
+            try
+            {
+                var imagenes = new List<byte[]>();
+                for (var i = 0; i < Request.Files.Count; i++)
+                {
+                    var file = Request.Files[i];
+                    if (file == null || file.ContentLength <= 0) continue;
+                    using (var ms = new MemoryStream())
+                    {
+                        file.InputStream.CopyTo(ms);
+                        imagenes.Add(ms.ToArray());
+                    }
+                }
+
+                double? lengthM = ParseOptionalMeters(Request["lengthM"]);
+                double? heightM = ParseOptionalMeters(Request["heightM"]);
+                double? windowM = ParseOptionalMeters(Request["windowM"]);
+                double? windowHeightM = ParseOptionalMeters(Request["windowHeightM"]);
+                var address = (Request["address"] ?? string.Empty).Trim();
+                var cotasJson = (Request["cotasJson"] ?? string.Empty).Trim();
+
+                var svBytes = await TryDownloadStreetViewStaticAsync(
+                    Request["svLat"],
+                    Request["svLng"],
+                    Request["heading"],
+                    Request["pitch"],
+                    Request["fov"],
+                    Request["svPano"]).ConfigureAwait(false);
+                if (svBytes != null && svBytes.Length > 0)
+                    imagenes.Insert(0, svBytes);
+
+                if (imagenes.Count == 0)
+                {
+                    return Json(new ApiResponse<FacadeSketchDTO>
+                    {
+                        Exito = false,
+                        Mensaje = "Añade al menos una captura de la fachada (png/jpg) o un panorama Street View.",
+                        Datos = null
+                    });
+                }
+
+                var service = new FacadeAnalysisService();
+                var sketch = await service.AnalizarAsync(
+                        imagenes, lengthM, heightM, windowM, address, windowHeightM, cotasJson)
+                    .ConfigureAwait(false);
+
+                var nOpen = sketch.Openings != null ? sketch.Openings.Count : 0;
+                var nProt = sketch.Protrusions != null ? sketch.Protrusions.Count : 0;
+                return Json(new ApiResponse<FacadeSketchDTO>
+                {
+                    Exito = true,
+                    Mensaje =
+                        "Fachada " + sketch.WidthM.ToString("0.##", CultureInfo.InvariantCulture) + "×" +
+                        sketch.HeightM.ToString("0.##", CultureInfo.InvariantCulture) + " m · " +
+                        nOpen + " hueco(s) · " + nProt + " saliente(s)",
+                    Datos = sketch
+                });
+            }
+            catch (Exception ex)
+            {
+                return Json(new ApiResponse<FacadeSketchDTO>
+                {
+                    Exito = false,
+                    Mensaje = "Error al analizar fachada: " + ex.Message,
+                    Datos = null
+                });
+            }
+        }
+
+        private static double? ParseOptionalMeters(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return null;
+            double v;
+            if (!double.TryParse(raw.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out v))
+                return null;
+            return v > 0 ? (double?)v : null;
+        }
+
+        private static bool TryParseInvariantDouble(string raw, out double value)
+        {
+            value = 0;
+            if (string.IsNullOrWhiteSpace(raw)) return false;
+            return double.TryParse(
+                raw.Trim().Replace(',', '.'),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out value);
+        }
+
+        /// <summary>
+        /// Descarga una foto Street View Static (servidor) para evitar CORS del navegador.
+        /// </summary>
+        private static async Task<byte[]> TryDownloadStreetViewStaticAsync(
+            string latRaw,
+            string lngRaw,
+            string headingRaw,
+            string pitchRaw,
+            string fovRaw,
+            string panoRaw = null)
+        {
+            double heading = 0, pitch = 0, fov = 90;
+            TryParseInvariantDouble(headingRaw, out heading);
+            TryParseInvariantDouble(pitchRaw, out pitch);
+            if (!TryParseInvariantDouble(fovRaw, out fov) || fov < 10 || fov > 120)
+                fov = 90;
+
+            var apiKey = GoogleMapsConfigHelper.GetApiKey();
+            if (string.IsNullOrWhiteSpace(apiKey))
+                throw new InvalidOperationException("Google Maps API key no configurada.");
+
+            var pano = (panoRaw ?? string.Empty).Trim();
+            string locationOrPano;
+            if (!string.IsNullOrEmpty(pano))
+            {
+                locationOrPano = "pano=" + Uri.EscapeDataString(pano);
+            }
+            else
+            {
+                double lat, lng;
+                if (!TryParseInvariantDouble(latRaw, out lat) || !TryParseInvariantDouble(lngRaw, out lng))
+                    return null;
+                if (Math.Abs(lat) > 90 || Math.Abs(lng) > 180)
+                    return null;
+                locationOrPano =
+                    "location=" + Uri.EscapeDataString(
+                        lat.ToString("0.#######", CultureInfo.InvariantCulture) + "," +
+                        lng.ToString("0.#######", CultureInfo.InvariantCulture));
+            }
+
+            var url =
+                "https://maps.googleapis.com/maps/api/streetview?" +
+                "size=1280x720" +
+                "&" + locationOrPano +
+                "&heading=" + Uri.EscapeDataString(heading.ToString("0.##", CultureInfo.InvariantCulture)) +
+                "&pitch=" + Uri.EscapeDataString(pitch.ToString("0.##", CultureInfo.InvariantCulture)) +
+                "&fov=" + Uri.EscapeDataString(fov.ToString("0.##", CultureInfo.InvariantCulture)) +
+                "&return_error_code=true" +
+                "&key=" + Uri.EscapeDataString(apiKey);
+
+            using (var client = new HttpClient())
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+                using (var resp = await client.GetAsync(url).ConfigureAwait(false))
+                {
+                    if (!resp.IsSuccessStatusCode)
+                        return null;
+                    var media = resp.Content.Headers.ContentType != null
+                        ? resp.Content.Headers.ContentType.MediaType
+                        : null;
+                    if (string.IsNullOrEmpty(media) || media.IndexOf("image/", StringComparison.OrdinalIgnoreCase) < 0)
+                        return null;
+                    return await resp.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                }
             }
         }
 

@@ -137,7 +137,17 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
                     var alongInset = piece.PieceWidthMm < 2000
                         ? HoleInsetMm
                         : TumbadoAlongInsetMm(piece.PieceWidthMm);
-                    var tumbadoAlongs = new[] { alongInset, piece.PieceWidthMm - alongInset };
+                    // El 1,20 tumbado lleva el tirante en las cartelas de esquina:
+                    // 350 mm del pie y 50 mm de la cabeza (1 150), arriba y abajo.
+                    double[] tumbadoAlongs;
+                    if (piece.PieceWidthMm >= 1000 && piece.PieceWidthMm < 2000)
+                    {
+                        tumbadoAlongs = new[] { 350d, piece.PieceWidthMm - 50d };
+                    }
+                    else
+                    {
+                        tumbadoAlongs = new[] { alongInset, piece.PieceWidthMm - alongInset };
+                    }
                     // Tumbado de 1,20 junto al extremo de un muro de menos de 0,30 (madera en el tape): el
                     // tirante de ese canto cae junto al tablón y se quita. Ese canto pasa a su agujero
                     // interior (350 mm del extremo); el canto de la junta con el módulo vecino no cambia.
@@ -489,7 +499,8 @@ namespace Desing.Repositories.Repository_Desing_2.Atk60
             List<Atk60ElementPaintItem> bars,
             HashSet<Atk60ElementPaintItem> remove)
         {
-            const double padMm = 55d;
+            // ±43,7 del canto + margen: antes 55 dejaba fuera algún tirante del panel.
+            const double padMm = 90d;
             foreach (var wood in elements)
             {
                 if (wood == null || wood.IsEndTape

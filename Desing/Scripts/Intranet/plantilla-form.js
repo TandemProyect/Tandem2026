@@ -27,6 +27,7 @@
         function applyMainColor(c) {
             $previewBox.css('background', c);
             $previewTxt.text(c);
+            applyIntranetPreview();
         }
 
         $picker.on('input change', function () {
@@ -55,9 +56,10 @@
         }
         syncHexPair('#AttBrandAccentPicker', '#AttBrandAccentColor', applyBrandPreview);
         syncHexPair('#AttBrandTextColorPicker', '#AttBrandTextColor', applyBrandPreview);
-        syncHexPair('#AttLinkColorPicker', '#AttLinkColor', applyBrandPreview);
-        syncHexPair('#AttLinkHoverColorPicker', '#AttLinkHoverColor', applyBrandPreview);
-        syncHexPair('#AttActiveLinkTextColorPicker', '#AttActiveLinkTextColor', applyBrandPreview);
+        syncHexPair('#AttLabelColorPicker', '#AttLabelColor', applyIntranetPreview);
+        syncHexPair('#AttLinkColorPicker', '#AttLinkColor', applyIntranetPreview);
+        syncHexPair('#AttLinkHoverColorPicker', '#AttLinkHoverColor', applyIntranetPreview);
+        syncHexPair('#AttActiveLinkTextColorPicker', '#AttActiveLinkTextColor', applyIntranetPreview);
 
         function readHexOrDefault(inputSel, fallback) {
             var value = ($(inputSel).val() || '').trim();
@@ -121,6 +123,39 @@
         syncHexPair('#AttDesing2ButtonTextColorPicker', '#AttDesing2ButtonTextColor', applyDesing2Preview);
         syncHexPair('#AttDesing2LinkColorPicker', '#AttDesing2LinkColor', applyDesing2Preview);
 
+        function applyIntranetPreview() {
+            var main = readHexOrDefault('#AttColorText', '#349d7d');
+            var label = readHexOrDefault('#AttLabelColor', main);
+            var linkRaw = ($('#AttLinkColor').val() || '').trim();
+            var link = readHexOrDefault('#AttLinkColor', main);
+            var buttonText = /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/.test(linkRaw) ? linkRaw : '#ffffff';
+            var hover = readHexOrDefault('#AttLinkHoverColor', '#6c757d');
+            var activeText = readHexOrDefault('#AttActiveLinkTextColor', '#ffffff');
+            var $box = $('#PlantillaIntranetPreview');
+            if (!$box.length) return;
+
+            setImportantStyle('#pvSimLblName, #pvSimLblCode, #pvSimFormTitle, #pvSimListTitle', 'color', label);
+            $('#pvSimMenuHome').css({ background: 'transparent' });
+            setImportantStyle('#pvSimMenuHome', 'color', link);
+            $('#pvSimMenuActive').css({ background: main });
+            setImportantStyle('#pvSimMenuActive', 'color', activeText);
+            setImportantStyle('#pvSimLink, #pvSimRowLink, .pv-sim-row-link', 'color', link);
+            setImportantStyle('#pvSimHoverLink', 'color', hover);
+            $('#pvSimSave, #pvSimNew').each(function () {
+                this.style.setProperty('background', main, 'important');
+                this.style.setProperty('border-color', main, 'important');
+                this.style.setProperty('color', buttonText, 'important');
+            });
+            $('#pvSimThName, #pvSimThState').css('border-bottom', '2px solid ' + main);
+        }
+
+        $('#pvSimLink, #pvSimRowLink, .pv-sim-row-link').on('mouseenter', function () {
+            this.style.setProperty('color', readHexOrDefault('#AttLinkHoverColor', '#6c757d'), 'important');
+        }).on('mouseleave', function () {
+            var main = readHexOrDefault('#AttColorText', '#349d7d');
+            this.style.setProperty('color', readHexOrDefault('#AttLinkColor', main), 'important');
+        });
+
         function applyBrandPreview() {
             var full = ($('#AttBrandText').val() || 'T Desing.net').trim();
             if (!full.length) full = 'T Desing.net';
@@ -136,6 +171,7 @@
         }
         $('#AttBrandText').on('input change', applyBrandPreview);
         applyBrandPreview();
+        applyIntranetPreview();
         applyDesing2Preview();
 
         $logo.on('input change', function () {

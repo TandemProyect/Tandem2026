@@ -1601,7 +1601,8 @@ namespace Desing.Controllers
                     ElementsForThreeJs = elementsForThreeJs,
                     Walls = walls,
                     Preview = idsRequest != null && idsRequest.Preview,
-                    PanelStockNotes = solved.PanelStockNotes
+                    PanelStockNotes = solved.PanelStockNotes,
+                    TapeNotes = solved.TapeNotes
                 });
                 result.MaxJsonLength = int.MaxValue;
                 return result;

@@ -3,9 +3,10 @@ using System;
 namespace Desing.Repositories.RepositoryAtk60
 {
     /// <summary>
-    /// Remate del tramo junto a la L. Las dos caras comparten módulos, así que el
-    /// remate del tramo es el mismo en las dos y va enfrentado, pegado a la esquina.
-    /// La cara interior lleva además el tablón de la propia L (LCornerFormwork): no se suman.
+    /// Remate del tramo junto a la L. El reparto del muro es el mismo, pero el taco
+    /// solo se queda en la cara que tiene hueco. No se copia a la de enfrente:
+    /// exterior e interior no tienen por qué coincidir. La cara interior puede
+    /// llevar además el tablón de la propia L (LCornerFormwork): no se suman.
     /// </summary>
     public static class Atk60FaceRemateRules
     {
@@ -50,6 +51,9 @@ namespace Desing.Repositories.RepositoryAtk60
             return false;
         }
 
+        /// <summary>
+        /// Las dos caras ya tienen su taco. No se fusionan ni se copia uno al otro lado.
+        /// </summary>
         public static bool IndependentFaces(bool hasPos, bool hasNeg)
         {
             return hasPos && hasNeg;

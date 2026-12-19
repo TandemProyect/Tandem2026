@@ -14,7 +14,7 @@
 | Si vas a… | Abre |
 |-----------|------|
 | Crear o copiar registros en develop y producción (usuarios `@tediseng.net`, derechos, catálogos), conexiones | [`sincronizar-develop-produccion.md`](sincronizar-develop-produccion.md) |
-| Estado de develop/producción, lotes de limpieza, pendientes | [`base-de-datos-alineacion.md`](base-de-datos-alineacion.md) |
+| Limpieza pendiente (relato del 14/11/2026; las conexiones vigentes están en la ficha de sincronizar) | [`base-de-datos-alineacion.md`](base-de-datos-alineacion.md) |
 | Convenciones de tablas `TSql_*` | `.cursor/rules/sql-tsql-table-conventions.mdc` |
 | DAL en detalle (antiguo) | [`DAL.md`](DAL.md) |
 

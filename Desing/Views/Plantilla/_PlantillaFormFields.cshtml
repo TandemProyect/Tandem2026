@@ -6,6 +6,7 @@
     var b1 = brand.Length > 1 ? brand.Substring(1) : "";
     var accent = string.IsNullOrWhiteSpace(Model.AttBrandAccentColor) ? "#f29100" : Model.AttBrandAccentColor.Trim();
     var textCol = string.IsNullOrWhiteSpace(Model.AttBrandTextColor) ? "" : Model.AttBrandTextColor.Trim();
+    var labelCol = string.IsNullOrWhiteSpace(Model.AttLabelColor) ? "" : Model.AttLabelColor.Trim();
     var linkCol = string.IsNullOrWhiteSpace(Model.AttLinkColor) ? "" : Model.AttLinkColor.Trim();
     var linkHoverCol = string.IsNullOrWhiteSpace(Model.AttLinkHoverColor) ? "#6c757d" : Model.AttLinkHoverColor.Trim();
     var activeLinkTextCol = string.IsNullOrWhiteSpace(Model.AttActiveLinkTextColor) ? "#ffffff" : Model.AttActiveLinkTextColor.Trim();
@@ -81,6 +82,16 @@
                         </div>
 
                         <div class="col-md-4">
+                            <label class="form-label">@Plantilla.Lbl_LabelColor</label>
+                            <div class="d-flex align-items-center gap-2">
+                                <input type="color" id="AttLabelColorPicker" value="@(string.IsNullOrEmpty(labelCol) ? Model.AttColor : labelCol)" class="form-control form-control-color p-1" style="width:3.25rem;height:2.5rem" title="@Plantilla.Lbl_LabelColorTitle" />
+                                @Html.TextBoxFor(m => m.AttLabelColor, new { @class = "form-control", id = "AttLabelColor", maxlength = "7" })
+                            </div>
+                            <small class="text-muted">@Plantilla.Help_LabelColor</small>
+                            @Html.ValidationMessageFor(m => m.AttLabelColor, "", new { @class = "text-danger" })
+                        </div>
+
+                        <div class="col-md-4">
                             <label class="form-label">@Plantilla.Lbl_LinkColor</label>
                             <div class="d-flex align-items-center gap-2">
                                 <input type="color" id="AttLinkColorPicker" value="@(string.IsNullOrEmpty(linkCol) ? Model.AttColor : linkCol)" class="form-control form-control-color p-1" style="width:3.25rem;height:2.5rem" title="@Plantilla.Lbl_LinkColorTitle" />
@@ -146,12 +157,67 @@
                 <div class="col-lg-5">
                     <div class="card border shadow-none h-100">
                         <div class="card-header fw-semibold">@Plantilla.Preview_Title</div>
-                        <div id="PlantillaPreview" class="card-body text-center d-flex flex-column align-items-center justify-content-center" style="min-height:220px;background:@Model.AttColor;border-radius:0 0 .375rem .375rem;color:#fff;">
-                            <img id="PlantillaPreviewLogo" src="@(Url.Content("~" + (Model.AttLogo ?? "/Content/images/tDesing/t-desingc.png")))" alt="logo" style="height:48px;background:#fff;padding:6px;border-radius:8px" />
-                            <div id="BrandPreviewRow" class="brand-font brand-svg-preview mt-3" style="color:#fff;">
-                                <span id="pvFirst" class="brand-t" style="color:@accent">@b0</span><span id="pvRest" class="brand-rest" style="@(string.IsNullOrEmpty(textCol) ? "" : "color:" + textCol + ";")">@b1</span>
+                        <div class="card-body p-0">
+                            <div id="PlantillaPreview" class="px-3 py-3 d-flex align-items-center gap-3" style="background:@Model.AttColor;color:#fff;">
+                                <img id="PlantillaPreviewLogo" src="@(Url.Content("~" + (Model.AttLogo ?? "/Content/images/tDesing/t-desingc.png")))" alt="logo" style="height:36px;background:#fff;padding:4px;border-radius:8px" />
+                                <div>
+                                    <div id="BrandPreviewRow" class="brand-font brand-svg-preview" style="color:#fff;">
+                                        <span id="pvFirst" class="brand-t" style="color:@accent">@b0</span><span id="pvRest" class="brand-rest" style="@(string.IsNullOrEmpty(textCol) ? "" : "color:" + textCol + ";")">@b1</span>
+                                    </div>
+                                    <div class="small opacity-75">@Plantilla.Preview_ColorLabel <code id="PlantillaPreviewColorTxt" class="text-white">@Model.AttColor</code></div>
+                                </div>
                             </div>
-                            <div class="small mt-2 opacity-75">@Plantilla.Preview_ColorLabel <code id="PlantillaPreviewColorTxt" class="text-white">@Model.AttColor</code></div>
+                            <div id="PlantillaIntranetPreview" class="p-3">
+                                <div id="pvSimMenu" class="d-flex gap-2 mb-3 small">
+                                    <span id="pvSimMenuHome" class="px-2 py-1 rounded">@Plantilla.Preview_SimMenuHome</span>
+                                    <span id="pvSimMenuActive" class="px-2 py-1 rounded">@Plantilla.Preview_SimMenuClients</span>
+                                </div>
+                                <div class="border rounded-3 mb-3 overflow-hidden">
+                                    <div id="pvSimFormTitle" class="px-3 py-2 fw-semibold border-bottom">@Plantilla.Preview_SimFormTitle</div>
+                                    <div class="p-3">
+                                        <div class="mb-2">
+                                            <div id="pvSimLblName" class="small mb-1">@Plantilla.Preview_SimFieldName</div>
+                                            <input type="text" class="form-control form-control-sm" value="@Plantilla.Preview_SimNameValue" readonly="readonly" tabindex="-1" />
+                                        </div>
+                                        <div class="mb-2">
+                                            <div id="pvSimLblCode" class="small mb-1">@Plantilla.Preview_SimFieldCode</div>
+                                            <input type="text" class="form-control form-control-sm" value="@Plantilla.Preview_SimCodeValue" readonly="readonly" tabindex="-1" />
+                                        </div>
+                                        <div class="d-flex flex-wrap gap-3 small mb-3">
+                                            <a href="javascript:void(0)" id="pvSimLink">@Plantilla.Preview_SimLink</a>
+                                            <a href="javascript:void(0)" id="pvSimHoverLink">@Plantilla.Preview_SimHover</a>
+                                        </div>
+                                        <div class="d-flex justify-content-end gap-2">
+                                            <button type="button" id="pvSimCancel" class="btn btn-sm btn-outline-secondary" tabindex="-1">@Plantilla.Preview_SimCancel</button>
+                                            <button type="button" id="pvSimSave" class="btn btn-sm" tabindex="-1">@Plantilla.Preview_SimSave</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="border rounded-3 overflow-hidden">
+                                    <div class="px-3 py-2 d-flex align-items-center justify-content-between gap-2">
+                                        <span id="pvSimListTitle" class="fw-semibold">@Plantilla.Preview_SimListTitle</span>
+                                        <button type="button" id="pvSimNew" class="btn btn-sm" tabindex="-1">@Plantilla.Preview_SimNew</button>
+                                    </div>
+                                    <table class="table table-sm mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th id="pvSimThName">@Plantilla.Preview_SimColName</th>
+                                                <th id="pvSimThState">@Plantilla.Preview_SimColState</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td><a href="javascript:void(0)" id="pvSimRowLink">@Plantilla.Preview_SimNameValue</a></td>
+                                                <td>@Plantilla.Preview_SimRowActive</td>
+                                            </tr>
+                                            <tr>
+                                                <td><a href="javascript:void(0)" class="pv-sim-row-link">@Plantilla.Preview_SimCodeValue</a></td>
+                                                <td>@Plantilla.Preview_SimRowActive</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>

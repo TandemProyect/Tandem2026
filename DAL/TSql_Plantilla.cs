@@ -34,6 +34,7 @@ namespace DAL
         public string AttDesing2IconColor { get; set; }
         public string AttDesing2ButtonTextColor { get; set; }
         public string AttDesing2LinkColor { get; set; }
+        public string AttLabelColor { get; set; }
         public string AttLogo { get; set; }
         public string AttFavicon { get; set; }
         public bool AttIsDefault { get; set; }

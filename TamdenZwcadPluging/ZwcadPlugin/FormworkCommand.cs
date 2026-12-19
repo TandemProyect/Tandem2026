@@ -274,11 +274,17 @@ namespace ZwcadPlugin
                         continue;
                     }
 
+                    var tumbado = string.Equals(item.Orientation, "Tumbado", StringComparison.OrdinalIgnoreCase);
+                    // El 1,20 y el 2,40 tumbados de la cara volteada traen la Y en el pie.
+                    // El bloque tumbado cuelga del origen, así que esa cara se inserta por la cabeza.
+                    var flippedTumbado = tumbado && Math.Abs(item.RotX) > 2.0;
+                    var upMm = item.Y;
+                    if (flippedTumbado && item.PieceHeightMm > 1)
+                        upMm += item.PieceHeightMm;
                     var at = new Point3d(
                         CadUnits.FromMillimeters(item.X),
                         CadUnits.FromMillimeters(item.Z),
-                        CadUnits.FromMillimeters(item.Y));
-                    var tumbado = string.Equals(item.Orientation, "Tumbado", StringComparison.OrdinalIgnoreCase);
+                        CadUnits.FromMillimeters(upMm));
                     // Three.js gira en Y (mano izquierda al pasar a Z de ZWCAD) → -RotY.
                     // El DWG mira al revés que el STL: 180° en vertical sobre el centro
                     // de la base, para no desplazar la huella del muro.
@@ -294,6 +300,16 @@ namespace ZwcadPlugin
                     var placed = Matrix3d.Rotation(Math.PI, Vector3d.ZAxis, pivot)
                         * Matrix3d.Displacement(at.GetAsVector())
                         * orient;
+                    if (flippedTumbado && along.Length > 1e-9)
+                    {
+                        // Medio giro sobre el eje del muro: el largo no se invierte y el espesor sale hacia fuera.
+                        var heightMm = item.PieceHeightMm > 1 ? item.PieceHeightMm : 900d;
+                        var center = new Point3d(
+                            pivot.X,
+                            pivot.Y,
+                            at.Z - CadUnits.FromMillimeters(heightMm) * 0.5);
+                        placed = Matrix3d.Rotation(Math.PI, along, center) * placed;
+                    }
 
                     var br = new BlockReference(Point3d.Origin, blockId);
                     br.Layer = LayerFormwork;

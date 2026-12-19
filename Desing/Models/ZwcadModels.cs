@@ -221,6 +221,20 @@ namespace Desing.Models
         public BocetoImagenDTO Boceto { get; set; }
 
         /// <summary>
+        /// Altura del edificio (m) al importar desde mapa OSM/Catastro. Null → el visor usa 2,70 m.
+        /// </summary>
+        public double? HeightM { get; set; }
+
+        /// <summary>Plantas (building:levels / Catastro) si se conocen.</summary>
+        public int? Levels { get; set; }
+
+        /// <summary>Referencia catastral de la parcela/edificio, si está disponible.</summary>
+        public string CadastralRef { get; set; }
+
+        /// <summary>Dirección catastral (calle, número, municipio), si está disponible.</summary>
+        public string CadastralAddress { get; set; }
+
+        /// <summary>
         /// Mensaje descriptivo del resultado
         /// </summary>
         public string Mensaje { get; set; }

@@ -200,7 +200,7 @@ Contenedor `.desing2-stl-top-bars` (en `_Desing2StlViewerWorkspace.cshtml`) con 
 | Alineadas a la izquierda | `.desing2-stl-top-bars` empieza junto a la tira del panel lateral (`left` = 32 px + 10 px, donde estaba la brújula; antes `13rem`), también en ≤ 1280 px |
 | Menos hueco entre menús | `--desing2-stl-group-gap: 0.75rem` (antes 2 anchos de botón ≈ 78 px) entre grupos de una barra (`__group-gap`) y entre las dos barras (`column-gap`). El hueco entre botones de un mismo grupo no cambia |
 | Sin meterse en el cubo de vistas | `right: var(--desing2-stl-viewcube-reserve)` = 10 px + 90 px del cubo + 1,5rem: si no cabe, la barra de herramientas pasa a una segunda fila en vez de pasar por debajo del cubo |
-| MAPA e importar boceto en la barra | Los botones **Importar edificio desde mapa 3D** (`ri-map-pin-line`, pin en rojo como antes) e **Importar boceto desde imagen** (`ri-image-add-line`) pasan del panel flotante derecho (`#desing2-stl-hover-right-panel`) a la barra de herramientas, justo después de **Importar DWG** en el grupo de exportar/importar (`_Desing2TopToolBar.cshtml`). Mismo estilo que el resto de la barra; mismos tooltips (recursos `StlPreview_Desing2RightMenuMapBuildingAria` / `…ImageSketchAria`) y **mismos id** (`desing2-stl-right-panel-map-building`, `desing2-stl-right-panel-image-sketch`), así que el visor sigue enganchando el boceto (`maStlImageSketchToolToggleBtn`: abre el formulario y marca `.active`/`aria-pressed`, que la barra pinta como activo). El botón MAPA no tiene ningún manejador en el JS actual (`Desing2MapBuildingImport.open` no se llama desde ningún sitio): se ha movido tal cual, sin inventar acción. En el panel derecho quedan mapeo de hormigón y prueba de conexión; su texto de ayuda (`StlPreview_Desing2RightMenuPlaceholder`, en .resx) aún nombra el boceto y el mapa. CSS `site.css?v=20261114j`. Con los dos botones la barra mide 1 280 px aprox. (desde x = 42 hasta 1 322): cabe en una fila a partir de un lienzo de unos 1 450 px; más estrecho, la barra de herramientas pasa a la segunda fila (sin tocar el cubo) |
+| Capturar BIM e importar boceto | **Capturar BIM** (`#desing2-stl-right-panel-map-building`) e **Importar boceto** (`#desing2-stl-right-panel-image-sketch`) están en la barra, después de **Importar DWG**. Capturar BIM abre el mapa 3D (`desing2-map-building-import.js`, `OsmBuildingImportService`: OSM y Catastro). Se busca la dirección, se elige el edificio y un clic en planta inserta los muros. Alto: el del dato, si no plantas × 3 m (mínimo 4), si no 9 m. **Captura fachada** está dentro de ese modal. El botón suelto de la barra sigue oculto. El spike de Street View está en `historial/archivo-captura-fachada-streetview-20261217/` y no se reabre salvo que se pida. |
 
 Comprobado con una maqueta (CSS real, ancho del lienzo = ancho de ventana): antes, a 1600 px la barra de herramientas llegaba a x = 1537 y el cubo empieza en 1500 (solape); ahora acaba en 1236 y cabe en una fila a 1366, 1600 y 1920 px sin solape; con el lienzo más estrecho (1106 px, menú lateral abierto) pasa a dos filas sin solape. Capturas en `/workspace/ia/p17/` (`before-*.png`, `after-*.png`). En la paleta de AutoCAD el hueco entre grupos sigue siendo 0,45rem (`_LayoutAutocadPalette`).
 
@@ -211,17 +211,19 @@ Comprobado con una maqueta (CSS real, ancho del lienzo = ancho de ventana): ante
 3. **Justificación convención «inferior izquierda»:** en `maStlBuildPlanRulers` las marcas en dirección −Z se etiquetan como «arriba» en planta; por tanto la arista inferior del rectángulo de huella corresponde a **mayor Z**. La izquierda en planta (brazo +X hacia la derecha) es **menor X**. Es distinto de `(min.x, min.z)`, que sería la esquina superior-izquierda en esa misma convención.
 4. **STL:** el formato triangular no incluye punto de inserción DWG; en el flujo maestro artículos / Desing_2 no hay otro campo persistido para este origen — todo deriva del envolvente. Un proveedor extra en `maStlInsertionPointProviders` podría leer metadata futura si existiera.
 
-## Chrome del visor Desing_2 (colores fijos)
+## Chrome del visor Desing_2 (colores de la plantilla)
 
-El chrome del visor no lee la plantilla activa; usa colores fijos para que la barra y los menús de herramientas sean estables en claro/oscuro.
+Desde el 15/12/2026 el chrome lee la plantilla activa. Los valores por defecto siguen siendo los de antes. Se editan en Plantilla (`AttDesing2*`). `Viewer.cshtml` los pone en variables CSS de `.desing2-stl-view-scope`.
 
-| Zona | Regla vigente | Archivos |
-|------|---------------|----------|
-| Barra superior `#master-article-stl-viewer-toolbar.desing2-stl-actions-toolbar` | Fondo fijo `#186cb7`; iconos/textos blancos (`#fff`) | `Desing/Views/Desing_2/Viewer.cshtml` |
-| Botones del visor fuera de la barra (`.desing2-stl-view-scope .btn`) | Texto/iconos fijos `#186cb7`; borde outline `rgba(24,108,183,.45)` | `Desing/Views/Desing_2/Viewer.cshtml` |
-| Menús de herramientas (`#desing2-article-stl`, `#plugin-blocks-tools`, `.plugin-blocks__tools`, `[id$="toolbar"]`, `[class*="modes-toolbar"]`) | Fondo blanco siempre, también con fondo oscuro; `color-scheme: light`; iconos no activos `#186cb7` | `Desing/Views/Desing_2/Viewer.cshtml`, `Desing/assets/materio/css/site.css` |
+| Variable | Campo | Por defecto | Uso |
+|----------|-------|-------------|-----|
+| `--desing2-viewer-button-color` | `AttDesing2ButtonColor` | `#186cb7` | Fondo de la barra superior |
+| `--desing2-viewer-background-color` | `AttDesing2BackgroundColor` | `#ffffff` | Fondo del chrome |
+| `--desing2-viewer-icon-color` | `AttDesing2IconColor` | `#ffffff` | Iconos de la barra |
+| `--desing2-viewer-button-text-color` | `AttDesing2ButtonTextColor` | `#ffffff` | Texto de botones rellenos |
+| `--desing2-viewer-link-color` | `AttDesing2LinkColor` | `#186cb7` | Botones sin relleno fuera de la barra |
 
-Notas: el toggle de fondo oscuro (`#ma-stl-dark-bg-toggle`) solo cambia escena/materiales; el chrome DOM se mantiene claro por las reglas `!important` de `site.css`. No regresar a fondos translúcidos que dejen ver el lienzo oscuro.
+No volver a fijar `#186cb7` en la vista. El toggle de fondo oscuro solo cambia la escena. Los menús de herramientas siguen con fondo claro.
 
 ## Pivote de órbita y cubo 90° (Desing_2)
 

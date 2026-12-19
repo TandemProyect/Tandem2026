@@ -2,6 +2,8 @@
 
 Estado a **14/11/2026** (incluye el lote 1 de limpieza, §5). Qué se igualó entre las dos bases de datos, qué queda por decidir y qué habrá que borrar o refactorizar más adelante.
 
+Las conexiones y los nombres vigentes están en [`sincronizar-develop-produccion.md`](sincronizar-develop-produccion.md). En local la base es `TdesingDevelop` en `NUCBOXG5\SQLEXPRESS`. No uses los nombres de base de este relato.
+
 ## 1. Contexto
 
 - **Tandem 2026 es una segunda versión.** Convive con tablas, columnas y vistas de la primera (Desing 1, `DesignTools`), algunas ya sin uso.
